@@ -6,6 +6,7 @@ import { num, stockCost, today, uid } from '../../lib/workshop.js'
 import Spool from '../../components/Spool.jsx'
 import { Field, Modal, btn, btn2, inp } from '../../components/ui.jsx'
 import { downloadCSV } from '../../lib/export.js'
+import { profileFor, summaryText } from '../../lib/printProfiles.js'
 import { logMoves, stockMove } from '../../lib/warehouse.js'
 import { Kpi } from './wui.jsx'
 
@@ -18,7 +19,7 @@ const NOCOLOR = '(Chưa chọn màu)'
 
 /** Kho nhựa dạng giá để cuộn (mỗi loại nhựa một kệ, cuộn hiện đúng màu + lượng còn lại) và tủ vật tư. */
 export default function WorkshopStock() {
-  const [stock, setStock] = useStore('ws'), [, setCash] = useStore('wc'), [colors] = useStore('colors')
+  const [stock, setStock] = useStore('ws'), [, setCash] = useStore('wc'), [colors] = useStore('colors'), [profiles] = useStore('printprofiles')
   const [f, setF] = useState(null), [re, setRe] = useState(null), [q, setQ] = useState(''), [mat, setMat] = useState('all'), [onlyLow, setOnlyLow] = useState(false), [brand, setBrand] = useState('all'), [view, setView] = useState('shelf')
   const set = (k, v) => setF((c) => ({ ...c, [k]: v }))
   const hexOf = (name) => colors.find((c) => c.name === name)?.hex
@@ -151,6 +152,7 @@ export default function WorkshopStock() {
                       <p className="mt-1 text-sm font-bold text-white">{fmtG(s.qty)} <span className="text-xs font-normal text-zinc-500">/ {fmtG(capOf(s))}</span></p>
                       <div className="mx-auto mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${s.qty <= 0 ? 'bg-red-500' : isLow(s) ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${Math.round(Math.min(1, pct) * 100)}%` }} /></div>
                       <p className="mt-1 text-[11px] text-zinc-500">{$(s.price)}/kg {tag(s)}{!tag(s) && (sealed(s) ? <b className="rounded bg-emerald-500/15 px-1.5 text-[10px] text-emerald-300">NGUYÊN</b> : <b className="rounded bg-sky-500/15 px-1.5 text-[10px] text-sky-300">ĐANG DÙNG</b>)}</p>
+                      {(() => { const pf = profileFor(s, profiles); return pf && pf.nozzle != null ? <p className="mt-1 text-[11px] text-sky-300" title={summaryText(pf.profile)}>🌡 {pf.nozzle}°C{pf.bed != null && ` · bàn ${pf.bed}°C`}{pf.source === 'generic' && <span className="text-zinc-500"> (chung)</span>}</p> : null })()}
                       <Actions s={s} />
                     </div>
                   </div>)

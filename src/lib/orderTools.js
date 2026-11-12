@@ -77,6 +77,7 @@ export const zaloLink = (phone) => `https://zalo.me/${String(phone || '').replac
 export function orderCost(o, products, wsetRaw, stock = []) {
   const S = { ...DEFSET, ...wsetRaw }; let cost = 0, known = 0
   for (const i of o.items || []) {
+    if (i.cost !== '' && i.cost != null && Number(i.cost) >= 0) { cost += Number(i.cost) * i.qty; known += i.price * i.qty; continue } // giá vốn nhập tay (đơn ngoài web)
     const p = products.find((x) => x.id === i.id)
     const g = i.cfg?.grams ?? p?.grams ?? 0, h = i.cfg?.hours ?? 0
     if (!(g > 0)) continue

@@ -17,7 +17,7 @@ export default function AdminReport() {
     const ledger = buildLedger({ orders, wc })
     return monthlyStats({ orders, wo, wc, products, wset, ws }, months).map((r) => {
       const l = ledger.filter((x) => (x.date || '').startsWith(r.m)), inn = l.filter((x) => x.type === 'in').reduce((a, x) => a + x.amount, 0), out = l.filter((x) => x.type === 'out').reduce((a, x) => a + x.amount, 0)
-      return { ...r, opex: r.fixed + r.other + r.shipCost, inn, out, net: inn - out }
+      return { ...r, opex: r.fixed + r.other + r.shipCost + r.platformFee, inn, out, net: inn - out }
     })
   }, [orders, wo, wc, products, wset, ws, months])
   const tot = (k) => rows.reduce((s, r) => s + r[k], 0)

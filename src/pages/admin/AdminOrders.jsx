@@ -22,11 +22,12 @@ const PAGE = 20
 export default function AdminOrders() {
   const [orders, setOrders] = useStore('orders'), [products, setProducts] = useStore('products'), [st] = useStore('settings')
   const [sp] = useSearchParams(), [wset] = useStore('wset'), [stock] = useStore('ws')
-  const [sel, setSel] = useState(null), [filter, setFilter] = useState(sp.get('status') || ''), [payF, setPayF] = useState(sp.get('pay') || ''), [need, setNeed] = useState(sp.get('need') === 'price'), [pick, setPick] = useState([]), [manual, setManual] = useState(false), [bulk, setBulk] = useState(''), [q, setQ] = useState(''), [range, setRange] = useState(['', '']), [page, setPage] = useState(1), [msg, setMsg] = useState('')
+  const [sel, setSel] = useState(sp.get('open') || null), [srcF, setSrcF] = useState(''), [filter, setFilter] = useState(sp.get('status') || ''), [payF, setPayF] = useState(sp.get('pay') || ''), [need, setNeed] = useState(sp.get('need') === 'price'), [pick, setPick] = useState([]), [manual, setManual] = useState(false), [bulk, setBulk] = useState(''), [q, setQ] = useState(''), [range, setRange] = useState(['', '']), [page, setPage] = useState(1), [msg, setMsg] = useState('')
   const o = orders.find((x) => x.id === sel)
-  const createManual = (n) => { // trừ tồn kho cho sản phẩm chọn từ kho, rồi thêm đơn vào đầu danh sách
+  const createManual = (n, extra = []) => { // trừ tồn kho cho sản phẩm chọn từ kho, rồi thêm đơn vào đầu danh sách
     setProducts((c) => c.map((p) => { const q = n.items.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0); return q ? { ...p, stock: Math.max(0, p.stock - q) } : p }))
     logMoves(products.filter((p) => n.items.some((i) => i.id === p.id)).map((p) => { const q = n.items.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0); return prodMove(p, -q, 'Xuất cho đơn web', Math.max(0, p.stock - q), { ref: n.id, note: `Đơn thủ công · ${n.customer.name}` }) }))
+    if (extra.length) setProducts((c) => [...extra, ...c])
     setOrders((c) => [n, ...c]); setManual(false); setSel(n.id); setMsg('Đã tạo đơn. Khách tra cứu được bằng mã đơn + số điện thoại.')
   }
   const patch = (id, d) => setOrders((c) => c.map((x) => (x.id === id ? { ...x, ...d } : x)))
@@ -38,6 +39,7 @@ export default function AdminOrders() {
    *  - Hủy: cộng lại tồn kho; khôi phục: trừ lại.  - Hoàn thành: tự trừ nhựa trong kho (1 lần).  - Rời khỏi Hoàn thành/Hủy: hoàn lại nhựa đã trừ. */
   const setStatus = (o, status) => {
     const d = { status, history: hist(o, `Trạng thái: ${ORDER_STATUS[o.status]?.[0]} → ${ORDER_STATUS[status]?.[0]}`) }
+    if (status === 'done') { if (!o.doneAt) d.doneAt = Date.now() } else if (o.doneAt) d.doneAt = 0 // ngày hoàn thành: đơn ngoài web ghi nhận doanh thu theo ngày này
     if (status === 'cancelled' && !o.restocked) { setProducts((c) => c.map((p) => (qtyOf(o, p.id) ? { ...p, stock: p.stock + qtyOf(o, p.id) } : p))); logMoves(products.filter((p) => qtyOf(o, p.id)).map((p) => prodMove(p, qtyOf(o, p.id), 'Hoàn lại', p.stock + qtyOf(o, p.id), { ref: o.id, note: 'Hủy đơn web' }))); d.restocked = true }
     if (status !== 'cancelled' && o.restocked) { setProducts((c) => c.map((p) => (qtyOf(o, p.id) ? { ...p, stock: Math.max(0, p.stock - qtyOf(o, p.id)) } : p))); logMoves(products.filter((p) => qtyOf(o, p.id)).map((p) => prodMove(p, -qtyOf(o, p.id), 'Xuất cho đơn web', Math.max(0, p.stock - qtyOf(o, p.id)), { ref: o.id, note: 'Khôi phục đơn web đã hủy' }))); d.restocked = false }
     if (o.deducted && status !== 'done') { restoreForOrder(o); d.deducted = false; d.deductLog = [] }
@@ -68,8 +70,8 @@ export default function AdminOrders() {
   const copy = (t) => copyText(t).then((ok) => setMsg(ok ? 'Đã copy tin nhắn – dán vào Zalo/Messenger.' : 'Không copy được. Hãy bôi đen nội dung và copy thủ công.'))
   const bulkSet = () => { if (!bulk || !pick.length || !confirm(`Đổi ${pick.length} đơn sang "${ORDER_STATUS[bulk][0]}"?`)) return; orders.filter((x) => pick.includes(x.id) && x.status !== bulk).forEach((x) => setStatus(x, bulk)); setPick([]); setBulk('') }
 
-  const shown = useMemo(() => orders.filter((x) => (!filter || x.status === filter) && (!payF || payStatusOf(x) === payF) && (!need || needsPriceConfirm(x)) && inRange(dayKey(x.createdAt), range[0], range[1])
-    && (!q.trim() || `${x.id} ${x.customer?.name} ${x.customer?.phone}`.toLowerCase().includes(q.trim().toLowerCase()))), [orders, filter, payF, need, range, q])
+  const shown = useMemo(() => orders.filter((x) => (!filter || x.status === filter) && (!payF || payStatusOf(x) === payF) && (!srcF || (x.source || 'Website') === srcF) && (!need || needsPriceConfirm(x)) && inRange(dayKey(x.createdAt), range[0], range[1])
+    && (!q.trim() || `${x.id} ${x.customer?.name} ${x.customer?.phone}`.toLowerCase().includes(q.trim().toLowerCase()))), [orders, filter, payF, srcF, need, range, q])
   const pages = Math.max(1, Math.ceil(shown.length / PAGE)), cur = Math.min(page, pages)
   const dl = async (path) => { if (!supa) return alert('Chế độ demo (1 máy) không lưu file thật'); const { data, error } = await supa.storage.from('stl-files').createSignedUrl(path, 300); error ? alert(error.message) : window.open(data.signedUrl) }
 
@@ -89,6 +91,7 @@ export default function AdminOrders() {
           <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} placeholder="Tìm mã đơn / tên / SĐT" className={`${inp} w-60`} />
           <select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1) }} className={`${inp} w-48`}><option value="">Mọi trạng thái đơn</option>{Object.entries(ORDER_STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
           <select value={payF} onChange={(e) => { setPayF(e.target.value); setPage(1) }} className={`${inp} w-52`}><option value="">Mọi trạng thái thanh toán</option>{Object.entries(PAY_STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
+          <select value={srcF} onChange={(e) => { setSrcF(e.target.value); setPage(1) }} aria-label="Lọc theo nguồn đơn" className={`${inp} w-48`}><option value="">Mọi nguồn (web + ngoài web)</option>{[...new Set(orders.map((x) => x.source || 'Website'))].map((s) => <option key={s}>{s}</option>)}</select>
           <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={need} onChange={(e) => { setNeed(e.target.checked); setPage(1) }} className="accent-orange-500" />Chỉ đơn cần xác nhận giá in</label>
         </div>
       </div>
@@ -112,7 +115,7 @@ export default function AdminOrders() {
       {o && (
         <Modal title={`Đơn ${o.id}${o.manual ? ` · ${o.source || 'thủ công'}` : ''}`} onClose={() => setSel(null)} wide>
           <div className="space-y-4 text-sm">
-            <div className="rounded-lg bg-ink-900 p-3 text-zinc-300">{o.customer.name} · {o.customer.phone}<br />{o.customer.address}{o.customer.note && <><br /><i className="text-zinc-500">Ghi chú: {o.customer.note}</i></>}</div>
+            <div className="rounded-lg bg-ink-900 p-3 text-zinc-300">{o.customer.name} · {o.customer.phone || 'không có SĐT'}<br />{o.customer.address}{(o.manual || o.external) && <><br /><span className="text-sky-300">Đơn ngoài web · kênh {o.source || '—'}{o.platformId && ` · mã ${o.platformId}`}{o.platformFee > 0 && ` · phí sàn ${formatVND(o.platformFee)}`}</span><br /><span className="text-xs text-zinc-500">{o.status === 'done' ? `Doanh thu đã ghi nhận ngày ${new Date(o.doneAt || o.createdAt).toLocaleDateString('vi-VN')}` : 'Doanh thu sẽ được ghi nhận khi đơn chuyển sang Hoàn thành'}</span></>}{o.customer.note && <><br /><i className="text-zinc-500">Ghi chú: {o.customer.note}</i></>}</div>
             <ul className="space-y-3">{o.items.map((i, k) => (
               <li key={i.key || k}>
                 <div className="flex justify-between"><span>{i.name} ({i.color}) × {i.qty}</span><span>{formatVND(i.price * i.qty)}</span></div>

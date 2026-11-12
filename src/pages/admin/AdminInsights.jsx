@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { formatVND } from '../../data/products.js'
 import { useStore } from '../../lib/store.js'
-import { dayKey, inRange, presetRange } from '../../lib/finance.js'
+import { dayKey, inRange, presetRange, revenueDay } from '../../lib/finance.js'
 import { normPhone } from '../../lib/seo.js'
 import Rank from '../../components/Rank.jsx'
 import DateRange from '../../components/DateRange.jsx'
@@ -19,7 +19,7 @@ export default function AdminInsights() {
   const [orders] = useStore('orders')
   const [range, setRange] = useState(() => presetRange('month')), [from, to] = range
   const d = useMemo(() => {
-    const inR = orders.filter((o) => inRange(dayKey(o.createdAt), from, to)), ok = inR.filter((o) => o.status !== 'cancelled')
+    const inR = orders.filter((o) => inRange(dayKey(o.createdAt), from, to)), ok = orders.filter((o) => { const r = o.status !== 'cancelled' && revenueDay(o); return r && inRange(r, from, to) }) // đơn ngoài web chỉ tính khi đã hoàn thành
     const prod = new Map(), col = new Map(), cust = new Map(), pay = new Map(), st = new Map(), src = new Map()
     for (const o of ok) {
       for (const i of o.items || []) { add(prod, kind(i), i.price * i.qty, i.qty); if (i.color) add(col, i.color, i.qty, 0) }

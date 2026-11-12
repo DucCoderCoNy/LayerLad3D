@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { formatVND } from '../../data/products.js'
 import { uid, useStore } from '../../lib/store.js'
+import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import { uploadImage } from '../../lib/upload.js'
 import { isDone, num, printerOf, today } from '../../lib/workshop.js'
 import { maintStatus, printerHours } from '../../lib/workshopTools.js'
@@ -141,7 +142,7 @@ export default function PrinterProfile({ printerId, onClose, initialTab = 'spec'
             <button type="button" onClick={() => set('extra', [...(d.extra || []), { k: '', v: '' }])} className="flex items-center gap-1 text-accent"><Plus size={14} />Thêm thông số</button>
           </fieldset>
           <Field label="Ghi chú"><textarea rows={3} value={d.note} onChange={(e) => set('note', e.target.value)} className={inp} /></Field>
-          {err && <p className="text-red-400">{err}</p>}{ok && <p className="text-emerald-400">{ok}</p>}
+          {err && <div className="space-y-2"><p className="text-red-400">{err}</p><StorageErrorHelp message={err} /></div>}{ok && <p className="text-emerald-400">{ok}</p>}
           <div className="flex flex-wrap items-center gap-2">{cur && <button onClick={del} className={`${btn2} text-red-400`}>Xóa máy</button>}<span className="ml-auto" /><button onClick={onClose} className={btn2}>Đóng</button><button onClick={save} disabled={busy} className={btn}>Lưu thông số</button></div>
         </div>)}
 

@@ -19,6 +19,7 @@ const SEED = {
   showcase: [], // thư viện ảnh + đánh giá khách (quản lý trong Admin)
   colors: DEFAULT_COLORS,   // màu nhựa dùng chung (Admin: Quản lý màu)
   printers: [{ id: 'pr-1', name: 'Anycubic Kobra X', model: 'Kobra X', status: 'idle', note: '', active: true }], // máy in (Admin: Máy in)
+  printprofiles: [],        // thư viện thông số in theo loại nhựa / hãng (Admin: Xưởng in → Thông số in nhựa)
   wmove: [],                // nhật ký xuất nhập kho (nhựa, vật tư, thành phẩm)
   suppliers: [],            // nhà cung cấp (Admin: Kho → Tổng quan kho)
   recurring: [],            // chi phí định kỳ hàng tháng (thuê chỗ, internet…) – Admin: Thu chi → Chi phí định kỳ

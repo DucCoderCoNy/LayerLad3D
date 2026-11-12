@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { uid, useStore } from '../../lib/store.js'
+import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import { uploadImage } from '../../lib/upload.js'
 import { DataTable, Field, Modal, btn, btn2, inp, td } from '../../components/ui.jsx'
 
@@ -34,7 +35,7 @@ export default function AdminShowcase() {
               <Field label="Số sao"><select value={edit.rating} onChange={(e) => set('rating', e.target.value)} className={inp}>{[5, 4, 3].map((n) => <option key={n}>{n}</option>)}</select></Field></div>
             <Field label="Nhận xét của khách (tùy chọn)"><textarea rows={3} value={edit.quote} onChange={(e) => set('quote', e.target.value)} className={inp} /></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.active} onChange={(e) => set('active', e.target.checked)} className="accent-orange-500" />Hiển thị</label>
-            {err && <p className="text-sm text-red-400">{err}</p>}
+            {err && <div className="space-y-2"><p className="text-sm text-red-400">{err}</p><StorageErrorHelp message={err} /></div>}
             <div className="flex justify-end gap-2"><button type="button" onClick={() => setEdit(null)} className={btn2}>Hủy</button><button disabled={busy} className={btn}>{busy ? 'Đang tải ảnh…' : 'Lưu'}</button></div>
           </form>
         </Modal>)}

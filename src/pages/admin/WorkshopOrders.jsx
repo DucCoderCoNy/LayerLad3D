@@ -8,6 +8,7 @@ import { downloadCSV } from '../../lib/export.js'
 import { zaloLink } from '../../lib/orderTools.js'
 import { BLANK, PKG, SRC, ST, calc, stStyle, fmtDT, isDone, num, owed, planAll, printerOf, today, uid } from '../../lib/workshop.js'
 import { dueState, printJobSheet, quoteText } from '../../lib/workshopTools.js'
+import { profileText } from '../../lib/printProfiles.js'
 import { logMoves, stockMove } from '../../lib/warehouse.js'
 import { DataTable, Field, Modal, btn, btn2, inp, td } from '../../components/ui.jsx'
 import { Kpi, Tag, useWset } from './wui.jsx'
@@ -19,7 +20,7 @@ const monthKey = () => today().slice(0, 7)
 
 /** Đơn xưởng: tổng quan nhanh, lọc & sắp xếp, đổi trạng thái ngay trên dòng, thu tiền nhanh, chi tiết đơn, nhân bản, in phiếu xưởng, soạn báo giá, thao tác nhiều đơn. */
 export default function WorkshopOrders() {
-  const [orders, setWo] = useStore('wo'), [stock, setStock] = useStore('ws'), [, setCash] = useStore('wc'), [printers] = useStore('printers')
+  const [orders, setWo] = useStore('wo'), [stock, setStock] = useStore('ws'), [, setCash] = useStore('wc'), [printers] = useStore('printers'), [profiles] = useStore('printprofiles')
   const S = useWset()
   const [fil, setFil] = useState(''), [q, setQ] = useState(''), [pf, setPf] = useState(''), [sf, setSf] = useState(''), [sort, setSort] = useState('new'), [flags, setFlags] = useState({ rush: false, owed: false, late: false })
   const [f, setF] = useState(null), [touched, setTouched] = useState(false), [detail, setDetail] = useState(null), [pay, setPay] = useState(null), [fin, setFin] = useState(null), [waste, setWaste] = useState(null)
@@ -28,6 +29,7 @@ export default function WorkshopOrders() {
   const set = (k, v) => setF((c) => ({ ...c, [k]: v }))
   const c = f ? calc(f, S, stock) : null
   const price = f ? (touched ? num(f.price) : c.sug) : 0
+  const profLine = (o) => profileText(stock.find((s) => s.id === o.spool), profiles, printerOf(o, printers))
   const pName = (o) => printers.find((p) => p.id === printerOf(o, printers))?.name || ''
   const patch = (id, d) => setWo((x) => x.map((o) => (o.id === id ? { ...o, ...d } : o)))
   const hist = (o, text) => [...(o.history || []), { t: Date.now(), text }].slice(-60)
@@ -159,6 +161,7 @@ export default function WorkshopOrders() {
               <span>Khách: <b className="text-white">{d.cust}</b>{d.phone && <> · <a href={zaloLink(d.phone)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent"><MessageCircle size={13} />{d.phone}</a></>}</span><span>Hạn giao: <b className="text-white">{d.due ? d.due.split('-').reverse().join('/') : '—'}</b></span>
               <span>Màu: {d.colors || '—'}</span><span>Layer {d.layer}mm · infill {d.infill}%</span>
               <span>Nhựa: <b className="text-white">{d.g}g</b>{d.gReal ? ` (thực ${d.gReal}g)` : ''} · {d.h}h{d.hReal ? ` (thực ${d.hReal}h)` : ''}</span><span>Máy: <b className="text-white">{pName(d) || '—'}</b>{dsch && <small className={dsch.late ? ' text-red-300' : ' text-zinc-500'}> · {dsch.run ? 'đang in, xong' : 'dự kiến xong'} {fmtDT(dsch.e)}</small>}</span>
+              {profLine(d) && <span className="rounded-lg bg-sky-500/10 p-2 text-sky-200 sm:col-span-2">🌡 Thông số in gợi ý: {profLine(d)}</span>}
               {d.file && <span className="sm:col-span-2">File: {d.file}</span>}{d.note && <span className="italic text-zinc-400 sm:col-span-2">{d.note}</span>}
               {d.wasteN > 0 && <span className="text-red-300 sm:col-span-2">Đã in lỗi {d.wasteN} lần (hao {d.wasteG}g)</span>}
             </div>
@@ -167,7 +170,7 @@ export default function WorkshopOrders() {
             <div className="flex flex-wrap gap-2">
               <button onClick={() => open(d)} className={btn}>Sửa đơn</button>
               {owed(d) > 0 && <button onClick={() => { setPay({ o: d, amount: owed(d), note: '' }); setDetail(null) }} className={btn2}>Thu tiền</button>}
-              <button onClick={() => printJobSheet(d, pName(d))} className={btn2}>In phiếu xưởng</button>
+              <button onClick={() => printJobSheet(d, pName(d), profLine(d))} className={btn2}>In phiếu xưởng</button>
               <button onClick={() => copy(quoteText(d, d.price, S), 'Đã copy tin báo giá – dán vào Zalo/Messenger.')} className={`${btn2} flex items-center gap-1`}><Copy size={14} />Copy báo giá</button>
               <button onClick={() => clone(d)} className={btn2}>Nhân bản</button>
               <button onClick={() => { setWaste({ order: d.id, printer: printerOf(d, printers) }); setDetail(null) }} className={btn2}>Báo in lỗi</button>

@@ -4,6 +4,7 @@ import { formatVND } from '../../data/products.js'
 import { uid, useStore } from '../../lib/store.js'
 import { uploadImage } from '../../lib/upload.js'
 import { slugify } from '../../lib/seo.js'
+import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import ProductImport, { HEADERS } from './ProductImport.jsx'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
 import { downloadCSV } from '../../lib/export.js'
@@ -107,7 +108,7 @@ export default function AdminProducts() {
             <Field label="Loại nhựa"><select value={edit.material} onChange={(e) => set('material', e.target.value)} className={inp}><option>PLA</option><option>PETG</option><option>ABS</option></select></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.hot} onChange={(e) => set('hot', e.target.checked)} className="accent-orange-500" />Nổi bật (hiện ở trang chủ)</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.active} onChange={(e) => set('active', e.target.checked)} className="accent-orange-500" />Đang bán</label>
-            {err && <p className="text-sm text-red-400 sm:col-span-2">{err}</p>}
+            {err && <div className="space-y-2 sm:col-span-2"><p className="text-sm text-red-400">{err}</p><StorageErrorHelp message={err} /></div>}
             <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => setEdit(null)} className={btn2}>Hủy</button><button disabled={busy} className={btn}>{busy ? 'Đang tải ảnh…' : 'Lưu'}</button></div>
           </form>
         </Modal>)}

@@ -4,6 +4,7 @@ import { BANKS } from '../../data/banks.js'
 import { resetAll, seedRemote, supa, getStore, write, useStore } from '../../lib/store.js'
 import { qrUrl } from '../../lib/payments.js'
 import { checkImageStorage } from '../../lib/upload.js'
+import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import { RULE_DEFAULTS } from '../../lib/rules.js'
 import { TEMPLATE_DEFS, TEMPLATE_VARS, fillTemplate, templateVars } from '../../lib/orderTools.js'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -186,6 +187,7 @@ export default function AdminSettings() {
           {supa && (
             <Group title="Kiểm tra kho ảnh" hint="Dùng khi không thêm được ảnh sản phẩm / bài viết trên web online. Công cụ tải thử một ảnh nhỏ rồi xóa đi và cho biết lỗi ở bước nào.">
               <button type="button" onClick={runCheck} disabled={chk === 'run'} className={btn2}>{chk === 'run' ? 'Đang kiểm tra…' : 'Kiểm tra kho ảnh'}</button>
+              {Array.isArray(chk) && chk.some((s) => !s.ok) && <StorageErrorHelp message={'kho ảnh'} />}
               {Array.isArray(chk) && <ul className="space-y-2 text-sm">{chk.map((s, i) => <li key={i} className={s.ok ? 'text-emerald-400' : 'text-red-300'}>{s.ok ? '✓' : '✗'} {s.label}{s.detail && <span className="block text-xs text-zinc-400">{s.detail}</span>}</li>)}</ul>}
             </Group>)}
           <Group title="Sao lưu & khôi phục" hint="Sao lưu toàn bộ dữ liệu (sản phẩm, đơn hàng, kho…) ở trang Giá vốn & sao lưu. Tại đây chỉ xuất/nhập riêng phần cài đặt.">

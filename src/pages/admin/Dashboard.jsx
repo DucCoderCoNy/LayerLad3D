@@ -6,7 +6,7 @@ import { todoItems } from '../../lib/orderTools.js'
 import { rulesOf } from '../../lib/rules.js'
 import { dueOf } from '../../lib/receivables.js'
 import { useWset } from './wui.jsx'
-import { dayKey, periodStats, presetRange } from '../../lib/finance.js'
+import { dayKey, periodStats, presetRange, revenueDay } from '../../lib/finance.js'
 import BarChart from '../../components/BarChart.jsx'
 import DateRange from '../../components/DateRange.jsx'
 import WorkshopSummary from './WorkshopSummary.jsx'
@@ -20,8 +20,8 @@ export default function Dashboard() {
 
   // Biểu đồ doanh thu: theo ngày nếu khoảng ≤ 31 ngày, ngược lại gộp theo tháng
   const bars = useMemo(() => {
-    const valid = orders.filter((o) => o.status !== 'cancelled' && !o.wo), shop = wo.filter((o) => o.status !== 'Huỷ')
-    const rows = [...valid.map((o) => [dayKey(o.createdAt), o.total]), ...shop.map((o) => [o.date, o.price])].filter(([d]) => d && (!from || d >= from) && (!to || d <= to))
+    const valid = orders.filter((o) => o.status !== 'cancelled' && !o.wo && revenueDay(o)), shop = wo.filter((o) => o.status !== 'Huỷ')
+    const rows = [...valid.map((o) => [revenueDay(o), o.total]), ...shop.map((o) => [o.date, o.price])].filter(([d]) => d && (!from || d >= from) && (!to || d <= to))
     const a = from || rows.map((r) => r[0]).sort()[0] || dayKey(Date.now()), b = to || dayKey(Date.now())
     const span = (new Date(b) - new Date(a)) / 864e5 + 1, byMonth = span > 31, m = new Map()
     for (let t = new Date(a); t <= new Date(b); t = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) { const k = dayKey(t); m.set(byMonth ? k.slice(0, 7) : k, 0) }

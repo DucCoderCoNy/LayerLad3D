@@ -41,7 +41,7 @@ export default function AdminFinance() {
   const cin = sumT(rows, 'in'), cout = sumT(rows, 'out'), pin = sumT(prows, 'in'), pout = sumT(prows, 'out')
   const bal = useMemo(() => balances(ledger, st), [ledger, st])
   const receivable = orders.reduce((t, o) => t + dueOf(o), 0)
-  const opex = S.fixed + S.other + S.shipCost, popex = P ? P.fixed + P.other + P.shipCost : undefined
+  const opex = S.fixed + S.other + S.shipCost + S.platformFee, popex = P ? P.fixed + P.other + P.shipCost + P.platformFee : undefined
   const margin = S.revenue ? Math.round((S.gross / S.revenue) * 100) : 0
 
   // Thu/chi theo ngày (≤ 31 ngày) hoặc theo tháng
@@ -65,7 +65,7 @@ export default function AdminFinance() {
 
   const pnl = [
     ['Doanh thu', S.revenue, '', 'text-white'], ['Giá vốn hàng đã bán (nhựa + điện + máy, ước tính)', -S.cogs, '', 'text-zinc-300'], ['Lãi gộp', S.gross, `${margin}% doanh thu`, 'text-white font-semibold'],
-    ['Phí ship thực trả (nhập ở đơn)', -S.shipCost, '', 'text-zinc-300'], ['Chi phí cố định (thuê chỗ, internet, lương…)', -S.fixed, '', 'text-zinc-300'], ['Chi phí vận hành khác', -S.other, '', 'text-zinc-300'],
+    ['Phí ship thực trả (nhập ở đơn)', -S.shipCost, '', 'text-zinc-300'], ['Phí sàn / hoa hồng kênh bán (nhập ở đơn ngoài web)', -S.platformFee, '', 'text-zinc-300'], ['Chi phí cố định (thuê chỗ, internet, lương…)', -S.fixed, '', 'text-zinc-300'], ['Chi phí vận hành khác', -S.other, '', 'text-zinc-300'],
     ['LÃI RÒNG ƯỚC TÍNH', S.profit, S.revenue ? `${Math.round((S.profit / S.revenue) * 100)}% doanh thu` : '', S.profit < 0 ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'],
   ]
   const exportCsv = () => downloadCSV('bao-cao-tai-chinh.csv', [['Khoản mục', 'Số tiền (₫)', 'Ghi chú'], ...pnl.map(([l, v, n]) => [l, Math.round(v), n]), [], ['Chi tiêu theo danh mục (sổ Thu chi)', '', ''], ...top(S.byCat, 99).map((x) => [x.k, x.v, '']), [], ['Doanh thu theo nguồn', '', ''], ...top(S.bySource, 99).map((x) => [x.k, x.v, '']), [], ['Tiền thu thực (sổ tiền)', cin, ''], ['Tiền chi thực (sổ tiền)', cout, ''], ['Dòng tiền ròng', cin - cout, '']])
@@ -83,7 +83,7 @@ export default function AdminFinance() {
           <Kpi2 l="Doanh thu" v={$(S.revenue)}><Delta cur={S.revenue} prev={P?.revenue} /></Kpi2>
           <Kpi2 l="Lãi gộp" v={$(S.gross)} sub={`biên lãi gộp ${margin}%`}><Delta cur={S.gross} prev={P?.gross} /></Kpi2>
           <Kpi2 l="Lãi ròng ước tính" v={$(S.profit)} cls={S.profit < 0 ? 'text-red-400' : 'text-emerald-400'}><Delta cur={S.profit} prev={P?.profit} /></Kpi2>
-          <Kpi2 l="Chi phí vận hành" v={$(opex)} cls="text-red-300" sub={`cố định ${$(S.fixed)} · khác ${$(S.other)} · ship ${$(S.shipCost)}`}><Delta cur={opex} prev={popex} goodUp={false} /></Kpi2>
+          <Kpi2 l="Chi phí vận hành" v={$(opex)} cls="text-red-300" sub={`cố định ${$(S.fixed)} · khác ${$(S.other)} · ship ${$(S.shipCost)} · phí sàn ${$(S.platformFee)}`}><Delta cur={opex} prev={popex} goodUp={false} /></Kpi2>
           <Kpi2 l="Tiền thu thực" v={$(cin)} cls="text-emerald-400" sub="theo ngày tiền vào (gồm đơn web)"><Delta cur={cin} prev={P ? pin : undefined} /></Kpi2>
           <Kpi2 l="Tiền chi thực" v={$(cout)} cls="text-red-300" sub="gồm cả mua nhựa dự trữ"><Delta cur={cout} prev={P ? pout : undefined} goodUp={false} /></Kpi2>
           <Kpi2 l="Dòng tiền ròng" v={$(cin - cout)} cls={cin - cout < 0 ? 'text-red-400' : 'text-white'}><Delta cur={cin - cout} prev={P ? pin - pout : undefined} /></Kpi2>

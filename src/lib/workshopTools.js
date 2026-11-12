@@ -80,12 +80,12 @@ export { plan }
 
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 /** In phiếu xưởng (phiếu công việc) cho người vận hành máy: thông tin mẫu in, thông số, hạn giao và ô tick các bước */
-export function printJobSheet(o, printerName = '') {
+export function printJobSheet(o, printerName = '', profileLine = '') {
   const w = window.open('', '_blank'); if (!w) return alert('Trình duyệt đang chặn cửa sổ in. Hãy cho phép popup rồi thử lại.')
   const row = (l, v) => `<tr><th>${l}</th><td>${esc(v) || '—'}</td></tr>`
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Phiếu xưởng ${esc(o.cust)}</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #bbb;padding:6px 10px;text-align:left;vertical-align:top}th{width:34%;background:#f3f3f3;font-weight:600}.box{display:inline-block;width:14px;height:14px;border:1.5px solid #111;margin-right:8px;vertical-align:-2px}.big{font-size:12px;color:#555}</style>
 <h1>PHIẾU XƯỞNG IN 3D ${o.prio == 1 ? '— GẤP' : ''}</h1><p class="big">Ngày ${esc(o.date)} · Mã ${esc(o.id)}</p>
-<table>${row('Khách hàng', `${o.cust}${o.phone ? ' · ' + o.phone : ''}`)}${row('Tên mẫu', o.name)}${row('File in', o.file)}${row('Màu in', o.colors)}${row('Layer / Infill', `${o.layer} mm / ${o.infill}%`)}${row('Nhựa dự kiến', `${o.g} g`)}${row('Thời gian in dự kiến', `${o.h} giờ`)}${row('Máy in', printerName)}${row('Hạn giao', o.due ? o.due.split('-').reverse().join('/') : '')}${row('Ghi chú', o.note)}</table>
+<table>${row('Khách hàng', `${o.cust}${o.phone ? ' · ' + o.phone : ''}`)}${row('Tên mẫu', o.name)}${row('File in', o.file)}${row('Màu in', o.colors)}${row('Layer / Infill', `${o.layer} mm / ${o.infill}%`)}${row('Nhựa dự kiến', `${o.g} g`)}${row('Thời gian in dự kiến', `${o.h} giờ`)}${row('Máy in', printerName)}${profileLine ? row('Thông số in gợi ý', profileLine) : ''}${row('Hạn giao', o.due ? o.due.split('-').reverse().join('/') : '')}${row('Ghi chú', o.note)}</table>
 <p>${CHK.map(([, l]) => `<span class="box"></span>${esc(l)}<br>`).join('')}</p><p class="big">Nhựa thực tế dùng: ........ g &nbsp; Giờ in thực tế: ........ h &nbsp; Người thực hiện: ................</p><script>onload=()=>setTimeout(print,200)</script>`)
   w.document.close()
 }

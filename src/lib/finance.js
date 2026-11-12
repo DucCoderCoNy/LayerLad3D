@@ -2,6 +2,7 @@
 import { payStatusOf } from '../components/ui.jsx'
 import { orderCost } from './orderTools.js'
 import { paidOf } from './receivables.js'
+import { isChannelOrder } from './channelOrders.js'
 
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export const inRange = (key, from, to) => (!from || key >= from) && (!to || key <= to)
@@ -9,6 +10,9 @@ export const sum = (a, f) => a.reduce((s, x) => s + f(x), 0)
 export const ACTIVE = ['new', 'confirmed', 'preparing', 'printing', 'finishing', 'shipping'] // đơn đang xử lý
 
 const n = (x) => Number(x) || 0
+/** Ngày ghi nhận doanh thu của một đơn: đơn web = ngày đặt; đơn ngoài web = ngày hoàn thành (null nếu chưa hoàn thành → chưa tính doanh thu) */
+export const revenueDay = (o) => (isChannelOrder(o) ? (o.status === 'done' ? dayKey(o.doneAt || o.createdAt) : null) : dayKey(o.createdAt))
+const inRev = (o, from, to) => { const d = revenueDay(o); return !!d && inRange(d, from, to) }
 /** Nhóm chi phí cố định hàng tháng (thuê chỗ, internet, lương…) – tách riêng khỏi chi phí vận hành khác */
 export const FIXED_CATS = ['Thuê mặt bằng', 'Internet / phần mềm', 'Lương / thuê ngoài', 'Chi phí cố định khác']
 
@@ -20,14 +24,14 @@ export const FIXED_CATS = ['Thuê mặt bằng', 'Internet / phần mềm', 'Lư
  *  Mua nhựa dự trữ là tài sản (nằm trong kho), không phải chi phí của đơn đã bán; chỉ phần nhựa dùng cho đơn mới thành giá vốn.
  *  Phí ship thực trả (o.shipCost) nhập ở đơn web; đừng ghi trùng khoản này vào Thu chi. */
 export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] }, from, to) {
-  const web = orders.filter((o) => o.status !== 'cancelled' && inRange(dayKey(o.createdAt), from, to) && !o.wo)
+  const web = orders.filter((o) => o.status !== 'cancelled' && !o.wo && inRev(o, from, to))
   const shop = wo.filter((o) => o.status !== 'Huỷ' && inRange(o.date || '', from, to))
   const out = wc.filter((c) => c.type === 'out' && inRange(c.date || '', from, to))
   const cat = (re) => sum(out.filter((c) => re.test(c.cat || '')), (c) => c.amount)
   const revenue = sum(web, (o) => o.total) + sum(shop, (o) => o.price)
   const filament = cat(/nhựa/i), power = cat(/điện/i), expense = sum(out, (c) => c.amount)
   const fixed = sum(out.filter((c) => FIXED_CATS.includes(c.cat)), (c) => c.amount), other = expense - filament - power - fixed
-  const shipCost = sum(web, (o) => n(o.shipCost)), shipPaid = sum(web, (o) => n(o.ship))
+  const platformFee = sum(web, (o) => n(o.platformFee)), shipCost = sum(web, (o) => n(o.shipCost)), shipPaid = sum(web, (o) => n(o.ship))
   const webCosts = web.map((o) => orderCost(o, products, wset, ws))
   const cogs = sum(shop, (o) => o.cost || 0) + sum(webCosts, (c) => c?.cost || 0)
   const noCost = web.filter((_, i) => !webCosts[i]).length + shop.filter((o) => !(o.cost > 0)).length
@@ -36,8 +40,8 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] 
   const bySource = {}; web.forEach((o) => { const k = o.source || 'Website'; bySource[k] = (bySource[k] || 0) + n(o.total) }); shop.forEach((o) => { const k = `Xưởng (${o.src || 'khác'})`; bySource[k] = (bySource[k] || 0) + n(o.price) })
   const gross = revenue - cogs
   return {
-    revenue, orders: web.length + shop.length, collected, filament, power, other, expense, cogs, noCost, gross, fixed, shipCost, shipPaid, byCat, bySource,
-    profit: gross - shipCost - fixed - other, cashflow: collected - expense,
+    revenue, orders: web.length + shop.length, collected, filament, power, other, expense, cogs, noCost, gross, fixed, shipCost, platformFee, shipPaid, byCat, bySource,
+    profit: gross - shipCost - platformFee - fixed - other, cashflow: collected - expense,
     stockValue: sum(ws.filter((s) => s.kind === 'filament'), (s) => (s.qty * s.price) / 1000),
     processing: orders.filter((o) => ACTIVE.includes(o.status)).length,
   }

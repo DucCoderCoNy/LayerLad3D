@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { POST_CATS } from '../../data/posts.js'
 import { useStore } from '../../lib/store.js'
 import { slugify } from '../../lib/seo.js'
+import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import { uploadImage } from '../../lib/upload.js'
 import { DataTable, Field, Modal, btn, btn2, inp, td } from '../../components/ui.jsx'
 
@@ -44,7 +45,7 @@ export default function AdminPosts() {
             <div className="sm:col-span-2"><Field label="Nội dung"><textarea required rows={12} value={edit.content} onChange={(e) => set('content', e.target.value)} className={`${inp} font-mono`} placeholder={'## Tiêu đề mục\n\nĐoạn văn…\n\n- Gạch đầu dòng 1\n- Gạch đầu dòng 2'} /></Field></div>
             {edit.cover && <div className="flex items-center gap-3 sm:col-span-2"><img src={edit.cover} alt="" className="h-16 rounded-lg" /><button type="button" onClick={() => set('cover', '')} className="text-xs text-red-400">Xóa ảnh</button></div>}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.published} onChange={(e) => set('published', e.target.checked)} className="accent-orange-500" />Đăng công khai (bỏ chọn = lưu nháp)</label>
-            {err && <p className="text-sm text-red-400 sm:col-span-2">{err}</p>}
+            {err && <div className="space-y-2 sm:col-span-2"><p className="text-sm text-red-400">{err}</p><StorageErrorHelp message={err} /></div>}
             <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => setEdit(null)} className={btn2}>Hủy</button><button disabled={busy} className={btn}>{busy ? 'Đang tải ảnh…' : 'Lưu'}</button></div>
           </form>
         </Modal>)}

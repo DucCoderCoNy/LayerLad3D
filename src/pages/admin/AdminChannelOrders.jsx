@@ -4,7 +4,7 @@ import { formatVND as $ } from '../../data/products.js'
 import { useStore } from '../../lib/store.js'
 import { downloadCSV } from '../../lib/export.js'
 import { inRange, dayKey, presetRange, revenueDay } from '../../lib/finance.js'
-import { CHANNELS, isChannelOrder } from '../../lib/channelOrders.js'
+import { channelsOf, isChannelOrder } from '../../lib/channelOrders.js'
 import { useOrderActions } from '../../lib/orderActions.js'
 import { orderCost } from '../../lib/orderTools.js'
 import { dueOf, paidOf } from '../../lib/receivables.js'
@@ -19,7 +19,7 @@ const PAGE = 20
 
 /** Đơn ngoài web: đơn từ TikTok, mạng xã hội, bán trực tiếp. Doanh thu chỉ được ghi nhận khi đơn Hoàn thành (đã giao). */
 export default function AdminChannelOrders() {
-  const [orders] = useStore('orders'), [products] = useStore('products'), [ws] = useStore('ws'), wset = useWset()
+  const [orders] = useStore('orders'), [products] = useStore('products'), [ws] = useStore('ws'), [st] = useStore('settings'), wset = useWset()
   const act = useOrderActions()
   const [make, setMake] = useState(false), [msg, setMsg] = useState(''), [deliver, setDeliver] = useState(null)
   const [tab, setTab] = useState('active'), [src, setSrc] = useState(''), [range, setRange] = useState(['', '']), [q, setQ] = useState(''), [page, setPage] = useState(1)
@@ -66,7 +66,7 @@ export default function AdminChannelOrders() {
       <div className="space-y-3 rounded-2xl border border-white/10 bg-ink-800 p-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo trạng thái">{[['active', 'Đang xử lý'], ['shipping', 'Đang giao'], ['done', 'Đã giao'], ['cancelled', 'Đã hủy'], ['all', 'Tất cả']].map(([k, l]) => <button key={k} onClick={() => { setTab(k); setPage(1) }} className={chip(tab === k)}>{l} ({counts[k]})</button>)}</div>
         <DateRange value={range} onChange={(r) => { setRange(r); setPage(1) }} />
-        <div className="flex flex-wrap gap-2"><select value={src} onChange={(e) => { setSrc(e.target.value); setPage(1) }} aria-label="Lọc theo kênh" className={`${inp} w-52`}><option value="">Mọi kênh</option>{[...new Set([...CHANNELS, ...mine.map((o) => o.source)])].filter(Boolean).map((s) => <option key={s}>{s}</option>)}</select>
+        <div className="flex flex-wrap gap-2"><select value={src} onChange={(e) => { setSrc(e.target.value); setPage(1) }} aria-label="Lọc theo kênh" className={`${inp} w-52`}><option value="">Mọi kênh</option>{[...new Set([...channelsOf(st), ...mine.map((o) => o.source)])].filter(Boolean).map((s) => <option key={s}>{s}</option>)}</select>
           <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} placeholder="Tìm khách, SĐT, mã đơn, món…" aria-label="Tìm đơn ngoài web" className={`${inp} w-64`} /></div>
       </div>
 

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { formatVND } from '../../data/products.js'
-import { CHANNELS } from '../../lib/channelOrders.js'
-import { SHIPPING_PROVIDERS } from '../../lib/payments.js'
+import { CHANNELS, channelsOf } from '../../lib/channelOrders.js'
+import { carriersOf } from '../../lib/payments.js'
 import { PAY_METHODS, payState } from '../../lib/receivables.js'
 import { slugify } from '../../lib/slug.js'
 import { uid, useStore } from '../../lib/store.js'
@@ -15,7 +15,7 @@ const blank = () => ({ id: '', name: '', color: '', qty: 1, price: '', cost: '',
 /** Lên đơn bán ngoài web (TikTok, Facebook, Zalo, bán trực tiếp…). Sản phẩm có thể chọn từ cửa hàng (tự trừ tồn) hoặc nhập tự do (chưa có trên web; có thể lưu vào danh mục ở dạng ẩn).
  *  Doanh thu chỉ được ghi nhận khi đơn chuyển sang "Hoàn thành". onCreate(order, sảnPhẩmMới[]) */
 export default function ManualOrder({ onClose, onCreate, defaultSource = CHANNELS[0] }) {
-  const [products] = useStore('products'), [colors] = useStore('colors'), [cats] = useStore('categories')
+  const [products] = useStore('products'), [colors] = useStore('colors'), [cats] = useStore('categories'), [st] = useStore('settings')
   const [f, setF] = useState({ name: '', phone: '', address: '', source: defaultSource, platformId: '', date: today(), payment: 'cod', status: 'confirmed', ship: '', shipCost: '', platformFee: '', discount: '', paidNow: '', pmethod: 'cash', shipProvider: '', trackingCode: '', note: '' })
   const [rows, setRows] = useState([blank()]), [err, setErr] = useState('')
   const set = (k, v) => setF((c) => ({ ...c, [k]: v }))
@@ -56,7 +56,7 @@ export default function ManualOrder({ onClose, onCreate, defaultSource = CHANNEL
       <form onSubmit={submit} className="space-y-5 text-sm">
         <p className="rounded-lg bg-sky-500/10 p-3 text-sky-200">Dùng cho đơn từ TikTok, Facebook, Zalo, Shopee hoặc bán trực tiếp. <b>Doanh thu chỉ được ghi nhận khi đơn chuyển sang "Hoàn thành" (đã giao).</b></p>
         <fieldset className="grid gap-3 rounded-xl border border-white/10 p-4 sm:grid-cols-3"><legend className="px-2 text-zinc-300">Đơn & khách</legend>
-          <Field label="Kênh bán"><select value={f.source} onChange={(e) => set('source', e.target.value)} className={inp}>{CHANNELS.map((s) => <option key={s}>{s}</option>)}</select></Field>
+          <Field label="Kênh bán"><select value={f.source} onChange={(e) => set('source', e.target.value)} className={inp}>{channelsOf(st).map((s) => <option key={s}>{s}</option>)}</select></Field>
           <Field label="Mã đơn / tài khoản trên kênh"><input value={f.platformId} onChange={(e) => set('platformId', e.target.value)} placeholder="VD: @minhanh, mã đơn TikTok" className={inp} /></Field>
           <Field label="Ngày đặt"><input type="date" max={today()} value={f.date} onChange={(e) => set('date', e.target.value)} className={inp} /></Field>
           <Field label="Tên khách"><input required value={f.name} onChange={(e) => set('name', e.target.value)} className={inp} /></Field>
@@ -93,7 +93,7 @@ export default function ManualOrder({ onClose, onCreate, defaultSource = CHANNEL
 
         <fieldset className="grid gap-3 rounded-xl border border-white/10 p-4 sm:grid-cols-4"><legend className="px-2 text-zinc-300">Giao hàng & trạng thái</legend>
           <Field label="Trạng thái hiện tại"><select value={f.status} onChange={(e) => set('status', e.target.value)} className={inp}>{STATUSES.map((k) => <option key={k} value={k}>{ORDER_STATUS[k][0]}</option>)}</select></Field>
-          <Field label="Đơn vị vận chuyển"><select value={f.shipProvider} onChange={(e) => set('shipProvider', e.target.value)} className={inp}>{SHIPPING_PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
+          <Field label="Đơn vị vận chuyển"><select value={f.shipProvider} onChange={(e) => set('shipProvider', e.target.value)} className={inp}>{carriersOf(st).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
           <Field label="Mã vận đơn"><input value={f.trackingCode} onChange={(e) => set('trackingCode', e.target.value)} className={inp} /></Field>
           <Field label="Ghi chú"><input value={f.note} onChange={(e) => set('note', e.target.value)} className={inp} /></Field>
           {f.status === 'done' && <p className="rounded-lg bg-emerald-500/10 p-2 text-xs text-emerald-200 sm:col-span-4">Đơn tạo ở trạng thái Hoàn thành nên doanh thu {formatVND(total)} được ghi nhận ngay vào ngày {f.date.split('-').reverse().join('/')}.</p>}

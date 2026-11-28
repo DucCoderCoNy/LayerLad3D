@@ -17,12 +17,12 @@ export default function AdminReport() {
     const ledger = buildLedger({ orders, wc })
     return monthlyStats({ orders, wo, wc, products, wset, ws }, months).map((r) => {
       const l = ledger.filter((x) => (x.date || '').startsWith(r.m)), inn = l.filter((x) => x.type === 'in').reduce((a, x) => a + x.amount, 0), out = l.filter((x) => x.type === 'out').reduce((a, x) => a + x.amount, 0)
-      return { ...r, opex: r.fixed + r.other + r.shipCost + r.platformFee, inn, out, net: inn - out }
+      return { ...r, fin: r.loanIn + r.equityIn, inn, out, net: inn - out }
     })
   }, [orders, wo, wc, products, wset, ws, months])
   const tot = (k) => rows.reduce((s, r) => s + r[k], 0)
-  const COLS = [['Tháng', null], ['Đơn', 'orders'], ['Doanh thu', 'revenue'], ['Giá vốn', 'cogs'], ['Lãi gộp', 'gross'], ['Chi phí vận hành', 'opex'], ['Lãi ròng', 'profit'], ['Tiền thu', 'inn'], ['Tiền chi', 'out'], ['Dòng tiền', 'net']]
-  const exportCsv = () => downloadCSV('bao-cao-thang.csv', [COLS.map(([l]) => l), ...rows.map((r) => [r.m, r.orders, r.revenue, r.cogs, r.gross, r.opex, r.profit, r.inn, r.out, r.net])])
+  const COLS = [['Tháng', null], ['Đơn', 'orders'], ['Doanh thu bán hàng', 'revenue'], ['Chi phí kinh doanh', 'businessCost'], ['Lợi nhuận', 'profit'], ['Mua thiết bị', 'equipment'], ['Vay & vốn nhận', 'fin'], ['Trả nợ vay', 'loanRepay'], ['Tiền thu', 'inn'], ['Tiền chi', 'out'], ['Dòng tiền', 'net']]
+  const exportCsv = () => downloadCSV('bao-cao-thang.csv', [COLS.map(([l]) => l), ...rows.map((r) => [r.m, ...COLS.slice(1).map(([, k]) => r[k])])])
   const neg = (v) => (v < 0 ? 'text-red-400' : '')
   return (
     <div className="space-y-6">
@@ -35,13 +35,12 @@ export default function AdminReport() {
         <table className="w-full min-w-[780px] text-left text-sm">
           <thead className="bg-ink-800 text-zinc-400"><tr>{COLS.map(([h]) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr></thead>
           <tbody className="[&>tr]:border-t [&>tr]:border-white/5">
-            {rows.map((r) => <tr key={r.m}><td className={`${td} text-white`}>{r.m}</td><td className={td}>{r.orders}</td><td className={td}>{$(r.revenue)}</td><td className={td}>{$(r.cogs)}</td><td className={`${td} ${neg(r.gross)}`}>{$(r.gross)}</td><td className={td}>{$(r.opex)}</td>
-              <td className={`${td} font-medium ${r.profit < 0 ? 'text-red-400' : 'text-emerald-400'}`}>{$(r.profit)}</td><td className={td}>{$(r.inn)}</td><td className={td}>{$(r.out)}</td><td className={`${td} ${neg(r.net)}`}>{$(r.net)}</td></tr>)}
+            {rows.map((r) => <tr key={r.m}><td className={`${td} text-white`}>{r.m}</td>{COLS.slice(1).map(([, k]) => <td key={k} className={`${td} ${k === 'profit' ? `font-medium ${r.profit < 0 ? 'text-red-400' : 'text-emerald-400'}` : k === 'net' ? neg(r.net) : ''}`}>{k === 'orders' ? r[k] : $(r[k])}</td>)}</tr>)}
             <tr className="border-t-2 border-white/20 font-semibold text-white"><td className={td}>Tổng {months} tháng</td>{COLS.slice(1).map(([, k]) => <td key={k} className={`${td} ${k === 'profit' ? (tot(k) < 0 ? 'text-red-400' : 'text-emerald-400') : ''}`}>{k === 'orders' ? tot(k) : $(tot(k))}</td>)}</tr>
           </tbody>
         </table>
       </div>
-      <p className="text-xs leading-relaxed text-zinc-500">Lãi ròng = doanh thu − giá vốn (ước tính theo mục Giá vốn) − chi phí vận hành (phí ship thực trả + chi phí cố định + chi phí khác). Mua nhựa dự trữ không làm giảm lãi mà chỉ làm giảm dòng tiền. Tiền thu/chi lấy từ sổ tiền, gồm cả tiền thu từ đơn web.</p>
+      <p className="text-xs leading-relaxed text-zinc-500">Lợi nhuận = doanh thu bán hàng − chi phí kinh doanh (giá vốn ước tính + ship thực trả + phí sàn + chi phí cố định + chi phí vận hành khác). Tiền vay, vốn tự bổ sung không phải doanh thu; trả nợ vay (gốc) không phải chi phí; mua máy móc, thiết bị được thống kê riêng – đều không tính vào lợi nhuận nhưng có trong dòng tiền. Tiền thu/chi lấy từ sổ tiền, gồm cả tiền thu từ đơn web.</p>
     </div>
   )
 }

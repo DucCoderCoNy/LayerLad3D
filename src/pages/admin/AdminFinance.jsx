@@ -5,6 +5,7 @@ import { useStore } from '../../lib/store.js'
 import { downloadCSV } from '../../lib/export.js'
 import { dayKey, inRange, pctChange, periodStats, presetRange, prevRange } from '../../lib/finance.js'
 import { balances, buildLedger } from '../../lib/ledger.js'
+import { loansOf } from '../../lib/loans.js'
 import { dueOf } from '../../lib/receivables.js'
 import { num, today } from '../../lib/workshop.js'
 import BarChart from '../../components/BarChart.jsx'
@@ -41,7 +42,7 @@ export default function AdminFinance() {
   const cin = sumT(rows, 'in'), cout = sumT(rows, 'out'), pin = sumT(prows, 'in'), pout = sumT(prows, 'out')
   const bal = useMemo(() => balances(ledger, st), [ledger, st])
   const receivable = orders.reduce((t, o) => t + dueOf(o), 0)
-  const opex = S.fixed + S.other + S.shipCost + S.platformFee, popex = P ? P.fixed + P.other + P.shipCost + P.platformFee : undefined
+  const activeLoans = useMemo(() => loansOf(wc).filter((l) => l.remaining > 0), [wc])
   const margin = S.revenue ? Math.round((S.gross / S.revenue) * 100) : 0
 
   // Thu/chi theo ngày (≤ 31 ngày) hoặc theo tháng
@@ -63,12 +64,13 @@ export default function AdminFinance() {
   const bePct = breakEven ? Math.min(100, Math.round((M.revenue / breakEven) * 100)) : 0, beGap = Math.max(0, breakEven - M.revenue)
   const saveGoal = () => { setSt({ ...st, revenueGoal: num(goal.revenueGoal), yearGoal: num(goal.yearGoal), openCash: num(goal.openCash), openBank: num(goal.openBank) }); setSaved(true) }
 
+  const memo = [['Mua máy móc, thiết bị', S.equipment], ['Vốn vay nhận trong kỳ', S.loanIn], ['Vốn tự bổ sung trong kỳ', S.equityIn], ['Trả nợ vay (tiền gốc) trong kỳ', S.loanRepay], ['Mua nhựa dự trữ (đã chi, nằm trong kho)', S.filament]]
   const pnl = [
     ['Doanh thu', S.revenue, '', 'text-white'], ['Giá vốn hàng đã bán (nhựa + điện + máy, ước tính)', -S.cogs, '', 'text-zinc-300'], ['Lãi gộp', S.gross, `${margin}% doanh thu`, 'text-white font-semibold'],
     ['Phí ship thực trả (nhập ở đơn)', -S.shipCost, '', 'text-zinc-300'], ['Phí sàn / hoa hồng kênh bán (nhập ở đơn ngoài web)', -S.platformFee, '', 'text-zinc-300'], ['Chi phí cố định (thuê chỗ, internet, lương…)', -S.fixed, '', 'text-zinc-300'], ['Chi phí vận hành khác', -S.other, '', 'text-zinc-300'],
-    ['LÃI RÒNG ƯỚC TÍNH', S.profit, S.revenue ? `${Math.round((S.profit / S.revenue) * 100)}% doanh thu` : '', S.profit < 0 ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'],
+    ['LỢI NHUẬN (doanh thu bán hàng − chi phí kinh doanh)', S.profit, S.revenue ? `${Math.round((S.profit / S.revenue) * 100)}% doanh thu` : '', S.profit < 0 ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'],
   ]
-  const exportCsv = () => downloadCSV('bao-cao-tai-chinh.csv', [['Khoản mục', 'Số tiền (₫)', 'Ghi chú'], ...pnl.map(([l, v, n]) => [l, Math.round(v), n]), [], ['Chi tiêu theo danh mục (sổ Thu chi)', '', ''], ...top(S.byCat, 99).map((x) => [x.k, x.v, '']), [], ['Doanh thu theo nguồn', '', ''], ...top(S.bySource, 99).map((x) => [x.k, x.v, '']), [], ['Tiền thu thực (sổ tiền)', cin, ''], ['Tiền chi thực (sổ tiền)', cout, ''], ['Dòng tiền ròng', cin - cout, '']])
+  const exportCsv = () => downloadCSV('bao-cao-tai-chinh.csv', [['Khoản mục', 'Số tiền (₫)', 'Ghi chú'], ...pnl.map(([l, v, n]) => [l, Math.round(v), n]), [], ['Chi tiêu theo danh mục (sổ Thu chi)', '', ''], ...top(S.byCat, 99).map((x) => [x.k, x.v, '']), [], ['Doanh thu theo nguồn', '', ''], ...top(S.bySource, 99).map((x) => [x.k, x.v, '']), [], [], ['Thống kê riêng (không tính vào lợi nhuận)', '', ''], ...memo.map(([l, v]) => [l, Math.round(v), '']), ['Nợ còn phải trả (tổng)', S.debt, ''], [], ['Tiền thu thực (sổ tiền)', cin, ''], ['Tiền chi thực (sổ tiền)', cout, ''], ['Dòng tiền ròng', cin - cout, '']])
   const Kpi2 = ({ l, v, sub, cls = 'text-white', children }) => <div className="rounded-xl border border-white/10 bg-ink-800 p-4"><p className="text-sm text-zinc-400">{l}</p><p className={`mt-1 font-display text-2xl font-bold ${cls}`}>{v}</p>{sub && <p className="mt-0.5 text-[11px] text-zinc-500">{sub}</p>}{children}</div>
 
   return (
@@ -80,14 +82,17 @@ export default function AdminFinance() {
         <DateRange value={range} onChange={setRange} />
         <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={compare} disabled={!prevRange(from, to)} onChange={(e) => setCompare(e.target.checked)} className="accent-orange-500" />So sánh với kỳ trước{pr ? ` (${pr[0].split('-').reverse().join('/')} – ${pr[1].split('-').reverse().join('/')})` : ' (chọn khoảng ngày đủ hai đầu)'}</label>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi2 l="Doanh thu" v={$(S.revenue)}><Delta cur={S.revenue} prev={P?.revenue} /></Kpi2>
+          <Kpi2 l="Doanh thu bán hàng" v={$(S.revenue)} sub="không gồm tiền vay, vốn tự bổ sung"><Delta cur={S.revenue} prev={P?.revenue} /></Kpi2>
+          <Kpi2 l="Chi phí kinh doanh" v={$(S.businessCost)} cls="text-red-300" sub={`giá vốn ${$(S.cogs)} · ship ${$(S.shipCost)} · phí sàn ${$(S.platformFee)} · cố định ${$(S.fixed)} · khác ${$(S.other)}`}><Delta cur={S.businessCost} prev={P?.businessCost} goodUp={false} /></Kpi2>
+          <Kpi2 l="Lợi nhuận" v={$(S.profit)} cls={S.profit < 0 ? 'text-red-400' : 'text-emerald-400'} sub="doanh thu bán hàng − chi phí kinh doanh"><Delta cur={S.profit} prev={P?.profit} /></Kpi2>
+          <Kpi2 l="Nợ còn phải trả" v={$(S.debt)} cls={S.debt ? 'text-amber-300' : 'text-white'} sub={`vay trong kỳ ${$(S.loanIn)} · trả nợ trong kỳ ${$(S.loanRepay)}`}><Link to="/admin/cash?tab=loans" className="text-[11px] text-accent hover:underline">Xem khoản vay →</Link></Kpi2>
           <Kpi2 l="Lãi gộp" v={$(S.gross)} sub={`biên lãi gộp ${margin}%`}><Delta cur={S.gross} prev={P?.gross} /></Kpi2>
-          <Kpi2 l="Lãi ròng ước tính" v={$(S.profit)} cls={S.profit < 0 ? 'text-red-400' : 'text-emerald-400'}><Delta cur={S.profit} prev={P?.profit} /></Kpi2>
-          <Kpi2 l="Chi phí vận hành" v={$(opex)} cls="text-red-300" sub={`cố định ${$(S.fixed)} · khác ${$(S.other)} · ship ${$(S.shipCost)} · phí sàn ${$(S.platformFee)}`}><Delta cur={opex} prev={popex} goodUp={false} /></Kpi2>
-          <Kpi2 l="Tiền thu thực" v={$(cin)} cls="text-emerald-400" sub="theo ngày tiền vào (gồm đơn web)"><Delta cur={cin} prev={P ? pin : undefined} /></Kpi2>
-          <Kpi2 l="Tiền chi thực" v={$(cout)} cls="text-red-300" sub="gồm cả mua nhựa dự trữ"><Delta cur={cout} prev={P ? pout : undefined} goodUp={false} /></Kpi2>
-          <Kpi2 l="Dòng tiền ròng" v={$(cin - cout)} cls={cin - cout < 0 ? 'text-red-400' : 'text-white'}><Delta cur={cin - cout} prev={P ? pin - pout : undefined} /></Kpi2>
+          <Kpi2 l="Mua máy móc, thiết bị" v={$(S.equipment)} sub="thống kê riêng, không tính vào chi phí kinh doanh"><Delta cur={S.equipment} prev={P?.equipment} goodUp={false} /></Kpi2>
+          <Kpi2 l="Vay & vốn tự bổ sung" v={$(S.loanIn + S.equityIn)} sub={`vay ${$(S.loanIn)} · vốn tự bổ sung ${$(S.equityIn)} – không phải doanh thu`} />
           <Kpi2 l="Số đơn" v={S.orders} sub={S.orders ? `trung bình ${$(S.revenue / S.orders)} / đơn` : ''}><Delta cur={S.orders} prev={P?.orders} /></Kpi2>
+          <Kpi2 l="Tiền thu thực" v={$(cin)} cls="text-emerald-400" sub="theo ngày tiền vào (gồm đơn web, vay, vốn)"><Delta cur={cin} prev={P ? pin : undefined} /></Kpi2>
+          <Kpi2 l="Tiền chi thực" v={$(cout)} cls="text-red-300" sub="gồm mua nhựa dự trữ, thiết bị, trả nợ"><Delta cur={cout} prev={P ? pout : undefined} goodUp={false} /></Kpi2>
+          <Kpi2 l="Dòng tiền ròng" v={$(cin - cout)} cls={cin - cout < 0 ? 'text-red-400' : 'text-white'}><Delta cur={cin - cout} prev={P ? pin - pout : undefined} /></Kpi2>
         </div>
         {S.noCost > 0 && <p className="text-xs text-amber-300">{S.noCost} đơn chưa tính được giá vốn (món chưa khai số gram) nên lãi có thể đang cao hơn thực tế.</p>}
       </div>
@@ -100,10 +105,18 @@ export default function AdminFinance() {
       </div>
       {(bal.cash < 0 || bal.bank < 0) && <p className="-mt-3 text-xs text-amber-300">Số dư âm thường do chưa nhập số dư đầu kỳ. Bấm "Mục tiêu & số dư đầu kỳ" ở cuối trang để nhập số tiền bạn đang có thực tế.</p>}
 
+      {activeLoans.length > 0 && (
+        <Card title="Nợ còn phải trả">
+          <ul className="space-y-2 text-sm">{activeLoans.slice(0, 6).map((l) => <li key={l.id} className="flex flex-wrap items-center gap-x-3 rounded-lg bg-ink-900 px-3 py-2"><b className="text-white">{l.lender}</b><span className="text-xs text-zinc-500">vay {l.date.split('-').reverse().join('/')} · {$(l.amount)}</span><span className="ml-auto font-semibold text-amber-300">còn nợ {$(l.remaining)}</span></li>)}</ul>
+          <div className="mt-3 flex items-center justify-between text-sm"><span className="text-zinc-400">Tổng nợ còn phải trả: <b className="text-amber-300">{$(S.debt)}</b></span><Link to="/admin/cash?tab=loans" className="text-accent">Quản lý khoản vay →</Link></div>
+        </Card>)}
+
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Kết quả kinh doanh trong kỳ">
           <table className="w-full text-sm"><tbody>{pnl.map(([l, v, n, c], i) => <tr key={l} className={i === pnl.length - 1 || i === 2 ? 'border-t border-white/15' : ''}><td className={`py-2 ${c}`}>{l}</td><td className={`py-2 text-right ${c}`}>{v < 0 ? '−' : ''}{$(Math.abs(v))}{n && <small className="block text-[11px] font-normal text-zinc-500">{n}</small>}</td></tr>)}</tbody></table>
-          <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Chi mua nhựa trong kỳ: {$(S.filament)} và tiền điện ghi sổ: {$(S.power)} <b>không</b> trừ trực tiếp vào lãi vì phần dùng thực tế đã nằm trong giá vốn ước tính. Chúng chỉ làm giảm dòng tiền.</p>
+          <p className="mb-1 mt-4 text-xs font-semibold text-zinc-300">Thống kê riêng – không tính vào doanh thu, chi phí kinh doanh và lợi nhuận</p>
+          <table className="w-full text-sm"><tbody>{memo.map(([l, v]) => <tr key={l} className="border-t border-white/5"><td className="py-1.5 text-zinc-400">{l}</td><td className="py-1.5 text-right text-zinc-200">{$(v)}</td></tr>)}</tbody></table>
+          <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Giá vốn là ước tính theo lượng nhựa, điện, máy thực dùng cho đơn đã bán; vì vậy mua nhựa dự trữ ({$(S.filament)}) và tiền điện ghi sổ ({$(S.power)}) không trừ trực tiếp vào lợi nhuận mà chỉ làm giảm dòng tiền. Tiền lãi vay là chi phí – hãy ghi vào danh mục "Khác".</p>
         </Card>
         <Card title="Điểm hòa vốn & mục tiêu">
           {fixedMonthly > 0 ? (

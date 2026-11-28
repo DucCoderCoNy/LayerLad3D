@@ -13,7 +13,7 @@ import { copyText } from '../../lib/clipboard.js'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
 import { PAY_METHODS, addPayment, dueOf, methodLabel, paidOf, resync } from '../../lib/receivables.js'
 import { needsPriceConfirm, orderCost, templates, zaloLink } from '../../lib/orderTools.js'
-import { SHIPPING_PROVIDERS } from '../../lib/payments.js'
+import { carriersOf } from '../../lib/payments.js'
 import DateRange from '../../components/DateRange.jsx'
 import { Badge, DataTable, FLOW, Modal, ORDER_STATUS, PAY_STATUS, btn, btn2, inp, payStatusOf, td } from '../../components/ui.jsx'
 
@@ -160,6 +160,7 @@ export default function AdminOrders() {
 
 /** Nhập thông tin vận chuyển để khách theo dõi: đơn vị, mã vận đơn, link tra cứu của đơn vị vận chuyển, ghi chú hiển thị cho khách */
 function ShipForm({ o, onSave }) {
+  const [st] = useStore('settings')
   const [f, setF] = useState({ shipProvider: o.shipProvider || '', trackingCode: o.trackingCode || '', trackingUrl: o.trackingUrl || '', shipNote: o.shipNote || '', shipCost: o.shipCost ?? '' })
   const [err, setErr] = useState(''), set = (k, v) => setF((c) => ({ ...c, [k]: v }))
   const save = () => {
@@ -171,7 +172,7 @@ function ShipForm({ o, onSave }) {
     <fieldset className="space-y-3 rounded-xl border border-white/10 p-3">
       <legend className="px-2 text-zinc-300">Vận chuyển (khách xem được)</legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-zinc-400">Đơn vị vận chuyển<select value={f.shipProvider} onChange={(e) => set('shipProvider', e.target.value)} className={`${inp} mt-1`}>{SHIPPING_PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
+        <label className="text-zinc-400">Đơn vị vận chuyển<select value={f.shipProvider} onChange={(e) => set('shipProvider', e.target.value)} className={`${inp} mt-1`}>{carriersOf(st).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
         <label className="text-zinc-400">Mã vận đơn<input value={f.trackingCode} onChange={(e) => set('trackingCode', e.target.value)} className={`${inp} mt-1`} /></label>
         <label className="text-zinc-400 sm:col-span-2">Phí ship thực trả cho đơn vị vận chuyển (₫) – chỉ để tính lãi, khách không thấy<input type="number" min="0" step="1000" value={f.shipCost} onChange={(e) => set('shipCost', e.target.value)} className={`${inp} mt-1`} placeholder={`Khách trả ${formatVND(o.ship || 0)}`} /></label>
         <label className="text-zinc-400 sm:col-span-2">Link theo dõi đơn của đơn vị vận chuyển (dán link họ gửi cho bạn)<input value={f.trackingUrl} onChange={(e) => set('trackingUrl', e.target.value)} placeholder="https://…" className={`${inp} mt-1`} /></label>

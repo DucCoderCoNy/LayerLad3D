@@ -3,6 +3,7 @@ import { payStatusOf } from '../components/ui.jsx'
 import { orderCost } from './orderTools.js'
 import { paidOf } from './receivables.js'
 import { isChannelOrder } from './channelOrders.js'
+import { EQUIPMENT_CATS, EQUITY_CAT, LOAN_CAT, REPAY_CAT, debtOf } from './loans.js'
 
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export const inRange = (key, from, to) => (!from || key >= from) && (!to || key <= to)
@@ -30,7 +31,11 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] 
   const cat = (re) => sum(out.filter((c) => re.test(c.cat || '')), (c) => c.amount)
   const revenue = sum(web, (o) => o.total) + sum(shop, (o) => o.price)
   const filament = cat(/nhựa/i), power = cat(/điện/i), expense = sum(out, (c) => c.amount)
-  const fixed = sum(out.filter((c) => FIXED_CATS.includes(c.cat)), (c) => c.amount), other = expense - filament - power - fixed
+  const fixed = sum(out.filter((c) => FIXED_CATS.includes(c.cat)), (c) => c.amount)
+  // Thống kê RIÊNG, không tính vào chi phí kinh doanh / lợi nhuận: mua máy móc thiết bị, trả nợ vay (tiền gốc); và tiền vào không phải doanh thu: vốn vay, vốn tự bổ sung
+  const equipment = sum(out.filter((c) => EQUIPMENT_CATS.includes(c.cat)), (c) => c.amount), loanRepay = sum(out.filter((c) => c.cat === REPAY_CAT), (c) => c.amount)
+  const inn = wc.filter((c) => c.type === 'in' && inRange(c.date || '', from, to)), loanIn = sum(inn.filter((c) => c.cat === LOAN_CAT), (c) => c.amount), equityIn = sum(inn.filter((c) => c.cat === EQUITY_CAT), (c) => c.amount)
+  const other = expense - filament - power - fixed - equipment - loanRepay
   const platformFee = sum(web, (o) => n(o.platformFee)), shipCost = sum(web, (o) => n(o.shipCost)), shipPaid = sum(web, (o) => n(o.ship))
   const webCosts = web.map((o) => orderCost(o, products, wset, ws))
   const cogs = sum(shop, (o) => o.cost || 0) + sum(webCosts, (c) => c?.cost || 0)
@@ -39,9 +44,11 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] 
   const byCat = {}; out.forEach((c) => { byCat[c.cat || 'Khác'] = (byCat[c.cat || 'Khác'] || 0) + c.amount })
   const bySource = {}; web.forEach((o) => { const k = o.source || 'Website'; bySource[k] = (bySource[k] || 0) + n(o.total) }); shop.forEach((o) => { const k = `Xưởng (${o.src || 'khác'})`; bySource[k] = (bySource[k] || 0) + n(o.price) })
   const gross = revenue - cogs
+  const businessCost = cogs + shipCost + platformFee + fixed + other // chi phí kinh doanh = giá vốn hàng bán + ship thực trả + phí sàn + chi phí cố định + chi phí vận hành khác
   return {
     revenue, orders: web.length + shop.length, collected, filament, power, other, expense, cogs, noCost, gross, fixed, shipCost, platformFee, shipPaid, byCat, bySource,
-    profit: gross - shipCost - platformFee - fixed - other, cashflow: collected - expense,
+    businessCost, profit: revenue - businessCost, equipment, loanRepay, loanIn, equityIn, debt: debtOf(wc),
+    cashflow: collected + loanIn + equityIn - expense,
     stockValue: sum(ws.filter((s) => s.kind === 'filament'), (s) => (s.qty * s.price) / 1000),
     processing: orders.filter((o) => ACTIVE.includes(o.status)).length,
   }

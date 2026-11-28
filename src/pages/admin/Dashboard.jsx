@@ -29,11 +29,13 @@ export default function Dashboard() {
     return [...m].map(([k, v]) => ({ k, v, label: byMonth ? `${k.slice(5)}/${k.slice(2, 4)}` : `${+k.slice(8)}/${+k.slice(5, 7)}` }))
   }, [orders, wo, from, to])
   const cards = [
-    ['Doanh thu', formatVND(S.revenue), 'text-white', 'Tổng đơn không hủy'],
-    ['Giá vốn hàng đã bán', formatVND(S.cogs), 'text-zinc-200', 'Nhựa + điện + máy thực dùng (ước tính)'],
-    ['Lãi ước tính', formatVND(S.profit), S.profit < 0 ? 'text-red-400' : 'text-emerald-400', 'Doanh thu − giá vốn − chi phí vận hành khác'],
-    ['Dòng tiền ròng', formatVND(S.cashflow), S.cashflow < 0 ? 'text-red-300' : 'text-white', 'Tiền đã thu − mọi khoản đã chi'],
-    ['Đã chi (sổ Thu chi)', formatVND(S.expense), 'text-red-300', `Nhựa ${formatVND(S.filament)} · điện ${formatVND(S.power)} · khác ${formatVND(S.other)}`],
+    ['Doanh thu bán hàng', formatVND(S.revenue), 'text-white', 'Không gồm tiền vay và vốn tự bổ sung'],
+    ['Chi phí kinh doanh', formatVND(S.businessCost), 'text-red-300', `Giá vốn ${formatVND(S.cogs)} + vận hành ${formatVND(S.businessCost - S.cogs)} (không gồm trả nợ, mua thiết bị)`],
+    ['Lợi nhuận', formatVND(S.profit), S.profit < 0 ? 'text-red-400' : 'text-emerald-400', 'Doanh thu bán hàng − chi phí kinh doanh'],
+    ['Nợ còn phải trả', formatVND(S.debt), S.debt ? 'text-amber-300' : 'text-white', 'Tiền vay chưa trả – Thu chi → Khoản vay'],
+    ['Mua máy móc, thiết bị', formatVND(S.equipment), 'text-white', 'Thống kê riêng, không tính vào lợi nhuận'],
+    ['Dòng tiền ròng', formatVND(S.cashflow), S.cashflow < 0 ? 'text-red-300' : 'text-white', 'Tiền thu + vay/vốn − mọi khoản đã chi'],
+    ['Đã chi (sổ Thu chi)', formatVND(S.expense), 'text-red-300', `Nhựa ${formatVND(S.filament)} · điện ${formatVND(S.power)} · khác ${formatVND(S.other)} · thiết bị ${formatVND(S.equipment)} · trả nợ ${formatVND(S.loanRepay)}`],
     ['Nhựa còn trong kho', formatVND(S.stockValue), 'text-white', 'Giá trị cuộn chưa dùng – là tài sản, không phải chi phí'],
     ['Còn phải thu (mọi đơn)', formatVND(orders.reduce((t, o) => t + dueOf(o), 0)), orders.some((o) => dueOf(o) > 0) ? 'text-amber-300' : 'text-white', 'Chi tiết: Bán hàng → Công nợ & thu tiền'],
     ['Số đơn', S.orders, 'text-white', ''], ['Đơn đang xử lý', S.processing, 'text-accent', ''], ['Đã thu tiền', formatVND(S.collected), 'text-white', ''],

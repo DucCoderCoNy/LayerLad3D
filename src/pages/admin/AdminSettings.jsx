@@ -6,6 +6,9 @@ import { qrUrl } from '../../lib/payments.js'
 import { checkImageStorage } from '../../lib/upload.js'
 import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import { RULE_DEFAULTS } from '../../lib/rules.js'
+import { CHANNELS } from '../../lib/channelOrders.js'
+import { SHIPPING_PROVIDERS } from '../../lib/payments.js'
+import { parseList } from '../../lib/lists.js'
 import { TEMPLATE_DEFS, TEMPLATE_VARS, fillTemplate, templateVars } from '../../lib/orderTools.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { Field, btn, btn2, inp } from '../../components/ui.jsx'
@@ -38,6 +41,7 @@ export default function AdminSettings() {
     if (!f.storeName?.trim()) add('shop', 'Chưa nhập tên cửa hàng')
     if (f.phone && !/^[0-9 +().-]{8,20}$/.test(f.phone)) add('shop', 'Số điện thoại không hợp lệ')
     if (f.email && !/^\S+@\S+\.\S+$/.test(f.email)) add('shop', 'Email không hợp lệ')
+    for (const [k, l] of [['extraChannels', 'kênh bán'], ['extraCarriers', 'đơn vị vận chuyển']]) { const lines = String(f[k] || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean); if (lines.length > 30) add('shop', `Tối đa 30 ${l} tự thêm`); if (lines.some((x) => x.length > 40)) add('shop', `Tên ${l} tự thêm tối đa 40 ký tự`) }
     if (f.zalo && !isUrl(f.zalo)) add('shop', 'Link Zalo phải bắt đầu bằng https://')
     if (f.messenger && !isUrl(f.messenger)) add('shop', 'Link Messenger phải bắt đầu bằng https://')
     if (f.bankId && !/^\d{6}$/.test(f.bankId)) add('pay', 'Mã ngân hàng (BIN) gồm đúng 6 chữ số')
@@ -101,6 +105,12 @@ export default function AdminSettings() {
         <div className="space-y-5">
           <Group title="Thông tin cửa hàng">{input('storeName', 'Tên cửa hàng')}{input('phone', 'Số điện thoại')}{input('email', 'Email', { type: 'email' })}{input('address', 'Địa chỉ (tùy chọn)')}{input('hours', 'Giờ làm việc')}</Group>
           <Group title="Liên hệ nhanh (nút nổi, trang Liên hệ)">{input('zalo', 'Link Zalo', { ph: 'https://zalo.me/số-điện-thoại' })}{input('messenger', 'Link Messenger – để trống nếu không dùng', { ph: 'https://m.me/tên-trang' })}</Group>
+          <Group title="Kênh bán & đơn vị vận chuyển riêng" hint="Mỗi dòng một tên. Hiện thêm ở form Lên đơn ngoài web, bộ lọc đơn và ô Vận chuyển của đơn. Không cần nhập lại các mục mặc định ở dưới.">
+            <Field label="Kênh bán tự thêm"><textarea rows={3} value={f.extraChannels || ''} onChange={(e) => set('extraChannels', e.target.value)} placeholder={'Lemon8\nChợ Tốt'} className={inp} /></Field>
+            <p className="text-xs text-zinc-500">Có sẵn: {CHANNELS.join(', ')}.{parseList(f.extraChannels).length > 0 && <span className="text-emerald-400"> Đang thêm: {parseList(f.extraChannels).length} kênh.</span>}</p>
+            <Field label="Đơn vị vận chuyển tự thêm"><textarea rows={3} value={f.extraCarriers || ''} onChange={(e) => set('extraCarriers', e.target.value)} placeholder={'Nhà xe Thành Bưởi\nShop giao nội thành'} className={inp} /></Field>
+            <p className="text-xs text-zinc-500">Có sẵn: {SHIPPING_PROVIDERS.filter((p) => p.id).map((p) => p.id).join(', ')}.{parseList(f.extraCarriers).length > 0 && <span className="text-emerald-400"> Đang thêm: {parseList(f.extraCarriers).length} đơn vị.</span>}</p>
+          </Group>
           <Group title="Phiếu giao hàng in ra" hint="Dòng chữ này in ở cuối mỗi phiếu giao hàng (ví dụ lời cảm ơn, chính sách đổi trả ngắn gọn)."><Field label="Lời nhắn cuối phiếu"><textarea rows={2} maxLength={200} value={f.slipFooter || ''} onChange={(e) => set('slipFooter', e.target.value)} className={inp} placeholder="Cảm ơn bạn đã ủng hộ LayerLab 3D! Đổi trả trong 7 ngày nếu lỗi do nhà sản xuất." /></Field></Group>
         </div>)}
 

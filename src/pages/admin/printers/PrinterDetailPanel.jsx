@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ImagePlus, Trash2, Wifi, WifiOff, X } from 'lucide-react'
 import { formatVND } from '../../../data/products.js'
@@ -8,6 +8,9 @@ import { btn2 } from '../../../components/ui.jsx'
 import StorageErrorHelp from '../../../components/StorageErrorHelp.jsx'
 import { removeImage, uploadImage } from '../../../lib/upload.js'
 import PrinterArt from './PrinterArt.jsx'
+import { modelFor } from './models/registry.js'
+
+const PrinterModel3D = lazy(() => import('./PrinterModel3D.jsx')) // chỉ tải thư viện 3D khi máy có mô hình riêng
 import PrinterCamera from './PrinterCamera.jsx'
 import PrinterControlPanel from './PrinterControlPanel.jsx'
 import PrinterTelemetry from './PrinterTelemetry.jsx'
@@ -41,8 +44,8 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
           </div>
           <button type="button" onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><X size={20} /></button>
         </header>
-        <nav className="flex gap-1 overflow-x-auto border-b border-white/10 px-3" role="tablist">{TABS.map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap px-3 py-2.5 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold text-white' : 'text-zinc-400 hover:text-white'}`}>{l}</button>))}</nav>
+        <nav className="grid grid-cols-6 border-b border-white/10 px-2" role="tablist">{TABS.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap px-1 py-2.5 text-center text-[13px] ${tab === k ? 'border-b-2 border-accent font-semibold text-white' : 'text-zinc-400 hover:text-white'}`}>{l}</button>))}</nav>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
           {tab === 'overview' && <>
@@ -51,7 +54,7 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
               <div className="flex justify-between gap-2"><b className="text-white">▶ {run.o.name}</b><Link to={`/admin/workshop?open=${run.o.id}`} className="shrink-0 text-xs text-accent">Mở đơn</Link></div>
               <p className="text-xs text-zinc-400">{run.o.cust}{run.o.colors && ` · ${run.o.colors}`} · {run.o.g}g · {run.o.h} giờ</p>
               <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className={`h-full ${prog.over ? 'bg-red-400' : 'bg-accent'}`} style={{ width: `${Math.round(prog.pct * 100)}%` }} /></div>
-              <p className={`text-xs ${prog.over ? 'text-red-300' : 'text-zinc-400'}`}>{Math.round(prog.pct * 100)}% · bắt đầu {fmtDT(run.s)} · {prog.over ? 'đã quá giờ dự kiến – kiểm tra máy hoặc bấm "In xong"' : `dự kiến xong ${fmtDT(run.e)} (còn ~${fmtLeft(prog.left)})`}</p>
+              <p className={`text-xs ${prog.over ? 'text-red-300' : 'text-zinc-400'}`}>{Math.round(prog.pct * 100)}% · bắt đầu {fmtDT(run.s)} · {prog.over ? 'đã quá giờ dự kiến – kiểm tra máy hoặc bấm "In xong"' : `dự kiến xong ${fmtDT(run.e)} (còn khoảng ${fmtLeft(prog.left)})`}</p>
               <p className="text-[11px] text-zinc-600">Ước tính theo lịch (giờ bấm “Đang in” + số giờ in của đơn), không phải số đọc từ máy.</p>
             </div> : <p className={`${box} text-zinc-400`}>Không có đơn đang in.</p>}
             <div className={box}><p className="mb-2 text-xs font-semibold text-zinc-300">Hàng đợi ({queue.length})</p>
@@ -86,7 +89,7 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
 
 /** Ảnh máy: đổi ảnh (JPG/PNG/WebP, tự thu nhỏ) hoặc xoá ảnh để quay về hình vẽ. Ảnh này dùng cho thẻ máy, kệ và panel. */
 function Photo({ p, state, spool, pct, onChange }) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  const model = modelFor(p), [show3d, setShow3d] = useState(true), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   const pick = async (e) => {
     const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
     setBusy(true); setErr('')
@@ -96,16 +99,22 @@ function Photo({ p, state, spool, pct, onChange }) {
   const del = () => { if (!confirm(`Xoá ảnh của máy "${p.name}"? Máy sẽ hiện hình vẽ mặc định.`)) return; const old = p.image; onChange(''); removeImage(old, 'printers') }
   return (
     <div className="space-y-2">
-      <div className="relative mx-auto h-44 w-60">
+      {model && <div className="flex justify-center gap-1 text-xs">{[[true, 'Mô hình 3D'], [false, 'Ảnh máy']].map(([v, l]) => (
+        <button key={l} type="button" onClick={() => setShow3d(v)} className={`rounded-lg px-3 py-1 ${show3d === v ? 'bg-white/10 font-semibold text-white' : 'text-zinc-500 hover:text-white'}`}>{l}</button>))}</div>}
+      {model && show3d ? <div className="h-72 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-b from-zinc-700/40 to-ink-950">
+        <Suspense fallback={<p className="grid h-full place-items-center text-xs text-zinc-500">Đang tải mô hình 3D…</p>}>
+          <PrinterModel3D id={model.id} state={state} pct={pct || 0} hex={STATE[state].hex} spool={spool} /></Suspense></div>
+      : <div className="relative mx-auto h-44 w-60">
         <PrinterArt image={p.image} state={state} spool={spool} pct={pct} />
         {busy && <div className="absolute inset-0 grid place-items-center rounded-xl bg-ink-950/70 text-xs text-zinc-300">Đang tải ảnh…</div>}
-      </div>
+      </div>}
+      {model && show3d && <p className="text-center text-[11px] text-zinc-600">Mô hình {model.label} · chuyển động theo trạng thái, tiến độ là ước tính</p>}
       <div className="flex justify-center gap-2">
         <label className={`${btn2} flex cursor-pointer items-center gap-1.5 py-1.5 text-xs ${busy ? 'pointer-events-none opacity-50' : ''}`}><ImagePlus size={14} />{p.image ? 'Đổi ảnh' : 'Thêm ảnh máy'}
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pick} className="hidden" disabled={busy} /></label>
         {p.image && <button type="button" onClick={del} disabled={busy} className="flex items-center gap-1.5 rounded-xl border border-red-500/40 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50"><Trash2 size={14} />Xoá ảnh</button>}
       </div>
-      {!p.image && <p className="text-center text-[11px] text-zinc-600">Chưa có ảnh – đang dùng hình vẽ mặc định. Nên dùng ảnh nền trơn, chụp thẳng máy.</p>}
+      {!p.image && !(model && show3d) && <p className="text-center text-[11px] text-zinc-600">Chưa có ảnh – đang dùng hình vẽ mặc định. Nên dùng ảnh nền trơn, chụp thẳng máy.</p>}
       {err && <div className="space-y-2 text-xs"><p className="text-red-400">{err}</p><StorageErrorHelp message={err} /></div>}
     </div>
   )

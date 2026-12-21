@@ -1,3 +1,6 @@
 node_modules
 dist
 .env
+
+# File mô hình gốc (chỉ để chuyển đổi, không đưa lên web)
+mo-hinh-goc/

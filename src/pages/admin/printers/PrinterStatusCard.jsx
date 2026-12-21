@@ -16,7 +16,7 @@ function PrinterStatusCard({ f, now, compact = false }) {
       {run ? <>
         <p className="truncate text-zinc-300" title={`${run.o.name} · ${run.o.cust}`}>▶ {run.o.name}</p>
         <div className="h-1.5 overflow-hidden rounded-full bg-white/10" title="Ước tính theo lịch, không phải số đọc từ máy"><div className={`h-full ${prog.over ? 'bg-red-400' : 'bg-accent'}`} style={{ width: `${pct}%` }} /></div>
-        <p className={prog.over ? 'text-red-300' : 'text-zinc-400'}>{pct}% · {prog.over ? 'quá giờ dự kiến' : `còn ~${fmtLeft(prog.left)}`} <span className="text-zinc-600">(ước tính)</span></p>
+        <p className={prog.over ? 'text-red-300' : 'text-zinc-400'}>{pct}% · {prog.over ? 'quá giờ dự kiến' : `còn khoảng ${fmtLeft(prog.left)}`} <span className="text-zinc-600">(ước tính)</span></p>
       </> : <p className="text-zinc-500">{queue.length ? `Chờ in: ${queue.length} đơn` : 'Không có đơn chờ'}</p>}
       {!compact && <p className="flex items-center gap-1 text-zinc-600" title="Cần kết nối LAN để đọc nhiệt độ"><Thermometer size={11} />Đầu phun — · Bàn — <span className="ml-auto">chưa kết nối</span></p>}
     </div>

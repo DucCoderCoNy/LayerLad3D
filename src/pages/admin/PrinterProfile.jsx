@@ -8,7 +8,7 @@ import { isDone, num, printerOf, today } from '../../lib/workshop.js'
 import { maintStatus, printerHours } from '../../lib/workshopTools.js'
 import { Field, Modal, btn, btn2, inp } from '../../components/ui.jsx'
 
-export const PRINTER_STATUS = { idle: ['Sẵn sàng', 'text-emerald-300'], printing: ['Đang in', 'text-accent'], maintenance: ['Bảo trì', 'text-amber-300'], offline: ['Tắt / hỏng', 'text-zinc-500'] }
+export const PRINTER_STATUS = { idle: ['Sẵn sàng', 'text-emerald-300'], printing: ['Đang in', 'text-accent'], paused: ['Tạm dừng', 'text-sky-300'], error: ['Lỗi', 'text-red-300'], maintenance: ['Bảo trì', 'text-amber-300'], offline: ['Tắt / hỏng', 'text-zinc-500'] }
 export const MAT_LIST = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PA (Nylon)', 'PC']
 export const MAINT_TYPES = ['Định kỳ', 'Vệ sinh', 'Thay linh kiện', 'Sửa chữa', 'Hiệu chuẩn / cân bàn', 'Nâng cấp', 'Khác']
 export const EMPTY_PRINTER = { name: '', brand: '', model: '', serial: '', location: '', image: '', status: 'idle', active: true, buildX: '', buildY: '', buildZ: '', nozzle: '0.4', maxNozzle: '', maxBed: '', maxSpeed: '', power: '', firmware: '', enclosed: false, materials: ['PLA', 'PETG'], purchaseDate: '', purchasePrice: '', purchaseFrom: '', warrantyUntil: '', maintEvery: 100, maintEveryDays: 0, extra: [], note: '' }

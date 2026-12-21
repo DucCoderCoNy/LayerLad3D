@@ -7,9 +7,11 @@ import { fmtDT, isDone, num, plan, planAll, printerOf } from '../../lib/workshop
 import { ACTIVE_WO, attention, fmtDur, maintStatus, materialNeeds, printerHours, progress, wasteStats } from '../../lib/workshopTools.js'
 import { btn, btn2 } from '../../components/ui.jsx'
 import { Card, Kpi, useWset } from './wui.jsx'
+import { STATE, stateOf } from '../../lib/printerFleet.js'
 import { FinishModal, MaintModal, WasteModal } from './workshopModals.jsx'
 
-const STATUS = { idle: ['Sẵn sàng', 'text-emerald-300'], printing: ['Đang in', 'text-accent'], maintenance: ['Bảo trì', 'text-amber-300'], offline: ['Tắt / hỏng', 'text-zinc-500'] }
+// Trạng thái máy dùng chung với trang Máy in (src/lib/printerFleet.js)
+const STATUS = Object.fromEntries(Object.entries(STATE).map(([k, v]) => [k, [v.label, v.text]]))
 
 /** Tổng quan xưởng: một màn hình để biết máy nào đang in gì, còn bao lâu, việc nào gấp, nhựa có đủ không, in lỗi bao nhiêu. */
 export default function WorkshopHome() {
@@ -49,7 +51,7 @@ export default function WorkshopHome() {
       <div className="grid gap-4 lg:grid-cols-2">
         {all.map(({ printer: p, plan: pl }) => {
           const run = pl.find((x) => x.run), wait = pl.filter((x) => !x.run), pr = run ? progress(run.o, now) : null
-          const hrs = printerHours(p, wo, wlog, printers, now), m = maintStatus(p, hrs), st = run ? 'printing' : p.status === 'printing' ? 'idle' : p.status
+          const hrs = printerHours(p, wo, wlog, printers, now), m = maintStatus(p, hrs), st = stateOf(p, run)
           const free = pl.length ? Math.max(...pl.map((x) => x.e)) + S.buf * 6e4 : now
           return (
             <div key={p.id} className="rounded-2xl border border-white/10 bg-ink-800 p-5">

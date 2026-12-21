@@ -5,6 +5,7 @@ import { resetAll, seedRemote, supa, getStore, write, useStore } from '../../lib
 import { qrUrl } from '../../lib/payments.js'
 import { checkImageStorage } from '../../lib/upload.js'
 import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
+import TelegramBox from './TelegramBox.jsx'
 import { RULE_DEFAULTS } from '../../lib/rules.js'
 import { CHANNELS } from '../../lib/channelOrders.js'
 import { SHIPPING_PROVIDERS } from '../../lib/payments.js'
@@ -149,6 +150,7 @@ export default function AdminSettings() {
 
       {tab === 'notice' && (
         <div className="space-y-5">
+          <TelegramBox />
           <Group title="Tạm ngưng nhận đơn" hint="Khi bật: thanh đỏ hiện trên mọi trang, nút Đặt hàng bị khóa. Khách vẫn xem web và thêm vào giỏ được. Lưu ý: đây là khóa trên giao diện web, chưa chặn ở phía server.">
             <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={!!f.shopClosed} onChange={(e) => set('shopClosed', e.target.checked)} className="accent-orange-500" />Tạm ngưng nhận đơn mới</label>
             <Field label="Lời nhắn cho khách"><input value={f.closedMessage || ''} maxLength={200} onChange={(e) => set('closedMessage', e.target.value)} placeholder="Xưởng nghỉ Tết, tạm ngưng nhận đơn mới." className={inp} /></Field>

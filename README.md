@@ -25,6 +25,7 @@ Không có file `.env` -> dữ liệu lưu trong trình duyệt. Admin mặc đ�
 6. Đăng nhập lại -> /admin -> Cài đặt -> "Nạp sản phẩm mẫu lên server" (nạp cả danh mục và bài viết mẫu)
 
 ## Công cụ quản lý cho chủ xưởng (Admin)
+- **Báo về Telegram** (Cài đặt → Thông báo & mở bán → "Báo về Telegram"; cần chạy `supabase/migrations/006_telegram.sql`): máy chủ tự gửi tin **ngay khi khách đặt đơn trên web** (đơn in theo yêu cầu ghi rõ "cần chốt giá"; đơn admin tự tạo không báo) và **báo cáo cuối ngày** (mặc định 21:00): đơn & doanh thu hôm nay, tiền đã thu, khách còn nợ, đơn chưa xác nhận, đơn xưởng trễ hạn, nhựa sắp hết. Khung cài đặt có hướng dẫn tạo bot qua @BotFather, nút tìm mã cuộc trò chuyện, gửi thử. Mã bot cất trên máy chủ (bảng `app_secrets`), web không đọc được. Chỉ chạy với bản online có Supabase.
 - **Tìm nhanh** (ô trên cùng mọi trang Admin, phím tắt **Ctrl + K**): gõ mã đơn, số điện thoại hoặc tên khách – **không dấu cũng được**, SĐT có dấu cách/+84 cũng được – ra ngay Đơn hàng, Đơn xưởng, Khách hàng kèm trạng thái và số còn nợ; bấm (hoặc Enter) là mở thẳng.
 - **Xem nhanh** (`/admin/nhanh`, đầu menu – dành cho điện thoại): tiền hôm nay (doanh thu, đã thu, khách còn nợ), đơn mới với nút **Xác nhận / Gọi / Zalo**, khách còn nợ với nút **Đã thu đủ** (ghi đúng vào đơn, Tài chính – Thu chi – Xưởng tự cập nhật), máy in đang in gì & còn bao lâu, việc cần làm. Thêm ra màn hình chính điện thoại: mở trang bằng Chrome/Safari → menu → "Thêm vào màn hình chính"; trên Android nhấn giữ biểu tượng LayerLab có lối tắt "Xem nhanh".
 - **Việc cần làm hôm nay** (đầu trang Tổng quan): đơn mới chưa xác nhận, đơn in theo yêu cầu chưa chốt giá, chuyển khoản quá 12 giờ chưa thấy tiền, đơn hoàn thành chưa ghi thanh toán, đơn giao quá 7 ngày, đơn xưởng trễ hạn, nhựa/sản phẩm sắp hết. Bấm "Xử lý" nhảy thẳng tới danh sách đã lọc.
@@ -90,4 +91,4 @@ Chế độ local lưu ảnh ngay trong trình duyệt nên luôn chạy; bản 
 Vercel/Netlify: đẩy code lên GitHub, import repo, thêm 2 biến môi trường `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY`, Deploy.
 
 ## Chưa có (cần tài khoản đối tác, làm khi bạn sẵn sàng)
-MoMo/VNPay, tính ship tự động GHN/GHTK, tự xác nhận chuyển khoản (SePay/Casso), thông báo đơn mới qua Telegram/email, captcha cho form báo giá.
+MoMo/VNPay, tính ship tự động GHN/GHTK, tự xác nhận chuyển khoản (SePay/Casso), thông báo đơn mới qua email, captcha cho form báo giá.

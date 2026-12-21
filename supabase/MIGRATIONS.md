@@ -6,6 +6,7 @@ Các file trong `supabase/migrations/`:
 | `001_relational_schema.sql` | Tạo bảng, RLS, hàm đặt hàng/tra cứu/đổi trạng thái, bucket ảnh. **Chỉ thêm mới.** |
 | `002_backfill_from_records.sql` | Copy dữ liệu cũ (`records`) sang bảng mới. Không sửa `records`. |
 | `003_custom_print_colors_storage.sql` | **Cần cho web hiện tại** (đang chạy bằng bảng `records`): đặt hàng có món In theo yêu cầu + kiểm tra màu, cho khách đọc bộ `colors`, siết upload `stl-files`, hàm liệt kê file mồ côi. Không xóa/sửa dữ liệu. |
+| `006_telegram.sql` | Báo về Telegram: tin đơn mới khi khách đặt + báo cáo cuối ngày (bật `pg_net`, `pg_cron`; mã bot cất trong bảng `app_secrets` không ai đọc được qua web). Chỉ cần `schema.sql`. Chạy lại an toàn. |
 | `999_rollback.sql` | Gỡ phần quan hệ mới (001 + 002). Không đụng 003. |
 
 ## Cách chạy (làm đúng thứ tự)

@@ -14,5 +14,20 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Xem nhanh (Admin)",
+      "short_name": "Xem nhanh",
+      "description": "Tiền hôm nay, đơn mới, khách nợ, máy in",
+      "url": "/admin/nhanh",
+      "icons": [
+        {
+          "src": "/favicon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
   ]
 }

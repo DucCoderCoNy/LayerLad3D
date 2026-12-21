@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Copy, Download, FileBox, MessageCircle } from 'lucide-react'
 import { formatVND } from '../../data/products.js'
@@ -25,6 +25,7 @@ export default function AdminOrders() {
   const [sp] = useSearchParams(), [wset] = useStore('wset'), [stock] = useStore('ws'), [wo] = useStore('wo'), [edit, setEdit] = useState(false)
   const [sel, setSel] = useState(sp.get('open') || null), [srcF, setSrcF] = useState(''), [filter, setFilter] = useState(sp.get('status') || ''), [payF, setPayF] = useState(sp.get('pay') || ''), [need, setNeed] = useState(sp.get('need') === 'price'), [pick, setPick] = useState([]), [manual, setManual] = useState(false), [bulk, setBulk] = useState(''), [q, setQ] = useState(''), [range, setRange] = useState(['', '']), [page, setPage] = useState(1), [msg, setMsg] = useState('')
   const o = orders.find((x) => x.id === sel)
+  useEffect(() => { const id = sp.get('open'); if (id) { setSel(id); setEdit(false); setMsg('') } }, [sp]) // mở đơn từ Tìm nhanh / link ?open=
   const createManual = (n, extra = []) => { // trừ tồn kho cho sản phẩm chọn từ kho, rồi thêm đơn vào đầu danh sách
     setProducts((c) => c.map((p) => { const q = n.items.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0); return q ? { ...p, stock: Math.max(0, p.stock - q) } : p }))
     logMoves(products.filter((p) => n.items.some((i) => i.id === p.id)).map((p) => { const q = n.items.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0); return prodMove(p, -q, 'Xuất cho đơn web', Math.max(0, p.stock - q), { ref: n.id, note: `Đơn thủ công · ${n.customer.name}` }) }))

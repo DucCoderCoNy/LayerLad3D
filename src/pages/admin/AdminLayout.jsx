@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChevronRight, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, LayoutDashboard, Package, Printer, Settings, Users, Wallet } from 'lucide-react'
+import { ChevronRight, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, LayoutDashboard, Package, Printer, Settings, Users, Wallet } from 'lucide-react'
 import { supa, useStore } from '../../lib/store.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn } from '../../components/ui.jsx'
 import { startOrderSync } from '../../lib/bridge.js'
+import QuickSearch from './QuickSearch.jsx'
 
 startOrderSync() // đồng bộ 2 chiều đơn Bán hàng ↔ đơn xưởng (tiền, trạng thái) – xem src/lib/bridge.js
 
 // Menu gom nhóm: mục có `items` là nhóm (rê chuột / bấm để xổ danh sách), mục không có là liên kết đơn
 const MENU = [
+  { to: '/admin/nhanh', label: 'Xem nhanh', icon: Smartphone },
   { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
   { label: 'Bán hàng', icon: ClipboardList, items: [['/admin/orders', 'Đơn hàng', ClipboardList], ['/admin/channel-orders', 'Đơn ngoài web', ClipboardList], ['/admin/receivables', 'Công nợ & thu tiền', Wallet], ['/admin/customers', 'Khách hàng', Contact], ['/admin/insights', 'Phân tích bán hàng', BarChart3], ['/admin/requests', 'Yêu cầu báo giá', FileUp]] },
   { label: 'Sản phẩm', icon: Boxes, items: [['/admin/products', 'Sản phẩm', Boxes], ['/admin/categories', 'Danh mục', Tags], ['/admin/colors', 'Màu nhựa', Palette]] },
@@ -81,7 +83,7 @@ export default function AdminLayout() {
         <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem('ll3d:sound', v ? 'on' : 'off') }} className="mt-4 block text-sm text-zinc-500 hover:text-white">{sound ? '🔔 Âm báo đơn mới: bật' : '🔕 Âm báo đơn mới: tắt'}</button>
         <button onClick={logout} className="mt-2 text-sm text-zinc-500 hover:text-white">Đăng xuất ({user.name})</button>
       </aside>
-      <section className="min-w-0 flex-1 p-5 md:p-8"><Outlet /></section>
+      <section className="min-w-0 flex-1 p-5 md:p-8"><QuickSearch /><Outlet /></section>
     </div>
   )
 }

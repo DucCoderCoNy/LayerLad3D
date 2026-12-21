@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Copy, MessageCircle, Plus, Trash2 } from 'lucide-react'
 import { formatVND as $ } from '../../data/products.js'
 import { copyText } from '../../lib/clipboard.js'
@@ -27,6 +27,8 @@ export default function WorkshopOrders() {
   const [f, setF] = useState(null), [touched, setTouched] = useState(false), [detail, setDetail] = useState(null), [pay, setPay] = useState(null), [fin, setFin] = useState(null), [waste, setWaste] = useState(null)
   const [pick, setPick] = useState([]), [bulk, setBulk] = useState({ status: '', printer: '' }), [msg, setMsg] = useState('')
   const ex = f && orders.find((x) => x.id === f.id)
+  const [sp] = useSearchParams()
+  useEffect(() => { const id = sp.get('open'); if (id) { setF(null); setDetail(id) } }, [sp]) // mở đơn từ Tìm nhanh / link ?open=
   const set = (k, v) => setF((c) => ({ ...c, [k]: v }))
   const c = f ? calc(f, S, stock) : null
   const price = f ? (touched ? num(f.price) : c.sug) : 0

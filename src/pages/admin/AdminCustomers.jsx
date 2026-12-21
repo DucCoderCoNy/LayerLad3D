@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import { copyText } from '../../lib/clipboard.js'
 import { downloadCSV } from '../../lib/export.js'
@@ -38,6 +39,8 @@ export default function AdminCustomers() {
   const shown = list.filter((c) => (!q.trim() || `${c.name} ${c.phone}`.toLowerCase().includes(q.trim().toLowerCase()))
     && (filter === 'all' || (filter === 'vip' && tagOf(c) === 'VIP') || (filter === 'regular' && tagOf(c) === 'Khách quen') || (filter === 'lapsed' && c.days >= LAPSED && c.n > 0) || (filter === 'once' && c.n === 1) || (filter === 'due' && c.due > 0)))
   const c = list.find((x) => x.phone === sel)
+  const [sp] = useSearchParams()
+  useEffect(() => { const p = sp.get('phone'); if (p) { setSel(p); setDraft({ note: noteOf(p).note || '', tag: noteOf(p).tag || '' }) } }, [sp]) // mở khách từ Tìm nhanh / link ?phone=
   const save = () => { setNotes((cur) => (cur.some((n) => n.id === sel) ? cur.map((n) => (n.id === sel ? { ...n, ...draft } : n)) : [...cur, { id: sel, ...draft }])); setSel(null) }
   const copyWin = (x) => copyText(winback(x)).then((ok) => setMsg(ok ? `Đã copy tin nhắn chăm sóc cho ${x.name} – dán vào Zalo.` : 'Không copy được. Hãy bôi đen nội dung và copy thủ công.'))
   const FILTERS = [['all', 'Tất cả'], ['vip', 'VIP'], ['regular', 'Khách quen'], ['lapsed', `Lâu chưa mua (>${LAPSED} ngày)`], ['once', 'Mới mua 1 lần'], ['due', 'Còn nợ']]

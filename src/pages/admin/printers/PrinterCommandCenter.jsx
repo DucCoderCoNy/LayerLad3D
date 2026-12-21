@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, Boxes, Droplets, LayoutGrid, List, Plus, Thermometer, Wand2, Wifi, WifiOff, Zap } from 'lucide-react'
 import { useStore } from '../../../lib/store.js'
@@ -12,6 +12,8 @@ import { FinishModal, WasteModal } from '../workshopModals.jsx'
 import PrinterDetailPanel from './PrinterDetailPanel.jsx'
 import PrinterStatusCard from './PrinterStatusCard.jsx'
 import RackFrontView from './RackFrontView.jsx'
+
+const Rack3DView = lazy(() => import('./Rack3DView.jsx')) // chỉ tải thư viện 3D khi bấm nút "3D"
 
 const LV = { high: 'text-red-300', mid: 'text-amber-300', low: 'text-zinc-400' }
 const box = 'rounded-2xl border border-white/10 bg-ink-800/60 p-4'
@@ -57,6 +59,7 @@ export default function PrinterCommandCenter() {
     },
     finish: (o) => setModal({ kind: 'finish', order: o }),
     waste: (preset) => setModal({ kind: 'waste', preset }),
+    setImage: (image) => setPrinters((c) => c.map((p) => (p.id === sel ? { ...p, image } : p))),
     openProfile: (tab, hours = false) => setModal({ kind: 'profile', id: sel, tab, hours }),
   }
 
@@ -88,9 +91,8 @@ export default function PrinterCommandCenter() {
         <div className="space-y-4">
           {/* Thanh công cụ */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-white/10 p-1">{[['rack', 'Kệ máy', LayoutGrid], ['list', 'Danh sách', List]].map(([k, l, I]) => (
-              <button key={k} type="button" onClick={() => pickView(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm ${view === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-400 hover:text-white'}`}><I size={15} />{l}</button>))}
-              <span className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-zinc-600" title="Sẽ làm ở đợt sau"><Boxes size={15} />3D (sắp có)</span></div>
+            <div className="flex rounded-xl border border-white/10 p-1">{[['rack', 'Kệ máy', LayoutGrid], ['3d', 'Kệ 3D', Boxes], ['list', 'Danh sách', List]].map(([k, l, I]) => (
+              <button key={k} type="button" onClick={() => pickView(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm ${view === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-400 hover:text-white'}`}><I size={15} />{l}</button>))}</div>
             {view === 'rack' && <button type="button" onClick={() => { setArrange((v) => !v); setPicked(null) }} className={arrange ? `${btn} py-2` : `${btn2} py-2`}>{arrange ? 'Xong sắp xếp' : 'Sắp xếp kệ'}</button>}
             {view === 'rack' && !placed.length && fleet.length > 0 && <button type="button" onClick={autoPlace} className={`${btn2} flex items-center gap-1.5 py-2`}><Wand2 size={15} />Xếp theo vị trí đã báo (Kobra X, i7 → tầng 2 · A1 Mini → tầng 3)</button>}
           </div>
@@ -113,6 +115,9 @@ export default function PrinterCommandCenter() {
             </div>}
             {placed.length > 0 && <p className="text-xs text-zinc-600">Tầng đang đếm {rack.countFrom === 'bottom' ? 'từ dưới lên' : 'từ trên xuống'} (đổi trong “Sắp xếp kệ”). Bấm vào máy để xem chi tiết, camera, điều khiển, lịch sử, bảo dưỡng.</p>}
           </>}
+
+          {view === '3d' && <Suspense fallback={<div className={`${box} grid h-[620px] place-items-center text-sm text-zinc-500`}>Đang tải kệ 3D…</div>}>
+            <Rack3DView fleet={fleet} rack={rack} colors={colors} selectedId={sel} onSelect={setSel} /></Suspense>}
 
           {view === 'list' && <DataTable heads={['Máy', 'Vị trí', 'Trạng thái', 'Đơn đang in', 'Hàng đợi', 'Tổng giờ', 'Bảo dưỡng']} empty="Chưa có máy in">
             {fleet.map((f) => { const { p, run, queue, hours, maint } = f, s = STATE[f.state], pos = posOf(p, rack)

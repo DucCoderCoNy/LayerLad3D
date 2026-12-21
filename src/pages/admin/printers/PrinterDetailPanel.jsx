@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Wifi, WifiOff, X } from 'lucide-react'
+import { ImagePlus, Trash2, Wifi, WifiOff, X } from 'lucide-react'
 import { formatVND } from '../../../data/products.js'
 import { fmtDT, num } from '../../../lib/workshop.js'
 import { STATE, fmtLeft, levelLabel, posOf, spoolHex } from '../../../lib/printerFleet.js'
 import { btn2 } from '../../../components/ui.jsx'
+import StorageErrorHelp from '../../../components/StorageErrorHelp.jsx'
+import { removeImage, uploadImage } from '../../../lib/upload.js'
 import PrinterArt from './PrinterArt.jsx'
 import PrinterCamera from './PrinterCamera.jsx'
 import PrinterControlPanel from './PrinterControlPanel.jsx'
@@ -44,7 +46,7 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
           {tab === 'overview' && <>
-            <div className="mx-auto h-44 w-60"><PrinterArt image={p.image} state={state} spool={spoolHex(run?.o, colors)} pct={prog?.pct} /></div>
+            <Photo p={p} state={state} spool={spoolHex(run?.o, colors)} pct={prog?.pct} onChange={actions.setImage} />
             {run ? <div className={`${box} space-y-2`}>
               <div className="flex justify-between gap-2"><b className="text-white">▶ {run.o.name}</b><Link to={`/admin/workshop?open=${run.o.id}`} className="shrink-0 text-xs text-accent">Mở đơn</Link></div>
               <p className="text-xs text-zinc-400">{run.o.cust}{run.o.colors && ` · ${run.o.colors}`} · {run.o.g}g · {run.o.h} giờ</p>
@@ -78,6 +80,33 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
           </>}
         </div>
       </aside>
+    </div>
+  )
+}
+
+/** Ảnh máy: đổi ảnh (JPG/PNG/WebP, tự thu nhỏ) hoặc xoá ảnh để quay về hình vẽ. Ảnh này dùng cho thẻ máy, kệ và panel. */
+function Photo({ p, state, spool, pct, onChange }) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  const pick = async (e) => {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
+    setBusy(true); setErr('')
+    try { const old = p.image, url = await uploadImage(file, 'printers'); onChange(url); if (old) removeImage(old, 'printers') } catch (x) { setErr(x.message) }
+    setBusy(false)
+  }
+  const del = () => { if (!confirm(`Xoá ảnh của máy "${p.name}"? Máy sẽ hiện hình vẽ mặc định.`)) return; const old = p.image; onChange(''); removeImage(old, 'printers') }
+  return (
+    <div className="space-y-2">
+      <div className="relative mx-auto h-44 w-60">
+        <PrinterArt image={p.image} state={state} spool={spool} pct={pct} />
+        {busy && <div className="absolute inset-0 grid place-items-center rounded-xl bg-ink-950/70 text-xs text-zinc-300">Đang tải ảnh…</div>}
+      </div>
+      <div className="flex justify-center gap-2">
+        <label className={`${btn2} flex cursor-pointer items-center gap-1.5 py-1.5 text-xs ${busy ? 'pointer-events-none opacity-50' : ''}`}><ImagePlus size={14} />{p.image ? 'Đổi ảnh' : 'Thêm ảnh máy'}
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pick} className="hidden" disabled={busy} /></label>
+        {p.image && <button type="button" onClick={del} disabled={busy} className="flex items-center gap-1.5 rounded-xl border border-red-500/40 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50"><Trash2 size={14} />Xoá ảnh</button>}
+      </div>
+      {!p.image && <p className="text-center text-[11px] text-zinc-600">Chưa có ảnh – đang dùng hình vẽ mặc định. Nên dùng ảnh nền trơn, chụp thẳng máy.</p>}
+      {err && <div className="space-y-2 text-xs"><p className="text-red-400">{err}</p><StorageErrorHelp message={err} /></div>}
     </div>
   )
 }

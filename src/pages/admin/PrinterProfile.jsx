@@ -87,8 +87,9 @@ export default function PrinterProfile({ printerId, onClose, initialTab = 'spec'
       {tab === 'spec' && (
         <div className="space-y-5 text-sm">
           <div className="flex gap-4">
-            <label className="grid h-28 w-28 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border-2 border-dashed border-white/20 text-center text-xs text-zinc-400 hover:border-accent">
+            <div className="shrink-0 space-y-1 text-center"><label className="grid h-28 w-28 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border-2 border-dashed border-white/20 text-center text-xs text-zinc-400 hover:border-accent">
               {d.image ? <img src={d.image} alt={d.name} loading="lazy" className="h-full w-full object-cover" /> : busy ? 'Đang tải…' : '+ Ảnh máy'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickImage} className="hidden" disabled={busy} /></label>
+              {d.image ? <p className="text-[11px]"><span className="text-zinc-500">Bấm ảnh để đổi · </span><button type="button" onClick={() => set('image', '')} className="text-red-300 hover:underline">Xoá ảnh</button></p> : null}</div>
             <div className="grid flex-1 gap-3 sm:grid-cols-2">
               <Field label="Tên máy (hiển thị trong hệ thống)"><input value={d.name} onChange={(e) => set('name', e.target.value)} className={inp} /></Field>
               <Field label="Trạng thái"><select value={d.status === 'printing' ? 'idle' : d.status} onChange={(e) => set('status', e.target.value)} className={inp}>{Object.entries(PRINTER_STATUS).filter(([k]) => k !== 'printing').map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></Field>

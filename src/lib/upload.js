@@ -61,3 +61,12 @@ export async function checkImageStorage() {
 
 /** Lệnh SQL tạo kho ảnh + chính sách (giống file supabase/migrations/004_fix_image_storage.sql) – để copy ngay trong giao diện khi gặp lỗi kho ảnh */
 export const STORAGE_FIX_SQL = "-- 1) Tạo kho ảnh công khai \"public-images\" (nếu đã có thì chỉ bật chế độ public)\ninsert into storage.buckets (id, name, public)\nvalues ('public-images', 'public-images', true)\non conflict (id) do update set public = true;\n\n-- 2) Chính sách: chỉ tài khoản admin (bảng profiles, role = 'admin') được tải lên / sửa / xóa ảnh.\n--    Xem ảnh không cần chính sách vì kho là public.\ndrop policy if exists \"img_insert\" on storage.objects;\ndrop policy if exists \"img_update\" on storage.objects;\ndrop policy if exists \"img_delete\" on storage.objects;\n\ncreate policy \"img_insert\" on storage.objects for insert to authenticated\n  with check (bucket_id = 'public-images' and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and not coalesce(p.banned, false)));\n\ncreate policy \"img_update\" on storage.objects for update to authenticated\n  using (bucket_id = 'public-images' and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and not coalesce(p.banned, false)));\n\ncreate policy \"img_delete\" on storage.objects for delete to authenticated\n  using (bucket_id = 'public-images' and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and not coalesce(p.banned, false)));\n"
+
+/** Xoá file ảnh khỏi kho Supabase (chỉ ảnh nằm trong thư mục `folder` của kho public-images, vd ảnh máy in). Lỗi thì bỏ qua – ảnh đã được gỡ khỏi bản ghi là đủ. */
+export async function removeImage(url, folder) {
+  const mark = '/public-images/', i = String(url || '').indexOf(mark)
+  if (!supa || i < 0) return
+  const path = decodeURIComponent(url.slice(i + mark.length).split('?')[0])
+  if (folder && !path.startsWith(folder + '/')) return
+  try { await supa.storage.from('public-images').remove([path]) } catch { /* bỏ qua */ }
+}

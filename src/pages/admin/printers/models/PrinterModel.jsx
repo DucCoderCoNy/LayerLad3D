@@ -2,8 +2,10 @@ import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Box3, Vector3 } from 'three'
 import { buildKobraX } from './kobraX.js'
+import { buildA1Mini } from './a1Mini.js'
+import { buildSparkxI7 } from './sparkxI7.js'
 
-const BUILDERS = { kobraX: buildKobraX }
+const BUILDERS = { kobraX: buildKobraX, a1Mini: buildA1Mini, sparkxI7: buildSparkxI7 }
 
 /** Mô hình 3D riêng của dòng máy, tự thu nhỏ vừa khung size = [rộng, cao, sâu], đáy đặt ở y = 0, căn giữa.
  *  Chỉ vẽ lại liên tục khi máy đang in hoặc đầu in còn đang di chuyển – đứng yên thì không tốn sức máy tính. */

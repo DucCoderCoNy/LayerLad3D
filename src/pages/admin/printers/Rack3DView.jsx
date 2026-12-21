@@ -8,7 +8,7 @@ import PrinterModel from './models/PrinterModel.jsx'
 
 // Kệ 3D (kệ trung tải): cột thép xám, thanh dầm cam, mặt sàn gỗ – cùng dữ liệu tầng/ô với Kệ mặt trước.
 // Chỉ tải khi bạn bấm nút "3D" (tách file riêng) để trang Máy in vẫn nhẹ. Vẽ theo yêu cầu (frameloop="demand") nên không tốn CPU khi đứng yên.
-const W = 1.05, D = 0.75, H = 0.82, POST = 0.06, BEAM = 0.08, DECK = 0.03 // kích thước 1 ô (m)
+const W = 1.05, D = 0.75, H = 1.0, POST = 0.06, BEAM = 0.08, DECK = 0.03 // kích thước 1 ô (m)
 const ORANGE = '#f26a1b', STEEL = '#9ca3af', WOOD = '#cfa56d'
 
 /** Một máy in giản lược: đế, bàn in, khung đứng, đầu in, cuộn nhựa, đèn trạng thái. Máy đang chọn có viền sáng. */
@@ -17,7 +17,7 @@ function Printer({ f, colors, selected, hovered, onHover, onSelect, rack }) {
   const glow = selected || hovered, body = f.state === 'offline' ? '#3f3f46' : '#1f1f23', pos = posOf(f.p, rack)
   return (
     <group onClick={(e) => { e.stopPropagation(); onSelect(f.p.id) }} onPointerOver={(e) => { e.stopPropagation(); onHover(f.p.id); document.body.style.cursor = 'pointer' }} onPointerOut={() => { onHover(null); document.body.style.cursor = '' }}>
-      {model ? <PrinterModel id={model.id} state={f.state} pct={pct} hex={s.hex} spool={hexSpool} /> : <>
+      {model ? <PrinterModel id={model.id} state={f.state} pct={pct} hex={s.hex} spool={hexSpool} size={[0.96, 0.84, 0.7]} /> : <>
       <mesh position={[0, 0.04, 0]}><boxGeometry args={[0.62, 0.08, 0.5]} /><meshStandardMaterial color={body} roughness={0.6} /></mesh>
       <mesh position={[0, 0.1, 0.02]}><boxGeometry args={[0.42, 0.02, 0.4]} /><meshStandardMaterial color="#52525b" metalness={0.4} roughness={0.4} /></mesh>
       {(printing || f.state === 'paused') && <mesh position={[0, 0.11 + 0.1 * Math.max(pct, 0.08) / 2, 0.02]}><boxGeometry args={[0.1, 0.1 * Math.max(pct, 0.08), 0.1]} /><meshStandardMaterial color={spool} /></mesh>}
@@ -29,9 +29,9 @@ function Printer({ f, colors, selected, hovered, onHover, onSelect, rack }) {
       <mesh position={[-0.22, 0.05, 0.255]}><boxGeometry args={[0.12, 0.05, 0.01]} /><meshStandardMaterial color={s.hex} emissive={s.hex} emissiveIntensity={1.2} /></mesh>
       <mesh position={[0.27, 0.6, -0.18]}><sphereGeometry args={[0.03, 16, 16]} /><meshStandardMaterial color={s.hex} emissive={s.hex} emissiveIntensity={2} /></mesh>
       </>}
-      {glow && <mesh position={[0, 0.32, 0]}><boxGeometry args={[0.78, 0.66, 0.62]} /><meshBasicMaterial color={selected ? '#ff6a13' : '#ffffff'} wireframe transparent opacity={selected ? 0.9 : 0.4} /></mesh>}
-      <Html position={[0, -0.02, D / 2 + 0.03]} center distanceFactor={4} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-        <div className="whitespace-nowrap rounded-lg border border-white/10 bg-ink-950/85 px-2 py-1 text-center text-[11px] leading-tight shadow-lg">
+      {glow && <mesh position={[0, model ? 0.43 : 0.32, 0]}><boxGeometry args={model ? [1.0, 0.88, 0.74] : [0.78, 0.66, 0.62]} /><meshBasicMaterial color={selected ? '#ff6a13' : '#ffffff'} wireframe transparent opacity={selected ? 0.9 : 0.4} /></mesh>}
+      <Html position={[0, -0.02, D / 2 + 0.03]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+        <div className="whitespace-nowrap rounded-lg border border-white/10 bg-ink-950/85 px-1.5 py-0.5 text-center text-[10px] leading-tight shadow-lg">
           <p className="font-semibold text-white">{f.p.name}</p>
           <p className={s.text}>● {s.label}{printing && ` · ${Math.round(pct * 100)}%`}{pos && <span className="text-zinc-500"> · T{levelLabel(pos.row, rack)}</span>}</p>
         </div>
@@ -77,11 +77,11 @@ export default function Rack3DView({ fleet, rack, colors, selectedId, onSelect }
   return (
     <GLGuard>
       <div className="relative h-[calc(100vh-360px)] min-h-[440px] max-h-[860px] overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-b from-zinc-800/70 to-ink-950">
-        <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [w * 0.9 + 1.2, h * 0.75 + 0.6, Math.max(w, h) * 1.25 + 1], fov: 40 }} onPointerMissed={() => setHover(null)} onCreated={({ gl }) => { gl.localClippingEnabled = true }}>
+        <Canvas frameloop="demand" dpr={[1, 2]} camera={{ position: [w * 0.45, h * 0.75, Math.max(w, h) * 1.6], fov: 38 }} onPointerMissed={() => setHover(null)} onCreated={({ gl }) => { gl.localClippingEnabled = true }}>
           <ambientLight intensity={0.55} />
           <directionalLight position={[3, 6, 4]} intensity={1.1} />
           <directionalLight position={[-4, 3, -2]} intensity={0.35} />
-          <Bounds fit clip observe margin={1.3}>
+          <Bounds fit clip observe margin={1.16}>
           <FitApi apiRef={fitApi} />
           <RackFrame rack={rack} />
           {items.map(({ f, pos }) => (

@@ -4,6 +4,9 @@ import { ChevronRight, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, I
 import { supa, useStore } from '../../lib/store.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn } from '../../components/ui.jsx'
+import { startOrderSync } from '../../lib/bridge.js'
+
+startOrderSync() // đồng bộ 2 chiều đơn Bán hàng ↔ đơn xưởng (tiền, trạng thái) – xem src/lib/bridge.js
 
 // Menu gom nhóm: mục có `items` là nhóm (rê chuột / bấm để xổ danh sách), mục không có là liên kết đơn
 const MENU = [

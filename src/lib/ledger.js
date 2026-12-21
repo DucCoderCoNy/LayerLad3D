@@ -1,5 +1,6 @@
 // Sổ tiền thống nhất: gộp sổ Thu chi (wc) với tiền thu/hoàn của đơn web (ghi trong từng đơn) để mọi trang nhìn cùng một số.
 import { dayKey } from './finance.js'
+import { legacyWo } from './channelOrders.js'
 
 export const ACCOUNTS = [['cash', 'Tiền mặt'], ['bank', 'Ngân hàng']]
 export const accountLabel = (k) => ACCOUNTS.find(([x]) => x === k)?.[1] || 'Tiền mặt'
@@ -8,11 +9,12 @@ export const accountOfMethod = (m) => (m === 'bank' ? 'bank' : 'cash')
 const n = (x) => Number(x) || 0
 
 /** Danh sách dòng tiền mới → cũ. Dòng từ đơn web có src:'web' (tự động, không sửa ở sổ Thu chi).
- *  Đơn web đã chuyển sang xưởng (o.wo) được bỏ qua vì tiền của chúng đã đi vào sổ Thu chi qua đơn xưởng (tránh tính 2 lần). */
+ *  Đơn chuyển sang xưởng theo CÁCH CŨ (legacyWo) được bỏ qua vì tiền của chúng đã đi vào sổ Thu chi qua đơn xưởng (tránh tính 2 lần).
+ *  Đơn chuyển xưởng theo cách mới (có woId) vẫn hiện ở đây: tiền thu ở xưởng được ghi vào chính đơn Bán hàng, không có dòng Thu chi riêng. */
 export function buildLedger({ orders = [], wc = [] }) {
   const rows = wc.map((c) => ({ id: c.id, date: c.date || '', type: c.type, cat: c.cat, amount: n(c.amount), note: c.note || '', account: c.account || 'cash', src: 'manual', recur: !!c.recurId, raw: c }))
   for (const o of orders) {
-    if (o.wo) continue
+    if (legacyWo(o)) continue
     const who = `${o.id} · ${o.customer?.name || ''}`
     if (o.payments?.length) {
       for (const p of o.payments) if (n(p.amount)) rows.push({ id: `${o.id}:${p.t}`, date: dayKey(p.t), type: p.amount >= 0 ? 'in' : 'out', cat: p.amount >= 0 ? 'Thu đơn web' : 'Hoàn tiền khách', amount: Math.abs(n(p.amount)), note: `${who}${p.note ? ` – ${p.note}` : ''}`, account: accountOfMethod(p.method), src: 'web', orderId: o.id })

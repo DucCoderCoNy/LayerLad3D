@@ -83,10 +83,16 @@ async function loadCollection(k) {
 }
 export async function reloadAll() { if (!supa) return; await Promise.all(keysFor().map(loadCollection)); loaded = true; emit() }
 
+/** Hàm được gọi sau mỗi lần ghi (k, cũ, mới) – dùng để đồng bộ đơn Bán hàng ↔ đơn xưởng (src/lib/bridge.js).
+ *  Chỉ chạy với thay đổi do máy này ghi, không chạy với cập nhật realtime từ máy khác (máy kia đã tự đồng bộ). */
+const writeHooks = new Set()
+export const onWrite = (fn) => { writeHooks.add(fn); return () => writeHooks.delete(fn) }
+
 /** Ghi giá trị mới cho 1 bộ sưu tập (cập nhật giao diện ngay, rồi đồng bộ lên server) */
 export function write(k, v) {
   const old = read(k); cache[k] = v; emit()
   if (supa) persist(k, old, v); else localStorage.setItem(PFX + k, JSON.stringify(v))
+  writeHooks.forEach((fn) => { try { fn(k, old, v) } catch (e) { console.error(e) } })
 }
 export const getStore = read
 export function useStore(k) {

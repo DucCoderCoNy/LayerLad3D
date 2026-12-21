@@ -5,6 +5,7 @@ import { useStore } from '../../lib/store.js'
 import { todoItems } from '../../lib/orderTools.js'
 import { rulesOf } from '../../lib/rules.js'
 import { dueOf } from '../../lib/receivables.js'
+import { legacyWo } from '../../lib/channelOrders.js'
 import { useWset } from './wui.jsx'
 import { dayKey, periodStats, presetRange, revenueDay } from '../../lib/finance.js'
 import BarChart from '../../components/BarChart.jsx'
@@ -20,7 +21,7 @@ export default function Dashboard() {
 
   // Biểu đồ doanh thu: theo ngày nếu khoảng ≤ 31 ngày, ngược lại gộp theo tháng
   const bars = useMemo(() => {
-    const valid = orders.filter((o) => o.status !== 'cancelled' && !o.wo && revenueDay(o)), shop = wo.filter((o) => o.status !== 'Huỷ')
+    const valid = orders.filter((o) => o.status !== 'cancelled' && !legacyWo(o) && revenueDay(o)), shop = wo.filter((o) => o.status !== 'Huỷ' && !o.webId)
     const rows = [...valid.map((o) => [revenueDay(o), o.total]), ...shop.map((o) => [o.date, o.price])].filter(([d]) => d && (!from || d >= from) && (!to || d <= to))
     const a = from || rows.map((r) => r[0]).sort()[0] || dayKey(Date.now()), b = to || dayKey(Date.now())
     const span = (new Date(b) - new Date(a)) / 864e5 + 1, byMonth = span > 31, m = new Map()

@@ -19,7 +19,7 @@ export default function AdminInsights() {
   const [orders] = useStore('orders')
   const [range, setRange] = useState(() => presetRange('month')), [from, to] = range
   const d = useMemo(() => {
-    const inR = orders.filter((o) => inRange(dayKey(o.createdAt), from, to)), ok = orders.filter((o) => { const r = o.status !== 'cancelled' && revenueDay(o); return r && inRange(r, from, to) }) // đơn ngoài web chỉ tính khi đã hoàn thành
+    const inR = orders.filter((o) => inRange(dayKey(o.createdAt), from, to)), ok = orders.filter((o) => { const r = o.status !== 'cancelled' && revenueDay(o); return r && inRange(r, from, to) }) // doanh thu tính theo ngày tạo đơn, bỏ đơn hủy
     const prod = new Map(), col = new Map(), cust = new Map(), pay = new Map(), st = new Map(), src = new Map()
     for (const o of ok) {
       for (const i of o.items || []) { add(prod, kind(i), i.price * i.qty, i.qty); if (i.color) add(col, i.color, i.qty, 0) }

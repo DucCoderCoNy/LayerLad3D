@@ -2,7 +2,7 @@
 import { payStatusOf } from '../components/ui.jsx'
 import { orderCost } from './orderTools.js'
 import { paidOf } from './receivables.js'
-import { isChannelOrder } from './channelOrders.js'
+import { legacyWo } from './channelOrders.js'
 import { EQUIPMENT_CATS, EQUITY_CAT, LOAN_CAT, REPAY_CAT, debtOf } from './loans.js'
 
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -11,22 +11,25 @@ export const sum = (a, f) => a.reduce((s, x) => s + f(x), 0)
 export const ACTIVE = ['new', 'confirmed', 'preparing', 'printing', 'finishing', 'shipping'] // đơn đang xử lý
 
 const n = (x) => Number(x) || 0
-/** Ngày ghi nhận doanh thu của một đơn: đơn web = ngày đặt; đơn ngoài web = ngày hoàn thành (null nếu chưa hoàn thành → chưa tính doanh thu) */
-export const revenueDay = (o) => (isChannelOrder(o) ? (o.status === 'done' ? dayKey(o.doneAt || o.createdAt) : null) : dayKey(o.createdAt))
+/** Ngày ghi nhận doanh thu của một đơn Bán hàng: ngày tạo đơn (đơn web, ngoài web và thủ công đều vậy). Sửa ngày đơn ở "Sửa đơn" thì doanh thu chuyển theo. */
+export const revenueDay = (o) => dayKey(o.createdAt)
 const inRev = (o, from, to) => { const d = revenueDay(o); return !!d && inRange(d, from, to) }
 /** Nhóm chi phí cố định hàng tháng (thuê chỗ, internet, lương…) – tách riêng khỏi chi phí vận hành khác */
 export const FIXED_CATS = ['Thuê mặt bằng', 'Internet / phần mềm', 'Lương / thuê ngoài', 'Chi phí cố định khác']
 
 /** from/to dạng 'YYYY-MM-DD' (bao gồm hai đầu).
- *  Doanh thu = đơn web không hủy + đơn xưởng không huỷ (đơn web đã chuyển sang xưởng chỉ tính 1 lần).
+ *  Doanh thu = đơn Bán hàng không hủy (theo ngày tạo) + đơn xưởng không huỷ và KHÔNG nối với đơn Bán hàng (đơn nối chỉ tính 1 lần, ở đơn Bán hàng).
+ *  Đơn chuyển xưởng theo cách cũ (legacyWo) vẫn tính ở đơn xưởng như trước.
+ *  Tiền đã thu của đơn Bán hàng tính theo NGÀY THU từng khoản (khớp với sổ Thu chi).
  *  Hai cách nhìn tiền – TÁCH RIÊNG để không nhầm:
  *   • Lãi ròng ước tính (dồn tích) = doanh thu − giá vốn hàng đã bán (nhựa + điện + máy thực dùng, ước tính) − phí ship thực trả − chi phí cố định − chi phí vận hành khác.
  *   • Dòng tiền ròng = tiền đã thu − MỌI khoản đã chi (kể cả mua cuộn nhựa dự trữ chưa dùng hết).
  *  Mua nhựa dự trữ là tài sản (nằm trong kho), không phải chi phí của đơn đã bán; chỉ phần nhựa dùng cho đơn mới thành giá vốn.
  *  Phí ship thực trả (o.shipCost) nhập ở đơn web; đừng ghi trùng khoản này vào Thu chi. */
 export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] }, from, to) {
-  const web = orders.filter((o) => o.status !== 'cancelled' && !o.wo && inRev(o, from, to))
-  const shop = wo.filter((o) => o.status !== 'Huỷ' && inRange(o.date || '', from, to))
+  const web = orders.filter((o) => o.status !== 'cancelled' && !legacyWo(o) && inRev(o, from, to))
+  const shop = wo.filter((o) => o.status !== 'Huỷ' && !o.webId && inRange(o.date || '', from, to))
+  const woById = new Map(wo.map((w) => [w.id, w]))
   const out = wc.filter((c) => c.type === 'out' && inRange(c.date || '', from, to))
   const cat = (re) => sum(out.filter((c) => re.test(c.cat || '')), (c) => c.amount)
   const revenue = sum(web, (o) => o.total) + sum(shop, (o) => o.price)
@@ -37,10 +40,11 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] 
   const inn = wc.filter((c) => c.type === 'in' && inRange(c.date || '', from, to)), loanIn = sum(inn.filter((c) => c.cat === LOAN_CAT), (c) => c.amount), equityIn = sum(inn.filter((c) => c.cat === EQUITY_CAT), (c) => c.amount)
   const other = expense - filament - power - fixed - equipment - loanRepay
   const platformFee = sum(web, (o) => n(o.platformFee)), shipCost = sum(web, (o) => n(o.shipCost)), shipPaid = sum(web, (o) => n(o.ship))
-  const webCosts = web.map((o) => orderCost(o, products, wset, ws))
+  // Giá vốn đơn đã chuyển xưởng: lấy từ đơn xưởng (gram/giờ thực tế); còn lại ước tính theo món
+  const webCosts = web.map((o) => { const w = o.woId && woById.get(o.woId); return w && n(w.cost) > 0 ? { cost: n(w.cost) } : orderCost(o, products, wset, ws) })
   const cogs = sum(shop, (o) => o.cost || 0) + sum(webCosts, (c) => c?.cost || 0)
   const noCost = web.filter((_, i) => !webCosts[i]).length + shop.filter((o) => !(o.cost > 0)).length
-  const collected = sum(web, (o) => paidOf(o)) + sum(shop, (o) => o.paid || 0)
+  const collected = webCollected(orders, from, to) + sum(shop, (o) => o.paid || 0)
   const byCat = {}; out.forEach((c) => { byCat[c.cat || 'Khác'] = (byCat[c.cat || 'Khác'] || 0) + c.amount })
   const bySource = {}; web.forEach((o) => { const k = o.source || 'Website'; bySource[k] = (bySource[k] || 0) + n(o.total) }); shop.forEach((o) => { const k = `Xưởng (${o.src || 'khác'})`; bySource[k] = (bySource[k] || 0) + n(o.price) })
   const gross = revenue - cogs
@@ -52,6 +56,17 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] 
     stockValue: sum(ws.filter((s) => s.kind === 'filament'), (s) => (s.qty * s.price) / 1000),
     processing: orders.filter((o) => ACTIVE.includes(o.status)).length,
   }
+}
+
+/** Tiền thực thu của đơn Bán hàng trong khoảng ngày, theo ngày thu từng khoản (trừ khoản hoàn lại). Đơn cũ chỉ có cờ "đã thanh toán" tính theo ngày đặt. */
+export function webCollected(orders, from, to) {
+  let t = 0
+  for (const o of orders) {
+    if (legacyWo(o)) continue
+    if (o.payments?.length) { for (const p of o.payments) if (inRange(dayKey(p.t), from, to)) t += n(p.amount) }
+    else if (o.paidAmount == null && o.paid && inRange(dayKey(o.createdAt), from, to)) t += n(o.total) // giống sổ Thu chi (ledger.js)
+  }
+  return t
 }
 
 /** Kỳ liền trước để so sánh: tháng trọn vẹn → tháng trước; năm trọn vẹn → năm trước; còn lại → khoảng liền trước có cùng số ngày. null nếu chưa đủ hai đầu */

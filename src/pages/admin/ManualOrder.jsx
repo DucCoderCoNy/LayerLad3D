@@ -48,7 +48,7 @@ export default function ManualOrder({ onClose, onCreate, defaultSource = CHANNEL
       customer: { name: f.name.trim(), phone: f.phone.trim(), address: f.address.trim() || (f.source === 'Trực tiếp' ? 'Nhận tại xưởng' : ''), note: f.note.trim(), payment: f.payment, zone: '' },
       items, subtotal, ship, discount: disc, total: tot, shipCost: num(f.shipCost), platformFee: num(f.platformFee), shipProvider: f.shipProvider, trackingCode: f.trackingCode.trim(),
       status: f.status, doneAt: f.status === 'done' ? created : 0, paid: ps === 'paid', payStatus: ps, paidAmount: got, payments: got > 0 ? [{ t: created, amount: got, method: f.pmethod, note: 'Thu khi tạo đơn' }] : [], createdAt: created,
-      history: [{ t: Date.now(), text: `Tạo đơn ngoài web (kênh ${f.source}${f.platformId.trim() ? ` · mã ${f.platformId.trim()}` : ''})${f.status === 'done' ? ' – đã hoàn thành, ghi nhận doanh thu' : ''}` }],
+      history: [{ t: Date.now(), text: `Tạo đơn ngoài web (kênh ${f.source}${f.platformId.trim() ? ` · mã ${f.platformId.trim()}` : ''})${f.status === 'done' ? ' – đã hoàn thành' : ''}` }],
     }, extra)
   }
   return (
@@ -96,7 +96,7 @@ export default function ManualOrder({ onClose, onCreate, defaultSource = CHANNEL
           <Field label="Đơn vị vận chuyển"><select value={f.shipProvider} onChange={(e) => set('shipProvider', e.target.value)} className={inp}>{carriersOf(st).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></Field>
           <Field label="Mã vận đơn"><input value={f.trackingCode} onChange={(e) => set('trackingCode', e.target.value)} className={inp} /></Field>
           <Field label="Ghi chú"><input value={f.note} onChange={(e) => set('note', e.target.value)} className={inp} /></Field>
-          {f.status === 'done' && <p className="rounded-lg bg-emerald-500/10 p-2 text-xs text-emerald-200 sm:col-span-4">Đơn tạo ở trạng thái Hoàn thành nên doanh thu {formatVND(total)} được ghi nhận ngay vào ngày {f.date.split('-').reverse().join('/')}.</p>}
+          <p className="rounded-lg bg-emerald-500/10 p-2 text-xs text-emerald-200 sm:col-span-4">Doanh thu {formatVND(total)} được ghi nhận ngay vào ngày đơn {f.date.split('-').reverse().join('/')} (đơn hủy không tính). Sau này sửa tiền hoặc xóa đơn thì doanh thu đổi theo.</p>
         </fieldset>
 
         {rows.some((r) => r.name.trim()) && <p className="rounded-lg bg-ink-900 p-3 text-xs text-zinc-300">{costKnown ? <>Lãi dự kiến (trừ giá vốn, phí sàn, ship thực trả): <b className={profit < 0 ? 'text-red-400' : 'text-emerald-400'}>{formatVND(profit)}</b></> : 'Nhập giá vốn cho mọi món để xem lãi dự kiến của đơn.'}</p>}

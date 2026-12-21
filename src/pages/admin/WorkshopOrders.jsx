@@ -13,6 +13,7 @@ import { logMoves, stockMove } from '../../lib/warehouse.js'
 import { DataTable, Field, Modal, btn, btn2, inp, td } from '../../components/ui.jsx'
 import { Kpi, Tag, useWset } from './wui.jsx'
 import { FinishModal, WasteModal } from './workshopModals.jsx'
+import { payLinked } from '../../lib/bridge.js'
 
 const DUE = { late: ['Quá hạn', 'bg-red-500/20 text-red-300'], today: ['Hạn hôm nay', 'bg-amber-500/20 text-amber-300'], soon: ['Sắp đến hạn', 'bg-yellow-500/15 text-yellow-300'] }
 const SORTS = [['new', 'Mới nhất'], ['due', 'Hạn giao gần nhất'], ['prio', 'Đơn gấp trước'], ['owed', 'Còn nợ nhiều nhất'], ['profit', 'Lãi gộp cao nhất']]
@@ -62,23 +63,28 @@ export default function WorkshopOrders() {
   }
   const doPay = () => {
     const amt = Math.round(+pay.amount || 0); if (!amt) return
-    const o = pay.o, next = o.status === 'Báo giá' && amt > 0 ? 'Đã cọc' : o.status
-    cash(o, amt); patch(o.id, { paid: num(o.paid) + amt, status: next, history: hist(o, `${amt > 0 ? 'Thu' : 'Hoàn'} ${$(Math.abs(amt))}${pay.note ? ` – ${pay.note}` : ''}${next !== o.status ? ' · chuyển sang Đã cọc' : ''}`) })
+    const o = pay.o, next = o.status === 'Báo giá' && amt > 0 ? 'Đã cọc' : o.status, line = `${amt > 0 ? 'Thu' : 'Hoàn'} ${$(Math.abs(amt))}${pay.note ? ` – ${pay.note}` : ''}${next !== o.status ? ' · chuyển sang Đã cọc' : ''}`
+    // Đơn nối với Bán hàng: tiền ghi vào đơn bán hàng (1 nơi duy nhất), "đã thu" ở đây tự cập nhật theo
+    if (o.webId && payLinked(o, { amount: amt, note: pay.note })) {
+      patch(o.id, { status: next, history: hist(o, `${line} (ghi vào đơn bán hàng ${o.webId})`) })
+      setMsg(`Đã ghi nhận ${$(Math.abs(amt))} vào đơn bán hàng ${o.webId}.`); return setPay(null)
+    }
+    cash(o, amt); patch(o.id, { paid: num(o.paid) + amt, status: next, history: hist(o, line) })
     setMsg(`Đã ghi nhận ${$(Math.abs(amt))} và ghi vào Thu chi.`); setPay(null)
   }
-  const clone = (o) => { const n = { ...o, id: uid('wo'), date: today(), status: 'Báo giá', paid: 0, deducted: false, startedAt: 0, q: Date.now(), history: [{ t: Date.now(), text: `Nhân bản từ đơn ngày ${o.date}` }], chk: {}, note: o.note }; ['gReal', 'hReal', 'finishedAt', 'wasteG', 'wasteN'].forEach((k) => delete n[k]); setWo((x) => [n, ...x]); setDetail(null); setMsg(`Đã nhân bản đơn "${o.name}" thành đơn Báo giá mới ở đầu danh sách.`) }
-  const del = (o) => confirm('Xoá đơn này? Các khoản thu chi đã ghi vẫn được giữ lại.') && (setWo((x) => x.filter((y) => y.id !== o.id)), setDetail(null), setPick((p) => p.filter((i) => i !== o.id)))
+  const clone = (o) => { const n = { ...o, id: uid('wo'), date: today(), status: 'Báo giá', paid: 0, deducted: false, startedAt: 0, q: Date.now(), history: [{ t: Date.now(), text: `Nhân bản từ đơn ngày ${o.date}` }], chk: {}, note: o.note }; ['webId', 'gReal', 'hReal', 'finishedAt', 'wasteG', 'wasteN'].forEach((k) => delete n[k]); setWo((x) => [n, ...x]); setDetail(null); setMsg(`Đã nhân bản đơn "${o.name}" thành đơn Báo giá mới ở đầu danh sách.`) }
+  const del = (o) => confirm(o.webId ? `Xoá đơn xưởng này?\nĐơn bán hàng ${o.webId} vẫn giữ nguyên (tiền, doanh thu vẫn tính ở đơn bán hàng) và được tách khỏi xưởng.` : 'Xoá đơn này? Các khoản thu chi đã ghi vẫn được giữ lại.') && (setWo((x) => x.filter((y) => y.id !== o.id)), setDetail(null), setPick((p) => p.filter((i) => i !== o.id)))
   const copy = (t, ok) => copyText(t).then((done) => setMsg(done ? ok : 'Không copy được. Hãy bôi đen nội dung và copy thủ công.'))
 
   const open = (o) => { setDetail(null); setTouched(!!o); setF(o ? { ...o } : { ...BLANK, id: '' }) }
   const save = () => {
-    const prev = ex?.paid || 0
+    const prev = ex?.paid || 0, link = ex?.webId ? { price: ex.price, paid: ex.paid, cust: ex.cust, phone: ex.phone } : null // đơn nối Bán hàng: giá, tiền thu, khách lấy từ đơn bán hàng
     const o = { ...(ex || { deducted: false, q: Date.now() }), ...f, id: ex?.id || uid('wo'), cust: f.cust.trim() || 'Khách lẻ', name: f.name.trim() || '(chưa đặt tên)',
-      g: num(f.g), h: num(f.h), min: num(f.min), col: num(f.col), rush: num(f.rush), paint: num(f.paint), other: num(f.other), infill: num(f.infill), price, paid: num(f.paid), cost: c.cost }
+      g: num(f.g), h: num(f.h), min: num(f.min), col: num(f.col), rush: num(f.rush), paint: num(f.paint), other: num(f.other), infill: num(f.infill), price, paid: num(f.paid), cost: c.cost, ...link }
     if (!ex) o.history = [{ t: Date.now(), text: 'Tạo đơn' }]
     else if (ex.status !== o.status) o.history = hist(ex, `Trạng thái: ${ex.status} → ${o.status}`)
     if (o.status === 'Đang in') { if (!o.startedAt) o.startedAt = Date.now() } else if (!isDone(o)) o.startedAt = 0
-    cash(o, o.paid - prev)
+    if (!link) cash(o, o.paid - prev)
     if (isDone(o) && !o.deducted && o.spool && o.g > 0) { const sp = stock.find((s) => s.id === o.spool); setStock((x) => x.map((s) => (s.id === o.spool ? { ...s, qty: Math.max(0, s.qty - o.g) } : s))); if (sp) logMoves([stockMove(sp, -Math.min(sp.qty, o.g), 'Xuất cho đơn xưởng', Math.max(0, sp.qty - o.g), { ref: o.id, note: `${o.cust} · ${o.name}` })]); o.deducted = true }
     setWo((x) => (ex ? x.map((y) => (y.id === o.id ? o : y)) : [o, ...x])); setF(null)
   }
@@ -162,6 +168,7 @@ export default function WorkshopOrders() {
               <span>Màu: {d.colors || '—'}</span><span>Layer {d.layer}mm · infill {d.infill}%</span>
               <span>Nhựa: <b className="text-white">{d.g}g</b>{d.gReal ? ` (thực ${d.gReal}g)` : ''} · {d.h}h{d.hReal ? ` (thực ${d.hReal}h)` : ''}</span><span>Máy: <b className="text-white">{pName(d) || '—'}</b>{dsch && <small className={dsch.late ? ' text-red-300' : ' text-zinc-500'}> · {dsch.run ? 'đang in, xong' : 'dự kiến xong'} {fmtDT(dsch.e)}</small>}</span>
               {profLine(d) && <span className="rounded-lg bg-sky-500/10 p-2 text-sky-200 sm:col-span-2">🌡 Thông số in gợi ý: {profLine(d)}</span>}
+              {d.webId && <span className="text-violet-200 sm:col-span-2">Nối với đơn bán hàng <Link to={`/admin/orders?open=${d.webId}`} className="underline">{d.webId}</Link> · giá, tiền thu và trạng thái đồng bộ 2 chiều</span>}
               {d.file && <span className="sm:col-span-2">File: {d.file}</span>}{d.note && <span className="italic text-zinc-400 sm:col-span-2">{d.note}</span>}
               {d.wasteN > 0 && <span className="text-red-300 sm:col-span-2">Đã in lỗi {d.wasteN} lần (hao {d.wasteG}g)</span>}
             </div>
@@ -186,7 +193,7 @@ export default function WorkshopOrders() {
             <p className="text-zinc-400">{pay.o.name} · giá {$(pay.o.price)} · đã thu {$(pay.o.paid)} · <b className="text-amber-300">còn nợ {$(owed(pay.o))}</b></p>
             <Field label="Số tiền thu (₫) – số âm = hoàn lại"><input type="number" step="1000" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} className={inp} autoFocus /></Field>
             <Field label="Ghi chú"><input value={pay.note} onChange={(e) => setPay({ ...pay, note: e.target.value })} placeholder="VD: cọc 50%, chuyển khoản" className={inp} /></Field>
-            <p className="text-xs text-zinc-500">Khoản thu tự ghi vào Thu chi.{pay.o.status === 'Báo giá' && ' Đơn đang "Báo giá" sẽ tự chuyển sang "Đã cọc".'}</p>
+            <p className="text-xs text-zinc-500">{pay.o.webId ? `Khoản thu được ghi vào đơn bán hàng ${pay.o.webId} (Thu chi và Tài chính lấy từ đó, không ghi trùng).` : 'Khoản thu tự ghi vào Thu chi.'}{pay.o.status === 'Báo giá' && ' Đơn đang "Báo giá" sẽ tự chuyển sang "Đã cọc".'}</p>
             <div className="flex justify-end gap-2"><button onClick={() => setPay(null)} className={btn2}>Hủy</button><button onClick={doPay} className={btn}>Ghi nhận</button></div>
           </div>
         </Modal>)}
@@ -213,8 +220,9 @@ export default function WorkshopOrders() {
             {num(f.g) > 0 && num(f.h) > 0 && num(f.g) / num(f.h) < 12 && <><br /><span className="text-amber-400">g/giờ dưới 12: mẫu nhẹ nhưng in lâu, nên dùng giá công thức.</span></>}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
+            {ex?.webId ? <p className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3 text-xs text-violet-200 sm:col-span-2">Đơn này nối với đơn bán hàng <Link to={`/admin/orders?open=${ex.webId}`} className="underline">{ex.webId}</Link>: giá {$(ex.price)}, đã thu {$(ex.paid)}, tên & SĐT khách lấy từ đơn bán hàng. Muốn đổi giá hãy bấm "Sửa đơn" ở Bán hàng; muốn thu tiền dùng nút "Thu tiền" – tiền chỉ ghi 1 lần ở đơn bán hàng.</p> : <>
             <Field label="Giá chốt (đ)"><input type="number" step="1000" value={touched ? f.price : c.sug} onChange={(e) => { setTouched(true); set('price', e.target.value) }} className={inp} /></Field>
-            {I('paid', 'Đã thu (đ)', 'number', { min: 0, step: 1000 })}
+            {I('paid', 'Đã thu (đ)', 'number', { min: 0, step: 1000 })}</>}
             <div className="flex items-end"><button type="button" onClick={() => copy(quoteText(f, price, S), 'Đã copy tin báo giá – dán vào Zalo/Messenger.')} className={`${btn2} flex w-full items-center justify-center gap-1`}><Copy size={14} />Copy tin báo giá</button></div>
             <div className="sm:col-span-3"><Field label="Ghi chú"><textarea rows={2} value={f.note} onChange={(e) => set('note', e.target.value)} className={inp} /></Field></div>
           </div>

@@ -17,6 +17,14 @@ export function addPayment(o, { amount, method = 'cash', note = '' }, now = Date
   const amt = Math.round(n(amount)), paid = Math.max(0, paidOf(o) + amt), st = payState(o.total, paid)
   return { payments: [...(o.payments || []), { t: now, amount: amt, method, note: String(note).slice(0, 200) }].slice(-50), paidAmount: paid, payStatus: st, paid: st === 'paid' }
 }
+/** Thay danh sách khoản thu (sau khi sửa / xóa một khoản) rồi tính lại số đã thu và trạng thái thanh toán.
+ *  Phần tiền đã thu không nằm trong danh sách (đơn cũ chỉ có cờ "đã thanh toán") được giữ nguyên. */
+export function setPayments(o, payments) {
+  const sumOf = (l) => (l || []).reduce((t, p) => t + n(p.amount), 0)
+  const paid = Math.max(0, paidOf(o) - sumOf(o.payments) + sumOf(payments))
+  const st = payStatusOf(o) === 'refunded' && paid === 0 ? 'refunded' : payState(o.total, paid)
+  return { payments, paidAmount: paid, payStatus: st, paid: st === 'paid' }
+}
 /** Tính lại trạng thái thanh toán sau khi tổng đơn đổi (giảm giá, chốt giá) */
 export const resync = (o, total) => { if (payStatusOf(o) === 'refunded') return {}; const st = payState(total, paidOf(o)); return { payStatus: st, paid: st === 'paid' } }
 

@@ -4,14 +4,15 @@ import { Copy, Download, FileBox, MessageCircle } from 'lucide-react'
 import { formatVND } from '../../data/products.js'
 import { supa, useStore } from '../../lib/store.js'
 import { downloadCSV, printSlips } from '../../lib/export.js'
-import { addWorkshopOrder } from '../../lib/bridge.js'
-import { deductForOrder, restoreForOrder, usageOf } from '../../lib/filament.js'
+import { linkToWorkshop, linkedWoOf } from '../../lib/bridge.js'
+import { restoreForOrder } from '../../lib/filament.js'
+import { moveProducts, statusPatch } from '../../lib/orderStatus.js'
 import { dayKey, inRange } from '../../lib/finance.js'
 import ManualOrder from './ManualOrder.jsx'
 import { safeUrl } from '../../components/OrderTracking.jsx'
 import { copyText } from '../../lib/clipboard.js'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
-import { PAY_METHODS, addPayment, dueOf, methodLabel, paidOf, resync } from '../../lib/receivables.js'
+import { PAY_METHODS, addPayment, dueOf, methodLabel, paidOf, resync, setPayments } from '../../lib/receivables.js'
 import { needsPriceConfirm, orderCost, templates, zaloLink } from '../../lib/orderTools.js'
 import { carriersOf } from '../../lib/payments.js'
 import DateRange from '../../components/DateRange.jsx'
@@ -21,7 +22,7 @@ const PAGE = 20
 
 export default function AdminOrders() {
   const [orders, setOrders] = useStore('orders'), [products, setProducts] = useStore('products'), [st] = useStore('settings')
-  const [sp] = useSearchParams(), [wset] = useStore('wset'), [stock] = useStore('ws')
+  const [sp] = useSearchParams(), [wset] = useStore('wset'), [stock] = useStore('ws'), [wo] = useStore('wo'), [edit, setEdit] = useState(false)
   const [sel, setSel] = useState(sp.get('open') || null), [srcF, setSrcF] = useState(''), [filter, setFilter] = useState(sp.get('status') || ''), [payF, setPayF] = useState(sp.get('pay') || ''), [need, setNeed] = useState(sp.get('need') === 'price'), [pick, setPick] = useState([]), [manual, setManual] = useState(false), [bulk, setBulk] = useState(''), [q, setQ] = useState(''), [range, setRange] = useState(['', '']), [page, setPage] = useState(1), [msg, setMsg] = useState('')
   const o = orders.find((x) => x.id === sel)
   const createManual = (n, extra = []) => { // trừ tồn kho cho sản phẩm chọn từ kho, rồi thêm đơn vào đầu danh sách
@@ -33,24 +34,9 @@ export default function AdminOrders() {
   const patch = (id, d) => setOrders((c) => c.map((x) => (x.id === id ? { ...x, ...d } : x)))
   /** Ghi lịch sử thao tác của đơn (ai/lúc nào/đổi gì) */
   const hist = (o, text) => [...(o.history || []), { t: Date.now(), text }].slice(-50)
-  const qtyOf = (o, id) => o.items.filter((i) => i.id === id).reduce((n, i) => n + i.qty, 0)
 
-  /** Đổi trạng thái đơn.
-   *  - Hủy: cộng lại tồn kho; khôi phục: trừ lại.  - Hoàn thành: tự trừ nhựa trong kho (1 lần).  - Rời khỏi Hoàn thành/Hủy: hoàn lại nhựa đã trừ. */
-  const setStatus = (o, status) => {
-    const d = { status, history: hist(o, `Trạng thái: ${ORDER_STATUS[o.status]?.[0]} → ${ORDER_STATUS[status]?.[0]}`) }
-    if (status === 'done') { if (!o.doneAt) d.doneAt = Date.now() } else if (o.doneAt) d.doneAt = 0 // ngày hoàn thành: đơn ngoài web ghi nhận doanh thu theo ngày này
-    if (status === 'cancelled' && !o.restocked) { setProducts((c) => c.map((p) => (qtyOf(o, p.id) ? { ...p, stock: p.stock + qtyOf(o, p.id) } : p))); logMoves(products.filter((p) => qtyOf(o, p.id)).map((p) => prodMove(p, qtyOf(o, p.id), 'Hoàn lại', p.stock + qtyOf(o, p.id), { ref: o.id, note: 'Hủy đơn web' }))); d.restocked = true }
-    if (status !== 'cancelled' && o.restocked) { setProducts((c) => c.map((p) => (qtyOf(o, p.id) ? { ...p, stock: Math.max(0, p.stock - qtyOf(o, p.id)) } : p))); logMoves(products.filter((p) => qtyOf(o, p.id)).map((p) => prodMove(p, -qtyOf(o, p.id), 'Xuất cho đơn web', Math.max(0, p.stock - qtyOf(o, p.id)), { ref: o.id, note: 'Khôi phục đơn web đã hủy' }))); d.restocked = false }
-    if (o.deducted && status !== 'done') { restoreForOrder(o); d.deducted = false; d.deductLog = [] }
-    if (status === 'done' && !o.deducted) {
-      const r = deductForOrder(o); d.deducted = r.log.length > 0; d.deductLog = r.log
-      const used = r.log.reduce((s, l) => s + l.g, 0)
-      setMsg([used ? `Đã trừ ${used}g nhựa khỏi kho.` : usageOf(o, products).length ? '' : 'Đơn này không khai báo lượng nhựa nên không trừ kho.', r.missing.length ? `Không tìm được cuộn phù hợp: ${r.missing.join('; ')}. Hãy kiểm tra Kho nhựa.` : ''].filter(Boolean).join(' '))
-    } else setMsg('')
-    if (status === 'done' && payStatusOf(o) === 'unpaid' && o.customer?.payment === 'cod') setMsg((m) => (m + ' Đơn COD đã hoàn thành: nhớ đánh dấu "Đã thanh toán" khi nhận tiền.').trim())
-    patch(o.id, d)
-  }
+  /** Đổi trạng thái đơn (Hủy → hoàn tồn kho; Hoàn thành → trừ nhựa 1 lần; rời Hoàn thành/Hủy → khôi phục). Logic chung ở src/lib/orderStatus.js */
+  const setStatus = (o, status) => { const { d, msg } = statusPatch(o, status, 'đơn web'); setMsg(msg); patch(o.id, d) }
   /** Đổi nhanh trạng thái thanh toán: "Đã thanh toán" = ghi nhận thu nốt phần còn thiếu; "Chưa thanh toán"/"Hoàn tiền" = xóa số đã thu (có ghi bút toán đảo để còn dấu vết) */
   const setPay = (o, ps) => {
     const from = PAY_STATUS[payStatusOf(o)][0], h = (t) => hist(o, `Thanh toán: ${from} → ${PAY_STATUS[ps][0]}${t || ''}`)
@@ -67,6 +53,46 @@ export default function AdminOrders() {
     const total = Math.max(0, subtotal + (o.ship || 0) - (o.discount || 0))
     patch(o.id, { items, subtotal, total, ...resync(o, total), history: hist(o, `Chốt giá "${o.items[idx].name}": ${formatVND(o.items[idx].price)} → ${formatVND(v)} / sp`) })
   }
+  /** Sửa / xóa 1 khoản thu đã ghi (amount = null là xóa). Số đã thu, trạng thái thanh toán, Thu chi và Tài chính tự tính lại. */
+  const editPay = (o, idx, amount, date) => {
+    const old = o.payments[idx], when = (t) => new Date(t).toLocaleDateString('vi-VN')
+    if (amount == null) {
+      if (!confirm(`Xóa khoản ${old.amount > 0 ? 'thu' : 'hoàn'} ${formatVND(Math.abs(old.amount))} ngày ${when(old.t)}?`)) return
+      return patch(o.id, { ...setPayments(o, o.payments.filter((_, k) => k !== idx)), history: hist(o, `Xóa khoản ${formatVND(old.amount)} ngày ${when(old.t)}`) })
+    }
+    const amt = Math.round(+amount || 0); if (!amt) return alert('Số tiền phải khác 0. Muốn bỏ khoản này thì bấm Xóa.')
+    const t = date && date !== dayKey(old.t) ? (() => { const d = new Date(old.t), [y, m, dd] = date.split('-').map(Number); d.setFullYear(y, m - 1, dd); return d.getTime() })() : old.t
+    patch(o.id, { ...setPayments(o, o.payments.map((p, k) => (k === idx ? { ...p, amount: amt, t } : p))), history: hist(o, `Sửa khoản thu ngày ${when(old.t)}: ${formatVND(old.amount)} → ${formatVND(amt)}${t !== old.t ? ` (ngày ${when(t)})` : ''}`) })
+  }
+  /** Sửa đơn: số lượng, giá từng món, phí ship, giảm giá, ngày đơn (= ngày ghi doanh thu). Tồn kho thành phẩm được điều chỉnh theo phần chênh lệch số lượng. */
+  const saveEdit = (o, e) => {
+    const items = e.items.map((i) => ({ ...i, name: String(i.name).trim() || i.name, qty: Math.max(0, Math.round(+i.qty || 0)), price: Math.max(0, Math.round(+i.price || 0)) })).filter((i) => i.qty > 0)
+      .map((i) => { const was = o.items.find((x) => (x.key || x.id) === (i.key || i.id)); return was && i.cfg?.estimate && was.price !== i.price ? { ...i, cfg: { ...i.cfg, estimate: false } } : i })
+    if (!items.length) return alert('Đơn phải còn ít nhất 1 món. Muốn bỏ cả đơn thì dùng "Xóa đơn" hoặc chuyển sang Đã hủy.')
+    const ship = Math.max(0, Math.round(+e.ship || 0)), disc = Math.max(0, Math.round(+e.discount || 0)), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0), total = Math.max(0, subtotal + ship - disc)
+    if (o.status !== 'cancelled' && !o.restocked) { // chênh lệch số lượng sản phẩm có trong cửa hàng → trừ / cộng tồn kho
+      const q = (list, id) => list.filter((i) => i.id === id).reduce((t, i) => t + i.qty, 0), ids = [...new Set([...o.items, ...items].map((i) => i.id))]
+      const diff = ids.map((id) => ({ id, qty: q(items, id) - q(o.items, id) }))
+      moveProducts({ id: o.id, items: diff.filter((x) => x.qty > 0) }, -1, 'Xuất cho đơn web', `Sửa đơn ${o.id}`)
+      moveProducts({ id: o.id, items: diff.filter((x) => x.qty < 0).map((x) => ({ ...x, qty: -x.qty })) }, 1, 'Hoàn lại', `Sửa đơn ${o.id}`)
+    }
+    let createdAt = o.createdAt
+    if (e.date && e.date !== dayKey(o.createdAt)) { const d = new Date(o.createdAt), [y, m, dd] = e.date.split('-').map(Number); d.setFullYear(y, m - 1, dd); createdAt = d.getTime() }
+    const note = [total !== o.total && `tổng ${formatVND(o.total)} → ${formatVND(total)}`, createdAt !== o.createdAt && `ngày đơn → ${new Date(createdAt).toLocaleDateString('vi-VN')}`].filter(Boolean).join(', ')
+    patch(o.id, { items, subtotal, ship, discount: disc, discountNote: String(e.discountNote || '').trim().slice(0, 120), total, createdAt, ...resync(o, total), history: hist(o, `Sửa đơn${note ? `: ${note}` : ''}`) })
+    setEdit(false); setMsg('Đã lưu đơn. Doanh thu, công nợ và đơn xưởng (nếu có) đã cập nhật theo.')
+  }
+  /** Xóa đơn: hoàn tồn kho (nếu chưa hủy), hoàn nhựa đã trừ, xóa luôn đơn xưởng nối với đơn. Doanh thu và tiền thu của đơn biến mất khỏi Tài chính. */
+  const removeOrder = (o) => {
+    const w = linkedWoOf(o, wo)
+    const txt = [`Xóa hẳn đơn ${o.id} của ${o.customer?.name || 'khách'}?`, '', `• Doanh thu ${formatVND(o.total)}${paidOf(o) ? ` và ${formatVND(paidOf(o))} đã thu` : ''} sẽ bị bỏ khỏi Tài chính / Thu chi.`,
+      o.status !== 'cancelled' && !o.restocked && o.items.some((i) => products.some((p) => p.id === i.id)) && '• Tồn kho sản phẩm được cộng lại.', o.deducted && '• Nhựa đã trừ cho đơn được cộng lại kho.',
+      w && `• Đơn xưởng "${w.name}" nối với đơn này cũng bị xóa.`, '', 'Nếu chỉ là khách không lấy nữa, nên chuyển sang "Đã hủy" để còn lưu vết.'].filter((x) => x !== false && x != null).join('\n')
+    if (!confirm(txt)) return
+    if (o.status !== 'cancelled' && !o.restocked) moveProducts(o, 1, 'Hoàn lại', `Xóa đơn ${o.id}`)
+    if (o.deducted) restoreForOrder(o)
+    setOrders((c) => c.filter((x) => x.id !== o.id)); setSel(null); setEdit(false)
+  }
   const copy = (t) => copyText(t).then((ok) => setMsg(ok ? 'Đã copy tin nhắn – dán vào Zalo/Messenger.' : 'Không copy được. Hãy bôi đen nội dung và copy thủ công.'))
   const bulkSet = () => { if (!bulk || !pick.length || !confirm(`Đổi ${pick.length} đơn sang "${ORDER_STATUS[bulk][0]}"?`)) return; orders.filter((x) => pick.includes(x.id) && x.status !== bulk).forEach((x) => setStatus(x, bulk)); setPick([]); setBulk('') }
 
@@ -77,7 +103,7 @@ export default function AdminOrders() {
 
   const exportXls = () => downloadCSV('don-hang.csv', [['Mã', 'Ngày', 'Khách', 'SĐT', 'Địa chỉ', 'Sản phẩm', 'Thanh toán', 'TT thanh toán', 'Phí ship', 'Giảm giá', 'Tổng', 'Đã thu', 'Còn lại', 'Trạng thái', 'Mã vận đơn'],
     ...shown.map((x) => [x.id, new Date(x.createdAt).toLocaleDateString('vi-VN'), x.customer.name, x.customer.phone, x.customer.address, x.items.map((i) => `${i.name} (${i.color}) x${i.qty}`).join('; '), x.customer.payment === 'bank' ? 'Chuyển khoản' : 'COD', PAY_STATUS[payStatusOf(x)][0], x.ship, x.discount || 0, x.total, paidOf(x), dueOf(x), ORDER_STATUS[x.status]?.[0] || x.status, x.trackingCode || ''])])
-  const toWorkshop = (o) => { addWorkshopOrder({ src: 'Website', cust: o.customer.name, name: o.items.map((i) => `${i.name} ×${i.qty}`).join(', '), colors: [...new Set(o.items.map((i) => i.color))].join(', '), g: Math.round(o.items.reduce((s, i) => s + (i.cfg?.grams || 0) * i.qty, 0)), h: +o.items.reduce((s, i) => s + (i.cfg?.hours || 0) * i.qty, 0).toFixed(1), price: o.total, paid: payStatusOf(o) === 'paid' ? o.total : 0, status: payStatusOf(o) === 'paid' ? 'Đã cọc' : 'Chờ in', note: `Đơn web ${o.id} · ${o.customer.phone}` }); patch(o.id, { wo: true }) }
+  const toWorkshop = (o) => { const w = linkToWorkshop(o); setMsg(`Đã tạo đơn xưởng "${w.name}" với giá ${formatVND(w.price)}, đã thu ${formatVND(w.paid)}. Từ giờ tiền thu, giá và trạng thái được đồng bộ 2 chiều với xưởng.`) }
 
   return (
     <div className="space-y-5">
@@ -103,7 +129,7 @@ export default function AdminOrders() {
         </div>)}
       <DataTable heads={['', 'Mã', 'Ngày', 'Khách', 'Thanh toán', 'Tổng', 'Trạng thái đơn']} empty="Không có đơn nào trong bộ lọc">
         {shown.slice((cur - 1) * PAGE, cur * PAGE).map((x) => (
-          <tr key={x.id} onClick={() => { setSel(x.id); setMsg('') }} className="cursor-pointer">
+          <tr key={x.id} onClick={() => { setSel(x.id); setMsg(''); setEdit(false) }} className="cursor-pointer">
             <td className={td} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Chọn ${x.id}`} checked={pick.includes(x.id)} onChange={(e) => setPick((c) => (e.target.checked ? [...c, x.id] : c.filter((y) => y !== x.id)))} className="accent-orange-500" /></td>
             <td className={`${td} font-medium text-white`}>{x.id}{needsPriceConfirm(x) && <span className="ml-1 rounded bg-amber-500/20 px-1.5 text-[10px] text-amber-300">cần chốt giá</span>}{x.items.some((i) => i.cfg?.filePath) && <FileBox size={14} className="ml-1 inline text-neon" aria-label="Có file STL/3MF" />}</td>
             <td className={td}>{new Date(x.createdAt).toLocaleDateString('vi-VN')}</td><td className={td}>{x.customer.name}</td>
@@ -113,9 +139,9 @@ export default function AdminOrders() {
       {pages > 1 && <div className="flex items-center justify-center gap-3 text-sm"><button disabled={cur <= 1} onClick={() => setPage(cur - 1)} className={btn2}>‹</button>Trang {cur}/{pages} ({shown.length} đơn)<button disabled={cur >= pages} onClick={() => setPage(cur + 1)} className={btn2}>›</button></div>}
       {manual && <ManualOrder onClose={() => setManual(false)} onCreate={createManual} />}
       {o && (
-        <Modal title={`Đơn ${o.id}${o.manual ? ` · ${o.source || 'thủ công'}` : ''}`} onClose={() => setSel(null)} wide>
+        <Modal title={`Đơn ${o.id}${o.manual ? ` · ${o.source || 'thủ công'}` : ''}`} onClose={() => { setSel(null); setEdit(false) }} wide>
           <div className="space-y-4 text-sm">
-            <div className="rounded-lg bg-ink-900 p-3 text-zinc-300">{o.customer.name} · {o.customer.phone || 'không có SĐT'}<br />{o.customer.address}{(o.manual || o.external) && <><br /><span className="text-sky-300">Đơn ngoài web · kênh {o.source || '—'}{o.platformId && ` · mã ${o.platformId}`}{o.platformFee > 0 && ` · phí sàn ${formatVND(o.platformFee)}`}</span><br /><span className="text-xs text-zinc-500">{o.status === 'done' ? `Doanh thu đã ghi nhận ngày ${new Date(o.doneAt || o.createdAt).toLocaleDateString('vi-VN')}` : 'Doanh thu sẽ được ghi nhận khi đơn chuyển sang Hoàn thành'}</span></>}{o.customer.note && <><br /><i className="text-zinc-500">Ghi chú: {o.customer.note}</i></>}</div>
+            <div className="rounded-lg bg-ink-900 p-3 text-zinc-300">{o.customer.name} · {o.customer.phone || 'không có SĐT'}<br />{o.customer.address}{(o.manual || o.external) && <><br /><span className="text-sky-300">Đơn ngoài web · kênh {o.source || '—'}{o.platformId && ` · mã ${o.platformId}`}{o.platformFee > 0 && ` · phí sàn ${formatVND(o.platformFee)}`}</span></>}<br /><span className="text-xs text-zinc-500">{o.status === 'cancelled' ? 'Đơn đã hủy nên không tính doanh thu.' : `Doanh thu ghi nhận theo ngày tạo đơn: ${new Date(o.createdAt).toLocaleDateString('vi-VN')}`}</span>{o.customer.note && <><br /><i className="text-zinc-500">Ghi chú: {o.customer.note}</i></>}</div>
             <ul className="space-y-3">{o.items.map((i, k) => (
               <li key={i.key || k}>
                 <div className="flex justify-between"><span>{i.name} ({i.color}) × {i.qty}</span><span>{formatVND(i.price * i.qty)}</span></div>
@@ -128,6 +154,10 @@ export default function AdminOrders() {
                   </div>)}
               </li>))}</ul>
             <div className="flex justify-between border-t border-white/10 pt-2 font-bold text-white"><span>Tổng (gồm ship {formatVND(o.ship)}{o.discount > 0 && `, giảm ${formatVND(o.discount)}`})</span><span className="text-accent">{formatVND(o.total)}</span></div>
+            <button onClick={() => setEdit(true)} className={btn2}>Sửa đơn (số lượng, giá, ship, giảm giá, ngày đơn)</button>
+            {edit && <EditOrder key={o.id + o.total} o={o} onCancel={() => setEdit(false)} onSave={(e) => saveEdit(o, e)} />}
+            {(() => { const w = linkedWoOf(o, wo); return o.woId ? <p className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-xs text-violet-200">{w ? <>Đã chuyển sang xưởng · trạng thái xưởng: <b>{w.status}</b> · giá {formatVND(w.price)} · đã thu {formatVND(w.paid)}. Giá, tiền thu và trạng thái được đồng bộ 2 chiều; tiền chỉ tính 1 lần ở đơn này.</> : 'Đơn xưởng nối với đơn này không còn.'}</p>
+              : o.wo ? <p className="rounded-lg bg-ink-900 p-3 text-xs text-zinc-400">Đơn này chuyển sang xưởng theo cách cũ (trước khi có đồng bộ): tiền và doanh thu đang tính ở đơn xưởng, không đồng bộ với đơn này.</p> : null })()}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-zinc-400">Trạng thái đơn
@@ -135,7 +165,7 @@ export default function AdminOrders() {
               <label className="text-zinc-400">Trạng thái thanh toán <span className="text-zinc-600">(tách riêng)</span>
                 <select value={payStatusOf(o)} onChange={(e) => setPay(o, e.target.value)} className={`${inp} mt-1`}>{Object.entries(PAY_STATUS).filter(([k]) => k !== 'partial' || payStatusOf(o) === 'partial').map(([k, [l]]) => <option key={k} value={k} disabled={k === 'partial'}>{l}</option>)}</select></label>
             </div>
-            <PayPanel key={o.id + paidOf(o) + (o.discount || 0) + o.total} o={o} onPay={(p) => pay(o, p)} onDiscount={(v, n) => discount(o, v, n)} />
+            <PayPanel key={o.id + paidOf(o) + (o.discount || 0) + o.total + (o.payments?.length || 0)} o={o} onPay={(p) => pay(o, p)} onDiscount={(v, n) => discount(o, v, n)} onEditPay={(i, a, d) => editPay(o, i, a, d)} />
             <ShipForm key={o.id + (o.shippedAt || '')} o={o} onSave={(d) => { patch(o.id, { ...d, shippedAt: Date.now(), history: hist(o, `Vận chuyển: ${d.shipProvider || '—'} · mã ${d.trackingCode || '—'}`) }); setMsg('Đã lưu thông tin vận chuyển – khách thấy ngay trong Tài khoản và Tra cứu đơn.') }} />
             {(() => { const c = orderCost(o, products, wset, stock); return c && <p className="rounded-lg bg-ink-900 p-3 text-xs text-zinc-400">Giá vốn ước tính (nhựa + máy + đóng gói){c.partial ? ', chỉ phần món có khai báo gram' : ''}: <b className="text-zinc-200">{formatVND(c.cost)}</b> · Lãi gộp ước tính (chưa tính ship): <b className={c.profit < 0 ? 'text-red-400' : 'text-emerald-400'}>{formatVND(c.profit)}</b>{c.profit < 0 && ' – đơn đang lỗ!'}{o.shipCost > 0 && <> · Ship: khách trả {formatVND(o.ship || 0)}, thực trả {formatVND(o.shipCost)} (<b className={o.shipCost > (o.ship || 0) ? 'text-red-400' : 'text-emerald-400'}>{o.shipCost > (o.ship || 0) ? 'lỗ' : 'dư'} {formatVND(Math.abs(o.shipCost - (o.ship || 0)))}</b>)</>}</p> })()}
             <details className="rounded-lg bg-ink-900 p-3">
@@ -150,7 +180,7 @@ export default function AdminOrders() {
             <div className="flex flex-wrap items-center gap-3">
               <button onClick={() => printSlips([o], st)} className={btn2}>In phiếu giao</button>
               <button disabled={o.wo} onClick={() => toWorkshop(o)} className={btn2}>{o.wo ? 'Đã chuyển sang xưởng' : 'Tạo đơn xưởng'}</button>
-              <button onClick={() => confirm('Xóa đơn này?') && (setOrders((c) => c.filter((x) => x.id !== o.id)), setSel(null))} className={`${btn2} ml-auto text-red-400`}>Xóa đơn</button>
+              <button onClick={() => removeOrder(o)} className={`${btn2} ml-auto text-red-400`}>Xóa đơn</button>
             </div>
           </div>
         </Modal>)}
@@ -186,7 +216,8 @@ function ShipForm({ o, onSave }) {
 }
 
 /** Thu tiền (cả đặt cọc / trả nhiều lần) và giảm giá cho đơn */
-function PayPanel({ o, onPay, onDiscount }) {
+function PayPanel({ o, onPay, onDiscount, onEditPay }) {
+  const [ed, setEd] = useState(null) // { i, amount, date } khoản thu đang sửa
   const due = dueOf(o), [f, setF] = useState({ amount: due || '', method: o.customer?.payment === 'bank' ? 'bank' : 'cash', note: '' }), [d, setD] = useState({ v: o.discount || '', note: o.discountNote || '' })
   return (
     <fieldset className="space-y-3 rounded-xl border border-white/10 p-3">
@@ -199,12 +230,45 @@ function PayPanel({ o, onPay, onDiscount }) {
         <button type="button" onClick={() => onPay(f)} className={`${btn} self-end`}>Ghi nhận thu</button>
       </div>
       <p className="text-[11px] text-zinc-500">Nhập số âm để ghi hoàn lại / chỉnh sai. Thu đủ thì đơn tự chuyển "Đã thanh toán", thu một phần là "Đã đặt cọc".</p>
-      {o.payments?.length > 0 && <ul className="space-y-0.5 text-xs text-zinc-500">{[...o.payments].reverse().map((p, i) => <li key={i}>{new Date(p.t).toLocaleString('vi-VN')} · <b className={p.amount < 0 ? 'text-red-300' : 'text-zinc-300'}>{p.amount > 0 ? '+' : ''}{formatVND(p.amount)}</b> · {methodLabel(p.method)}{p.note && ` · ${p.note}`}</li>)}</ul>}
+      {o.payments?.length > 0 && <ul className="space-y-1 text-xs text-zinc-500">{o.payments.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => (
+        <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1">{ed?.i === i ? <>
+          <input type="number" step="1000" value={ed.amount} onChange={(e) => setEd({ ...ed, amount: e.target.value })} aria-label="Số tiền" className={`${inp} !w-32 !py-1 text-xs`} />
+          <input type="date" value={ed.date} onChange={(e) => setEd({ ...ed, date: e.target.value })} aria-label="Ngày thu" className={`${inp} !w-40 !py-1 text-xs`} />
+          <button type="button" onClick={() => { onEditPay(i, ed.amount, ed.date); setEd(null) }} className="text-emerald-400 hover:underline">Lưu</button><button type="button" onClick={() => setEd(null)} className="text-zinc-400 hover:underline">Thôi</button></>
+          : <>{new Date(p.t).toLocaleString('vi-VN')} · <b className={p.amount < 0 ? 'text-red-300' : 'text-zinc-300'}>{p.amount > 0 ? '+' : ''}{formatVND(p.amount)}</b> · {methodLabel(p.method)}{p.note && ` · ${p.note}`}
+            <button type="button" onClick={() => setEd({ i, amount: p.amount, date: dayKey(p.t) })} className="text-sky-300 hover:underline">Sửa</button><button type="button" onClick={() => onEditPay(i, null)} className="text-red-400 hover:underline">Xóa</button></>}</li>))}</ul>}
       <div className="grid gap-2 border-t border-white/10 pt-3 sm:grid-cols-4">
         <label className="text-zinc-400">Giảm giá (₫)<input type="number" min="0" step="1000" value={d.v} onChange={(e) => setD({ ...d, v: e.target.value })} className={`${inp} mt-1`} /></label>
         <label className="text-zinc-400 sm:col-span-2">Lý do<input value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} placeholder="VD: khách quen, đặt nhiều" className={`${inp} mt-1`} /></label>
         <button type="button" onClick={() => onDiscount(d.v, d.note)} className={`${btn2} self-end`}>Áp dụng giảm giá</button>
       </div>
+    </fieldset>
+  )
+}
+
+/** Sửa đơn: tên, số lượng, giá từng món; phí ship; giảm giá; ngày đơn (= ngày ghi doanh thu). Số lượng 0 = bỏ món. */
+function EditOrder({ o, onSave, onCancel }) {
+  const [f, setF] = useState(() => ({ items: o.items.map((i) => ({ ...i })), ship: o.ship || 0, discount: o.discount || 0, discountNote: o.discountNote || '', date: dayKey(o.createdAt) }))
+  const setItem = (k, key, v) => setF((c) => ({ ...c, items: c.items.map((i, j) => (j === k ? { ...i, [key]: v } : i)) }))
+  const sub = f.items.reduce((t, i) => t + Math.max(0, +i.qty || 0) * Math.max(0, +i.price || 0), 0), total = Math.max(0, sub + (+f.ship || 0) - (+f.discount || 0))
+  return (
+    <fieldset className="space-y-3 rounded-xl border border-sky-500/40 bg-sky-500/5 p-3">
+      <legend className="px-2 text-sky-200">Sửa đơn</legend>
+      <div className="space-y-2">{f.items.map((i, k) => (
+        <div key={i.key || k} className="grid grid-cols-12 items-center gap-2">
+          <input value={i.name} onChange={(e) => setItem(k, 'name', e.target.value)} aria-label="Tên món" className={`${inp} col-span-6`} />
+          <label className="col-span-2 text-[11px] text-zinc-500">SL<input type="number" min="0" value={i.qty} onChange={(e) => setItem(k, 'qty', e.target.value)} className={inp} /></label>
+          <label className="col-span-4 text-[11px] text-zinc-500">Giá / sp (₫)<input type="number" min="0" step="1000" value={i.price} onChange={(e) => setItem(k, 'price', e.target.value)} className={inp} /></label>
+        </div>))}</div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <label className="text-zinc-400">Phí ship (₫)<input type="number" min="0" step="1000" value={f.ship} onChange={(e) => setF({ ...f, ship: e.target.value })} className={`${inp} mt-1`} /></label>
+        <label className="text-zinc-400">Giảm giá (₫)<input type="number" min="0" step="1000" value={f.discount} onChange={(e) => setF({ ...f, discount: e.target.value })} className={`${inp} mt-1`} /></label>
+        <label className="text-zinc-400">Lý do giảm<input value={f.discountNote} onChange={(e) => setF({ ...f, discountNote: e.target.value })} className={`${inp} mt-1`} /></label>
+        <label className="text-zinc-400">Ngày đơn (ghi doanh thu)<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={`${inp} mt-1`} /></label>
+      </div>
+      <p className="text-[11px] text-zinc-500">Số lượng 0 = bỏ món. Tồn kho sản phẩm tự trừ / cộng theo phần chênh lệch.{o.deducted && ' Đơn đã trừ nhựa: đổi số lượng không tự trừ thêm nhựa.'}{o.woId && ' Đơn xưởng nối với đơn này sẽ nhận giá mới.'}</p>
+      <div className="flex flex-wrap items-center gap-3"><b className="text-white">Tổng mới: {formatVND(total)}</b>{total !== o.total && <span className="text-xs text-amber-300">(trước: {formatVND(o.total)})</span>}
+        <button type="button" onClick={onCancel} className={`${btn2} ml-auto`}>Thôi</button><button type="button" onClick={() => onSave(f)} className={btn}>Lưu đơn</button></div>
     </fieldset>
   )
 }

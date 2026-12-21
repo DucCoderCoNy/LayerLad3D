@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, Boxes, Droplets, LayoutGrid, List, Plus, Thermometer, Wand2, Wifi, WifiOff, Zap } from 'lucide-react'
+import { ArrowDownUp, Bell, Boxes, Droplets, Factory, LayoutGrid, List, Plus, Thermometer, Wand2, Wifi, WifiOff, Zap } from 'lucide-react'
 import { useStore } from '../../../lib/store.js'
 import { fmtDT } from '../../../lib/workshop.js'
 import { attention } from '../../../lib/workshopTools.js'
@@ -14,6 +14,7 @@ import PrinterStatusCard from './PrinterStatusCard.jsx'
 import RackFrontView from './RackFrontView.jsx'
 
 const Rack3DView = lazy(() => import('./Rack3DView.jsx')) // chỉ tải thư viện 3D khi bấm nút "3D"
+const Workshop3DView = lazy(() => import('./Workshop3DView.jsx')) // xưởng 3D có nhân vật chibi
 
 const LV = { high: 'text-red-300', mid: 'text-amber-300', low: 'text-zinc-400' }
 const box = 'rounded-2xl border border-white/10 bg-ink-800/60 p-4'
@@ -42,6 +43,12 @@ export default function PrinterCommandCenter() {
     const from = printers.find((p) => p.id === id)?.rack, other = printers.find((p) => p.id !== id && posOf(p, rack) && p.rack.row === to.row && p.rack.slot === to.slot)
     setPrinters((c) => c.map((p) => (p.id === id ? { ...p, rack: to } : other && p.id === other.id ? { ...p, rack: from && posOf({ rack: from }, rack) ? from : null } : p)))
     setPicked(null)
+  }
+  /** Đổi cách đếm sang "tầng 1 = sát đất" mà GIỮ NGUYÊN số tầng đang ghi của từng máy (Kobra X vẫn là tầng 2…): lật hàng trên kệ */
+  const toBottomUp = () => {
+    if (!confirm('Đổi cách đếm tầng: tầng 1 = tầng sát đất.\nMáy nào đang ghi "tầng N" vẫn giữ là tầng N (ví dụ Kobra X, i7 vẫn tầng 2; A1 Mini vẫn tầng 3) nhưng được dời về đúng vị trí tính từ dưới lên. Đồng ý?')) return
+    setPrinters((c) => c.map((p) => (posOf(p, rack) ? { ...p, rack: { ...p.rack, row: rack.levels - 1 - p.rack.row } } : p)))
+    saveRack({ countFrom: 'bottom' })
   }
   const autoPlace = () => {
     const sug = suggestPlacement(printers, rack), n = Object.keys(sug).length
@@ -87,13 +94,14 @@ export default function PrinterCommandCenter() {
         {Object.entries(STATE).map(([k, s]) => <div key={k} className={box}><p className="flex items-center gap-1.5 text-xs text-zinc-500"><span className={`h-2 w-2 rounded-full ${s.dot}`} />{s.label}</p><b className={`font-display text-3xl ${counts[k] ? s.text : 'text-zinc-600'}`}>{counts[k]}</b></div>)}
       </div>
 
-      <div className="grid gap-5 2xl:grid-cols-[1fr_300px]">
+      <div className={`grid gap-5 ${view === 'ws3d' ? '' : '2xl:grid-cols-[1fr_300px]'}`}>
         <div className="space-y-4">
           {/* Thanh công cụ */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-white/10 p-1">{[['rack', 'Kệ máy', LayoutGrid], ['3d', 'Kệ 3D', Boxes], ['list', 'Danh sách', List]].map(([k, l, I]) => (
+            <div className="flex rounded-xl border border-white/10 p-1">{[['rack', 'Kệ máy', LayoutGrid], ['3d', 'Kệ 3D', Boxes], ['ws3d', 'Xưởng 3D', Factory], ['list', 'Danh sách', List]].map(([k, l, I]) => (
               <button key={k} type="button" onClick={() => pickView(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm ${view === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-400 hover:text-white'}`}><I size={15} />{l}</button>))}</div>
             {view === 'rack' && <button type="button" onClick={() => { setArrange((v) => !v); setPicked(null) }} className={arrange ? `${btn} py-2` : `${btn2} py-2`}>{arrange ? 'Xong sắp xếp' : 'Sắp xếp kệ'}</button>}
+            {view !== 'list' && rack.countFrom !== 'bottom' && placed.length > 0 && <button type="button" onClick={toBottomUp} className={`${btn2} flex items-center gap-1.5 py-2`}><ArrowDownUp size={15} />Đổi sang tầng 1 = sát đất</button>}
             {view === 'rack' && !placed.length && fleet.length > 0 && <button type="button" onClick={autoPlace} className={`${btn2} flex items-center gap-1.5 py-2`}><Wand2 size={15} />Xếp theo vị trí đã báo (Kobra X, i7 → tầng 2 · A1 Mini → tầng 3)</button>}
           </div>
 
@@ -119,6 +127,9 @@ export default function PrinterCommandCenter() {
           {view === '3d' && <Suspense fallback={<div className={`${box} grid h-[620px] place-items-center text-sm text-zinc-500`}>Đang tải kệ 3D…</div>}>
             <Rack3DView fleet={fleet} rack={rack} colors={colors} selectedId={sel} onSelect={setSel} /></Suspense>}
 
+          {view === 'ws3d' && <Suspense fallback={<div className={`${box} grid h-[620px] place-items-center text-sm text-zinc-500`}>Đang tải xưởng 3D…</div>}>
+            <Workshop3DView fleet={fleet} rack={rack} colors={colors} stock={stock} selectedId={sel} onSelect={setSel} /></Suspense>}
+
           {view === 'list' && <DataTable heads={['Máy', 'Vị trí', 'Trạng thái', 'Đơn đang in', 'Hàng đợi', 'Tổng giờ', 'Bảo dưỡng']} empty="Chưa có máy in">
             {fleet.map((f) => { const { p, run, queue, hours, maint } = f, s = STATE[f.state], pos = posOf(p, rack)
               return (
@@ -136,13 +147,13 @@ export default function PrinterCommandCenter() {
         </div>
 
         {/* Khu IoT */}
-        <aside className="space-y-3">
+        <aside className={view === 'ws3d' ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4' : 'space-y-3'}>
           <div className={box}><p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300"><Zap size={14} className="text-accent" />Điện năng (ước tính)</p>
             <b className="font-display text-3xl text-white">{power.watts ? `${power.watts} W` : '—'}</b>
             <p className="mt-1 text-xs text-zinc-500">{power.on ? `Cộng công suất ghi trong hồ sơ của ${power.on} máy đang in${power.missing ? ` (${power.missing} máy chưa khai công suất)` : ''}.` : 'Không có máy nào đang in.'} Không phải số đo thật.</p></div>
           {[[Thermometer, 'Nhiệt độ phòng'], [Droplets, 'Độ ẩm phòng'], [Wifi, 'Cảm biến ESP32']].map(([I, l]) => (
             <div key={l} className={`${box} flex items-center gap-3`}><I size={18} className="text-zinc-500" /><div className="flex-1"><p className="text-xs text-zinc-400">{l}</p><b className="text-zinc-500">—</b></div><span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-zinc-500">Chưa kết nối</span></div>))}
-          <p className="px-1 text-[11px] leading-relaxed text-zinc-600">Camera, nhiệt độ đầu phun/bàn nhiệt, điều khiển từ xa và cảm biến phòng cần một “cầu nối” chạy ở xưởng (máy tính hoặc ESP32 trong mạng LAN). Phần này sẽ làm ở đợt sau – giao diện đã sẵn chỗ.</p>
+          <p className="px-1 text-[11px] leading-relaxed text-zinc-600 sm:col-span-full">Camera, nhiệt độ đầu phun/bàn nhiệt, điều khiển từ xa và cảm biến phòng cần một “cầu nối” chạy ở xưởng (máy tính hoặc ESP32 trong mạng LAN). Phần này sẽ làm ở đợt sau – giao diện đã sẵn chỗ.</p>
         </aside>
       </div>
 

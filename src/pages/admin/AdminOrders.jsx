@@ -4,6 +4,7 @@ import { Copy, Download, FileBox, MessageCircle } from 'lucide-react'
 import { formatVND } from '../../data/products.js'
 import { supa, useStore } from '../../lib/store.js'
 import { downloadCSV, printSlips } from '../../lib/export.js'
+import { printSummary, printTickets, progressOf, ticketOfWeb, toggleLine } from '../../lib/jobTicket.js'
 import { linkToWorkshop, linkedWoOf } from '../../lib/bridge.js'
 import { restoreForOrder } from '../../lib/filament.js'
 import { moveProducts, statusPatch } from '../../lib/orderStatus.js'
@@ -19,12 +20,15 @@ import DateRange from '../../components/DateRange.jsx'
 import { Badge, DataTable, FLOW, Modal, ORDER_STATUS, PAY_STATUS, btn, btn2, inp, payStatusOf, td } from '../../components/ui.jsx'
 
 const PAGE = 20
+const ACTIVE = ['new', 'confirmed', 'preparing', 'printing', 'finishing'] // đơn còn đang phải làm (cho phiếu tổng hợp)
 
 export default function AdminOrders() {
   const [orders, setOrders] = useStore('orders'), [products, setProducts] = useStore('products'), [st] = useStore('settings')
   const [sp] = useSearchParams(), [wset] = useStore('wset'), [stock] = useStore('ws'), [wo] = useStore('wo'), [edit, setEdit] = useState(false)
   const [sel, setSel] = useState(sp.get('open') || null), [srcF, setSrcF] = useState(''), [filter, setFilter] = useState(sp.get('status') || ''), [payF, setPayF] = useState(sp.get('pay') || ''), [need, setNeed] = useState(sp.get('need') === 'price'), [pick, setPick] = useState([]), [manual, setManual] = useState(false), [bulk, setBulk] = useState(''), [q, setQ] = useState(''), [range, setRange] = useState(['', '']), [page, setPage] = useState(1), [msg, setMsg] = useState('')
   const o = orders.find((x) => x.id === sel)
+  const [printers] = useStore('printers'), pName = (w) => printers.find((p) => p.id === w.printer)?.name || ''
+  const tk = (x) => ticketOfWeb(x, wo, pName), shop = st.storeName || 'LayerLab 3D'
   useEffect(() => { const id = sp.get('open'); if (id) { setSel(id); setEdit(false); setMsg('') } }, [sp]) // mở đơn từ Tìm nhanh / link ?open=
   const createManual = (n, extra = []) => { // trừ tồn kho cho sản phẩm chọn từ kho, rồi thêm đơn vào đầu danh sách
     setProducts((c) => c.map((p) => { const q = n.items.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0); return q ? { ...p, stock: Math.max(0, p.stock - q) } : p }))
@@ -110,7 +114,7 @@ export default function AdminOrders() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-bold text-white">Đơn hàng</h1>
-        <div className="flex flex-wrap gap-2"><button onClick={() => setManual(true)} className={btn}>+ Tạo đơn thủ công</button><button onClick={() => printSlips(shown, st)} className={btn2}>In phiếu giao ({shown.length})</button><button onClick={exportXls} className={btn2}>Xuất Excel (CSV)</button></div>
+        <div className="flex flex-wrap gap-2"><button onClick={() => setManual(true)} className={btn}>+ Tạo đơn thủ công</button><button onClick={() => printSlips(shown, st)} className={btn2}>In phiếu giao ({shown.length})</button><button onClick={() => printSummary(shown.filter((x) => ACTIVE.includes(x.status)).map(tk), shop)} className={btn2} title="Gộp mọi sản phẩm chưa làm xong của các đơn đang hiển thị (Mới → Hoàn thiện)">Phiếu tổng hợp việc cần làm</button><button onClick={exportXls} className={btn2}>Xuất Excel (CSV)</button></div>
       </div>
       <div className="space-y-3 rounded-2xl border border-white/10 bg-ink-800 p-4">
         <DateRange value={range} onChange={(r) => { setRange(r); setPage(1) }} />
@@ -126,13 +130,13 @@ export default function AdminOrders() {
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm">
           <b className="text-white">Đã chọn {pick.length} đơn</b>
           <select value={bulk} onChange={(e) => setBulk(e.target.value)} className={`${inp} w-48`}><option value="">Đổi trạng thái sang…</option>{[...FLOW, 'cancelled'].map((k) => <option key={k} value={k}>{ORDER_STATUS[k][0]}</option>)}</select>
-          <button onClick={bulkSet} disabled={!bulk} className={btn}>Áp dụng</button><button onClick={() => printSlips(orders.filter((x) => pick.includes(x.id)), st)} className={btn2}>In phiếu giao</button><button onClick={() => setPick([])} className="ml-auto text-zinc-400">Bỏ chọn</button>
+          <button onClick={bulkSet} disabled={!bulk} className={btn}>Áp dụng</button><button onClick={() => printSlips(orders.filter((x) => pick.includes(x.id)), st)} className={btn2}>In phiếu giao</button><button onClick={() => printTickets(orders.filter((x) => pick.includes(x.id)).map(tk), shop)} className={btn2}>In phiếu việc</button><button onClick={() => printSummary(orders.filter((x) => pick.includes(x.id)).map(tk), shop)} className={btn2}>Phiếu tổng hợp</button><button onClick={() => setPick([])} className="ml-auto text-zinc-400">Bỏ chọn</button>
         </div>)}
       <DataTable heads={['', 'Mã', 'Ngày', 'Khách', 'Thanh toán', 'Tổng', 'Trạng thái đơn']} empty="Không có đơn nào trong bộ lọc">
         {shown.slice((cur - 1) * PAGE, cur * PAGE).map((x) => (
           <tr key={x.id} onClick={() => { setSel(x.id); setMsg(''); setEdit(false) }} className="cursor-pointer">
             <td className={td} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Chọn ${x.id}`} checked={pick.includes(x.id)} onChange={(e) => setPick((c) => (e.target.checked ? [...c, x.id] : c.filter((y) => y !== x.id)))} className="accent-orange-500" /></td>
-            <td className={`${td} font-medium text-white`}>{x.id}{needsPriceConfirm(x) && <span className="ml-1 rounded bg-amber-500/20 px-1.5 text-[10px] text-amber-300">cần chốt giá</span>}{x.items.some((i) => i.cfg?.filePath) && <FileBox size={14} className="ml-1 inline text-neon" aria-label="Có file STL/3MF" />}</td>
+            <td className={`${td} font-medium text-white`}>{x.id}{needsPriceConfirm(x) && <span className="ml-1 rounded bg-amber-500/20 px-1.5 text-[10px] text-amber-300">cần chốt giá</span>}{x.items.some((i) => i.cfg?.filePath) && <FileBox size={14} className="ml-1 inline text-neon" aria-label="Có file STL/3MF" />}{x.done?.length > 0 && (() => { const pr = progressOf(tk(x)); return <span className={`ml-1 rounded px-1.5 text-[10px] ${pr.done >= pr.total ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-300'}`} title="Số dòng sản phẩm đã làm xong">✓ {pr.done}/{pr.total}</span> })()}</td>
             <td className={td}>{new Date(x.createdAt).toLocaleDateString('vi-VN')}</td><td className={td}>{x.customer.name}</td>
             <td className={td}>{x.customer.payment === 'bank' ? 'CK' : 'COD'} · <Badge map={PAY_STATUS} v={payStatusOf(x)} />{dueOf(x) > 0 && paidOf(x) > 0 && <small className="block text-amber-300">còn {formatVND(dueOf(x))}</small>}</td>
             <td className={td}>{formatVND(x.total)}</td><td className={td}><Badge map={ORDER_STATUS} v={x.status} /></td></tr>))}
@@ -143,9 +147,10 @@ export default function AdminOrders() {
         <Modal title={`Đơn ${o.id}${o.manual ? ` · ${o.source || 'thủ công'}` : ''}`} onClose={() => { setSel(null); setEdit(false) }} wide>
           <div className="space-y-4 text-sm">
             <div className="rounded-lg bg-ink-900 p-3 text-zinc-300">{o.customer.name} · {o.customer.phone || 'không có SĐT'}<br />{o.customer.address}{(o.manual || o.external) && <><br /><span className="text-sky-300">Đơn ngoài web · kênh {o.source || '—'}{o.platformId && ` · mã ${o.platformId}`}{o.platformFee > 0 && ` · phí sàn ${formatVND(o.platformFee)}`}</span></>}<br /><span className="text-xs text-zinc-500">{o.status === 'cancelled' ? 'Đơn đã hủy nên không tính doanh thu.' : `Doanh thu ghi nhận theo ngày tạo đơn: ${new Date(o.createdAt).toLocaleDateString('vi-VN')}`}</span>{o.customer.note && <><br /><i className="text-zinc-500">Ghi chú: {o.customer.note}</i></>}</div>
-            <ul className="space-y-3">{o.items.map((i, k) => (
+            {(() => { const t = tk(o), pr = progressOf(t); return <p className="flex items-center gap-2 text-xs text-zinc-400"><span>Tích ô bên trái khi làm xong từng sản phẩm:</span><b className={pr.done >= pr.total ? 'text-emerald-300' : 'text-white'}>đã xong {pr.done}/{pr.total}</b>{o.woId && <span className="text-zinc-600">· đơn xưởng cũng thấy dấu tích này</span>}</p> })()}
+            <ul className="space-y-3">{o.items.map((i, k) => { const t = tk(o), key = t.lines[k].key, on = t.done.includes(key); return (
               <li key={i.key || k}>
-                <div className="flex justify-between"><span>{i.name} ({i.color}) × {i.qty}</span><span>{formatVND(i.price * i.qty)}</span></div>
+                <div className="flex justify-between gap-3"><label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={on} onChange={() => toggleLine(t, key)} aria-label={`Đã làm xong ${i.name}`} className="h-4 w-4 accent-emerald-500" /><span className={on ? 'text-zinc-500 line-through' : ''}>{i.name} ({i.color}) × {i.qty}</span></label><span>{formatVND(i.price * i.qty)}</span></div>
                 {i.cfg?.material && (
                   <div className="mt-1 rounded-lg bg-ink-900 p-2 text-xs text-zinc-400">
                     {i.cfg.material} · layer {i.cfg.layer}mm · infill {i.cfg.infill}% · ~{i.cfg.grams}g · ~{i.cfg.hours}h / sp{i.cfg.dims?.length ? ` · ${i.cfg.dims.join('×')}mm` : ''}{i.cfg.design && ' · cần thiết kế'}
@@ -153,7 +158,7 @@ export default function AdminOrders() {
                     {i.cfg.estimate && <span className="mt-2 flex items-center gap-2"><input type="number" step="1000" id={`cp-${o.id}-${k}`} defaultValue={i.price} aria-label="Giá chốt mỗi sản phẩm" className={`${inp} w-32`} /><button onClick={() => confirmPrice(o, k, document.getElementById(`cp-${o.id}-${k}`).value)} className={btn}>Chốt giá / sp</button></span>}
                     {i.cfg.filePath && <button onClick={() => dl(i.cfg.filePath)} className="mt-2 flex items-center gap-1 text-neon"><Download size={14} />Tải {i.cfg.fileName || 'file'} ({(i.cfg.fileSize / 1048576).toFixed(1)} MB)</button>}
                   </div>)}
-              </li>))}</ul>
+              </li>) })}</ul>
             <div className="flex justify-between border-t border-white/10 pt-2 font-bold text-white"><span>Tổng (gồm ship {formatVND(o.ship)}{o.discount > 0 && `, giảm ${formatVND(o.discount)}`})</span><span className="text-accent">{formatVND(o.total)}</span></div>
             <button onClick={() => setEdit(true)} className={btn2}>Sửa đơn (số lượng, giá, ship, giảm giá, ngày đơn)</button>
             {edit && <EditOrder key={o.id + o.total} o={o} onCancel={() => setEdit(false)} onSave={(e) => saveEdit(o, e)} />}
@@ -180,6 +185,7 @@ export default function AdminOrders() {
             {o.history?.length > 0 && <details className="text-xs text-zinc-500"><summary className="cursor-pointer">Lịch sử đơn ({o.history.length})</summary><ul className="mt-2 space-y-1">{[...o.history].reverse().map((h, k) => <li key={k}>{new Date(h.t).toLocaleString('vi-VN')} – {h.text}</li>)}</ul></details>}
             <div className="flex flex-wrap items-center gap-3">
               <button onClick={() => printSlips([o], st)} className={btn2}>In phiếu giao</button>
+              <button onClick={() => printTickets([tk(o)], shop)} className={btn2}>In phiếu việc</button>
               <button disabled={o.wo} onClick={() => toWorkshop(o)} className={btn2}>{o.wo ? 'Đã chuyển sang xưởng' : 'Tạo đơn xưởng'}</button>
               <button onClick={() => removeOrder(o)} className={`${btn2} ml-auto text-red-400`}>Xóa đơn</button>
             </div>

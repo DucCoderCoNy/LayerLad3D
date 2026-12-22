@@ -14,6 +14,7 @@ import { DataTable, Field, Modal, btn, btn2, inp, td } from '../../components/ui
 import { Kpi, Tag, useWset } from './wui.jsx'
 import { FinishModal, WasteModal } from './workshopModals.jsx'
 import { payLinked } from '../../lib/bridge.js'
+import { printSummary, printTickets, progressOf, ticketOfWo, toggleLine } from '../../lib/jobTicket.js'
 
 const DUE = { late: ['Quá hạn', 'bg-red-500/20 text-red-300'], today: ['Hạn hôm nay', 'bg-amber-500/20 text-amber-300'], soon: ['Sắp đến hạn', 'bg-yellow-500/15 text-yellow-300'] }
 const SORTS = [['new', 'Mới nhất'], ['due', 'Hạn giao gần nhất'], ['prio', 'Đơn gấp trước'], ['owed', 'Còn nợ nhiều nhất'], ['profit', 'Lãi gộp cao nhất']]
@@ -34,6 +35,8 @@ export default function WorkshopOrders() {
   const price = f ? (touched ? num(f.price) : c.sug) : 0
   const profLine = (o) => profileText(stock.find((s) => s.id === o.spool), profiles, printerOf(o, printers))
   const pName = (o) => printers.find((p) => p.id === printerOf(o, printers))?.name || ''
+  const [webOrders] = useStore('orders'), [st] = useStore('settings'), shop = st.storeName || 'LayerLab 3D'
+  const tk = (o) => ticketOfWo(o, webOrders, pName(o)), todo = (o) => !isDone(o) && !['Huỷ', 'Báo giá'].includes(o.status) // đơn còn phải làm
   const patch = (id, d) => setWo((x) => x.map((o) => (o.id === id ? { ...o, ...d } : o)))
   const hist = (o, text) => [...(o.history || []), { t: Date.now(), text }].slice(-60)
   const cash = (o, d) => d && setCash((x) => [...x, { id: uid('c'), date: today(), type: d > 0 ? 'in' : 'out', cat: d > 0 ? 'Thu đơn hàng' : 'Hoàn tiền khách', amount: Math.abs(d), note: `${o.cust} · ${o.name}`, orderId: o.id }])
@@ -111,6 +114,7 @@ export default function WorkshopOrders() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto font-display text-3xl font-bold text-white">Đơn xưởng</h1>
         <Link to="/admin/workshop-board" className={btn2}>Bảng công việc</Link>
+        <button onClick={() => printSummary(list.filter(todo).map(tk), shop)} className={btn2} title="Gộp mọi sản phẩm chưa làm xong của các đơn đang hiển thị (bỏ đơn Báo giá, Hoàn thành, Đã giao, Huỷ)">Phiếu tổng hợp việc cần làm</button>
         <button onClick={exportCsv} className={btn2}>Xuất Excel (CSV)</button>
         <button onClick={() => open()} className={`${btn} flex items-center gap-1`}><Plus size={16} />Đơn mới</button>
       </div>
@@ -141,6 +145,8 @@ export default function WorkshopOrders() {
           <select value={bulk.status} onChange={(e) => setBulk({ ...bulk, status: e.target.value })} aria-label="Đổi trạng thái hàng loạt" className={`${inp} w-44`}><option value="">Đổi trạng thái…</option>{ST.map((s) => <option key={s}>{s}</option>)}</select>
           <select value={bulk.printer} onChange={(e) => setBulk({ ...bulk, printer: e.target.value })} aria-label="Gán máy hàng loạt" className={`${inp} w-44`}><option value="">Gán máy…</option><option value="__auto">Tự chọn máy</option>{printers.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button onClick={bulkApply} disabled={!bulk.status && !bulk.printer} className={btn}>Áp dụng</button>
+          <button onClick={() => printTickets(orders.filter((o) => pick.includes(o.id)).map(tk), shop)} className={btn2}>In phiếu việc</button>
+          <button onClick={() => printSummary(orders.filter((o) => pick.includes(o.id)).map(tk), shop)} className={btn2}>Phiếu tổng hợp</button>
           <button onClick={() => setPick([])} className="ml-auto text-zinc-400">Bỏ chọn</button>
         </div>)}
 
@@ -148,7 +154,7 @@ export default function WorkshopOrders() {
         {list.map((o) => { const ds = dueState(o), sc = sched.get(o.id), debt = owed(o); return (
           <tr key={o.id} onClick={() => setDetail(o.id)} className={`cursor-pointer border-l-4 hover:bg-white/5 ${stStyle(o.status).bar} ${o.status === 'Huỷ' ? 'opacity-60' : ''}`}>
             <td className={td} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Chọn ${o.name}`} checked={pick.includes(o.id)} onChange={(e) => setPick((p) => (e.target.checked ? [...p, o.id] : p.filter((i) => i !== o.id)))} className="accent-orange-500" /></td>
-            <td className={td}><span className="font-medium text-white">{o.cust}</span>{o.prio == 1 && <span className="ml-1 rounded bg-red-500/20 px-1.5 text-xs text-red-300">Gấp</span>}{ds && <span className={`ml-1 rounded px-1.5 text-xs ${DUE[ds][1]}`}>{DUE[ds][0]}</span>}
+            <td className={td}><span className="font-medium text-white">{o.cust}</span>{o.prio == 1 && <span className="ml-1 rounded bg-red-500/20 px-1.5 text-xs text-red-300">Gấp</span>}{ds && <span className={`ml-1 rounded px-1.5 text-xs ${DUE[ds][1]}`}>{DUE[ds][0]}</span>}{(() => { const pr = progressOf(tk(o)); return pr.done > 0 && <span className={`ml-1 rounded px-1.5 text-xs ${pr.done >= pr.total ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-300'}`} title="Số dòng sản phẩm đã làm xong">✓ {pr.done}/{pr.total}</span> })()}
               <br /><small className="text-zinc-500">{o.name}{o.colors && ` · ${o.colors}`}{o.due && ` · hạn ${o.due.split('-').reverse().join('/')}`} · {o.src}</small></td>
             <td className={td}>{pName(o) || '—'}{sc && <small className={`block ${sc.late ? 'text-red-300' : 'text-zinc-500'}`}>{sc.run ? 'đang in, xong' : 'dự kiến xong'} {fmtDT(sc.e)}</small>}</td>
             <td className={td}>{o.g} / {o.h}</td>
@@ -174,12 +180,20 @@ export default function WorkshopOrders() {
               {d.file && <span className="sm:col-span-2">File: {d.file}</span>}{d.note && <span className="italic text-zinc-400 sm:col-span-2">{d.note}</span>}
               {d.wasteN > 0 && <span className="text-red-300 sm:col-span-2">Đã in lỗi {d.wasteN} lần (hao {d.wasteG}g)</span>}
             </div>
+            {(() => { const t = tk(d), pr = progressOf(t); return (
+              <div className="rounded-xl border border-white/10 p-3">
+                <p className="mb-2 flex flex-wrap items-center gap-2 text-xs text-zinc-400"><b className="text-white">Sản phẩm cần làm</b><span className={pr.done >= pr.total ? 'text-emerald-300' : ''}>đã xong {pr.done}/{pr.total}</span>{t.store === 'orders' && <span className="text-zinc-600">· dùng chung dấu tích với đơn bán hàng {t.id}</span>}</p>
+                <ul className="space-y-1.5">{t.lines.map((l) => { const on = t.done.includes(l.key); return (
+                  <li key={l.key}><label className="flex cursor-pointer items-start gap-2"><input type="checkbox" checked={on} onChange={() => toggleLine(t, l.key)} aria-label={`Đã làm xong ${l.name}`} className="mt-0.5 h-4 w-4 accent-emerald-500" />
+                    <span className={on ? 'text-zinc-500 line-through' : 'text-zinc-200'}>{l.name}{l.qty ? <b> × {l.qty}</b> : ''}{(l.color || l.opt) && <small className="block text-zinc-500">{[l.color && `Màu: ${l.color}`, l.opt].filter(Boolean).join(' · ')}</small>}</span></label></li>) })}</ul>
+              </div>) })()}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[['Giá chốt', $(d.price), 'text-white'], ['Đã thu', $(d.paid), 'text-emerald-400'], ['Còn nợ', $(owed(d)), owed(d) ? 'text-amber-300' : 'text-zinc-500'], ['Lãi gộp', $(d.price - d.cost), d.price < d.cost ? 'text-red-400' : 'text-emerald-400']].map(([l, v, cl]) => <div key={l} className="rounded-xl bg-ink-900 p-3"><p className="text-xs text-zinc-500">{l}</p><b className={`text-base ${cl}`}>{v}</b></div>)}</div>
             <label className="block text-zinc-400">Đổi trạng thái<select value={d.status} onChange={(e) => { setStatus(d, e.target.value); }} className={`${inp} mt-1 w-56`}>{ST.map((s) => <option key={s}>{s}</option>)}</select></label>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => open(d)} className={btn}>Sửa đơn</button>
               {owed(d) > 0 && <button onClick={() => { setPay({ o: d, amount: owed(d), note: '' }); setDetail(null) }} className={btn2}>Thu tiền</button>}
-              <button onClick={() => printJobSheet(d, pName(d), profLine(d))} className={btn2}>In phiếu xưởng</button>
+              <button onClick={() => printTickets([tk(d)], shop)} className={btn2}>In phiếu việc</button>
+              <button onClick={() => printJobSheet(d, pName(d), profLine(d))} className={btn2}>In phiếu xưởng (A4)</button>
               <button onClick={() => copy(quoteText(d, d.price, S), 'Đã copy tin báo giá – dán vào Zalo/Messenger.')} className={`${btn2} flex items-center gap-1`}><Copy size={14} />Copy báo giá</button>
               <button onClick={() => clone(d)} className={btn2}>Nhân bản</button>
               <button onClick={() => { setWaste({ order: d.id, printer: printerOf(d, printers) }); setDetail(null) }} className={btn2}>Báo in lỗi</button>

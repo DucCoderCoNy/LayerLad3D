@@ -73,7 +73,7 @@ Khi máy nối LAN in xong (hoặc bị hủy / lỗi), cầu nối tính số g
 | Máy | Số gram lấy từ đâu | Tự trừ? |
 |---|---|---|
 | Bambu Lab | File in `.3mf` trên thẻ nhớ máy ghi sẵn gram từng màu (in hủy thì nhân % đã in) | ✅ khi kho có cuộn đúng loại + màu |
-| SparkX i7 / Klipper | Máy báo số mét nhựa đã đùn thật, đổi ra gram theo loại nhựa | ✅ khi đã chọn **Cuộn đang lắp** cho máy (tab Thông số) |
+| SparkX i7 / Klipper | Máy báo số mét nhựa đã đùn thật. Loại nhựa đọc ở cuối file in; màu lấy theo cuộn khai trên màn hình máy (không có thì theo file in). File in nhiều màu: theo số gram từng nhựa ghi trong file | ✅ khi kho có cuộn đúng loại + màu. Thay cuộn nhớ chọn đúng màu trên màn hình máy |
 | Anycubic Kobra X (hộp ACE) | Máy báo số mét nhựa đã đùn, cộng riêng cho từng ô đang nạp trong hộp ACE | ✅ khi kho có cuộn đúng loại + màu |
 
 - Khớp chắc → tự trừ, ghi nhật ký kho với lý do **Xuất cho đơn xưởng** (in xong) hoặc **In lỗi** (hủy / lỗi, chỉ trừ phần đã in). Có nhiều cuộn cùng loại cùng màu thì trừ cuộn còn ít trước.

@@ -3,7 +3,8 @@
 // Lần in đang dở được lưu vào file lan-in-dang-chay.json để cầu nối tắt/bật lại (hoặc mất điện) vẫn không bỏ sót.
 // Nguồn số gram:
 //  - Bambu Lab: file .3mf trên thẻ nhớ máy (đọc qua FTPS cổng 990) ghi sẵn gram từng màu → × % đã in nếu bị hủy. Tin cậy.
-//  - Klipper (SparkX i7): máy báo số mm nhựa đã đùn thật → đổi ra gram theo loại nhựa. Tin cậy.
+//  - Klipper (SparkX i7): máy báo số mm nhựa đã đùn thật → gram theo loại nhựa. Loại nhựa đọc ở cuối file gcode, màu lấy theo cuộn khai trên máy
+//    (giá treo cuộn Creality), máy không báo thì theo màu trong file. File in nhiều màu: chia theo số gram từng nhựa ghi trong file. Tin cậy.
 //  - Anycubic (Kobra X): máy báo số mm nhựa đã đùn (supplies_usage) + ô đang nạp trong hộp ACE (loaded_slot) → cộng mm cho từng ô → gram theo loại. Tin cậy.
 //    Máy không báo mm thì mới ước tính theo % còn lại của cuộn (luôn hỏi lại trên web).
 import fs from 'node:fs'
@@ -31,7 +32,11 @@ export class JobTracker {
     const c = this.cur[p.id]; if (!c) return
     if (busy) { // cập nhật tiến độ + số liệu cuối cùng biết được
       if (s.pct != null) c.pct = s.pct; c.lastAt = Date.now(); if (!c.file && file) c.file = file
-      if (d.kind === 'moonraker') { const mm = num(d.s?.print_stats?.filament_used); if (mm != null) c.mm = Math.max(c.mm || 0, mm) }
+      if (d.kind === 'moonraker') {
+        const mm = num(d.s?.print_stats?.filament_used); if (mm != null) c.mm = Math.max(c.mm || 0, mm)
+        const sl = d.slots?.() || []; if (sl.length === 1 && sl[0].hex) c.rackHex = sl[0].hex
+        if (!c.finfo && !c.fetching && d.fileInfo && Date.now() - (c.fetchedAt || 0) > 120000) this.fetchFile(d, c)
+      }
       if (d.kind === 'anycubic') { c.slotsEnd = slotsOf(d); aceMm(d, c) }
       if (d.kind === 'bambu' && !c.uses && !c.fetching && Date.now() - (c.fetchedAt || 0) > 120000) this.fetchBambu(d, c)
       this.save()
@@ -42,6 +47,7 @@ export class JobTracker {
     const c = this.cur[p.id] = { id: id(), printer: p.id, printerName: p.name, kind: d.kind, file: s.file || '', startAt: Date.now(), lastAt: Date.now(), pct: s.pct ?? 0 }
     if (d.kind === 'anycubic') { c.slotsStart = slotsOf(d); aceMm(d, c) }
     if (d.kind === 'bambu') this.fetchBambu(d, c)
+    if (d.kind === 'moonraker' && d.fileInfo) this.fetchFile(d, c)
     log(`[${p.name}] Bắt đầu in: ${c.file || '(chưa rõ tên file)'}`); this.save(true)
   }
 
@@ -51,21 +57,39 @@ export class JobTracker {
     c.fetching = false; c.fetchedAt = Date.now(); this.save(true)
   }
 
+  async fetchFile(d, c) {
+    c.fetching = true
+    try { const f = await d.fileInfo(c.file); if (f) { c.finfo = f; log(`[${c.printerName}] Đọc file in: ${f.types.map((t, i) => `${t} ${f.colors[i] || ''} ${f.grams[i] ?? '?'}g`).join(', ')}`) } } catch (e) { log(`[${c.printerName}] Không đọc được file in để lấy loại nhựa:`, e.message) }
+    c.fetching = false; c.fetchedAt = Date.now(); this.save(true)
+  }
+
   finish(p, d, c, result) {
     delete this.cur[p.id]; this.save(true)
     const k = result === 'finished' ? 1 : Math.max(0, Math.min(1, (c.pct || 0) / 100)), job = { ...c, endAt: Date.now(), result }
     delete job.fetching; delete job.fetchedAt
     if (c.kind === 'bambu') { job.uses = (c.uses || []).map((u) => ({ ...u, grams: Math.round(u.grams * k * 10) / 10 })); job.sure = !!c.uses?.length; job.how = c.uses ? `Theo file in${k < 1 ? ` × ${Math.round(k * 100)}% đã in` : ''}` : 'Không đọc được file in' }
-    else if (c.kind === 'moonraker') { const mat = matOf(c.file) || matOf(p.loadedMat) || 'PLA'; job.uses = c.mm ? [{ type: mat, hex: null, grams: Math.round((c.mm / 1000) * gPerM(mat) * 10) / 10, mm: Math.round(c.mm) }] : []; job.sure = !!c.mm; job.how = c.mm ? `Máy báo đã đùn ${(c.mm / 1000).toFixed(2)} m nhựa` : 'Máy không báo số nhựa đã dùng' }
+    else if (c.kind === 'moonraker') {
+      const f = c.finfo, many = f && f.grams.filter((g) => g > 0).length > 1, fileMm = f ? f.mm.reduce((t, x) => t + (x || 0), 0) : 0
+      if (many) { // in nhiều màu: số gram từng nhựa theo file × phần đã in (theo số mm máy đã đùn)
+        const k = result === 'finished' ? 1 : c.mm && fileMm ? Math.min(1, c.mm / fileMm) : Math.min(1, (c.pct || 0) / 100)
+        job.uses = f.grams.map((g, i) => ({ type: matOf(f.types[i]) || 'PLA', hex: f.colors[i] || null, grams: Math.round(g * k * 10) / 10 })).filter((u) => u.grams > 0)
+        job.sure = true; job.how = `Theo file in (${job.uses.length} màu)${k < 1 ? ` × ${Math.round(k * 100)}% đã in` : ''}`
+      } else {
+        const mat = matOf(f?.types[0]) || matOf(c.file) || matOf(p.loadedMat) || 'PLA', hex = c.rackHex || f?.colors[0] || null
+        job.uses = c.mm ? [{ type: mat, hex, grams: Math.round((c.mm / 1000) * gPerM(mat) * 10) / 10, mm: Math.round(c.mm) }] : []
+        job.sure = !!c.mm; job.how = c.mm ? `Máy báo đã đùn ${(c.mm / 1000).toFixed(2)} m nhựa · loại ${mat}${f ? ' theo file in' : ''}${hex ? ` · màu ${c.rackHex ? 'khai trên máy' : 'theo file in'}` : ''}` : 'Máy không báo số nhựa đã dùng'
+      }
+    }
     else if (c.kind === 'anycubic' && c.slotMm) {
-      const info = c.slotsEnd || c.slotsStart || []
+      const info = c.slotsEnd || c.slotsStart || [], sum = Object.values(c.slotMm).reduce((t, x) => t + x, 0)
+      if (c.maxU && sum > 0) for (const k in c.slotMm) c.slotMm[k] = (c.slotMm[k] * c.maxU) / sum // tổng = số máy báo, từng ô chỉ để chia tỉ lệ màu
       job.uses = Object.entries(c.slotMm).map(([i, mm]) => { const sl = info.find((x) => String(x.i) === i), type = matOf(sl?.type) || matOf(c.file) || 'PLA'; return { type, hex: sl?.hex || null, grams: Math.round((mm / 1000) * gPerM(type) * 10) / 10, mm: Math.round(mm), ...(sl && { slot: sl.i + 1 }) } })
       job.sure = true; job.how = `Máy báo đã đùn ${(Object.values(c.slotMm).reduce((t, x) => t + x, 0) / 1000).toFixed(2)} m nhựa (theo ô đang nạp trong hộp ACE)`
     }
     else if (c.kind === 'anycubic') { job.uses = aceDelta(c.slotsStart, c.slotsEnd || c.slotsStart); job.sure = false; job.how = 'Ước tính theo % còn lại của cuộn trong hộp ACE (cần bạn xác nhận)' }
     else { job.uses = []; job.sure = false; job.how = 'Loại máy này chưa đo được số nhựa' }
     job.uses = job.uses.filter((u) => u.grams > 0.4)
-    delete job.slotsStart; delete job.slotsEnd; delete job.mm; delete job.slotMm; delete job.lastU; delete job.kind
+    delete job.slotsStart; delete job.slotsEnd; delete job.mm; delete job.slotMm; delete job.lastU; delete job.maxU; delete job.finfo; delete job.rackHex; delete job.kind
     log(`[${p.name}] Kết thúc in (${result}): ${job.uses.map((u) => `${u.type} ${u.grams}g`).join(', ') || 'không rõ số gram'}`)
     if (Date.now() - c.startAt < 60000 && !job.uses.length) return // bấm in rồi hủy ngay – bỏ qua
     this.onDone(job, p)
@@ -77,9 +101,12 @@ function aceMm(d, c) {
   const u = num(d.parts?.print?.supplies_usage ?? d.parts?.info?.supplies_usage); if (u == null) return
   const b = (d.box || []).find((x) => num(x.loaded_slot) >= 0), slot = b ? String(b.loaded_slot) : '?'
   c.slotMm = c.slotMm || {}
-  const delta = c.lastU == null || u < c.lastU ? u : u - c.lastU // u giảm = máy đếm lại từ đầu
-  if (delta > 0) c.slotMm[slot] = (c.slotMm[slot] || 0) + delta
-  c.lastU = u
+  // Chỉ cộng phần TĂNG hợp lý: máy thỉnh thoảng báo số nhỏ hơn / về 0 rồi lại lên → không được cộng lại từ đầu (sẽ đếm trùng)
+  if (c.lastU == null) { if (u > 0) c.slotMm[slot] = (c.slotMm[slot] || 0) + u; c.lastU = u; c.maxU = u; return }
+  const delta = u - c.lastU
+  if (delta > 0 && delta < 3000) c.slotMm[slot] = (c.slotMm[slot] || 0) + delta // 1 lần đọc (vài giây) không thể đùn quá 3 m
+  if (u >= c.lastU || u < c.lastU * 0.5) c.lastU = Math.max(u, c.lastU) // bỏ qua số tụt bất thường
+  c.maxU = Math.max(c.maxU || 0, u)
 }
 /** Cuộn trong hộp ACE: loại, màu, % còn, khối lượng cuộn */
 function slotsOf(d) { return (d.box || []).flatMap((b) => (b.slots || []).map((s, i) => ({ i, type: s.type || '', hex: Array.isArray(s.color) ? `#${s.color.slice(0, 3).map((x) => (+x || 0).toString(16).padStart(2, '0')).join('')}` : null, pct: num(s.consumables_percent), w: num(s.weight) || 1000 }))) }

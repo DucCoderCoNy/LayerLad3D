@@ -34,7 +34,7 @@ export default function PrinterTelemetry({ f, onEdit }) {
       </div>
       {t?.slots?.length > 0 && <div className="rounded-xl border border-white/10 bg-ink-900 p-3">
         <p className="mb-2 text-xs text-zinc-500">Nhựa đang lắp trên máy</p>
-        <div className="flex flex-wrap gap-2">{t.slots.map((s, i) => <span key={i} className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-1 text-xs text-zinc-300"><span className="h-3 w-3 rounded-full ring-1 ring-white/20" style={{ background: s.hex || '#555' }} />{s.type || '?'}{s.pct != null && ` · ${s.pct}%`}{s.ext && ' (ngoài)'}</span>)}</div>
+        <div className="flex flex-wrap gap-2">{t.slots.map((s, i) => <span key={i} className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-1 text-xs text-zinc-300"><span className="h-3 w-3 rounded-full ring-1 ring-white/20" style={{ background: s.hex || '#555' }} />{s.type || 'Nhựa'}{s.slot && ` · ô ${s.slot}`}{s.pct != null && ` · ${s.pct}%`}{s.ext && ' (ngoài)'}</span>)}</div>
       </div>}
       {conn.mode === 'lan' && <LoadedSpool p={p} slots={t?.slots} />}
       <p className="text-xs text-zinc-500">Vùng in {[p.buildX, p.buildY, p.buildZ].every(Boolean) ? `${p.buildX}×${p.buildY}×${p.buildZ} mm` : '—'} · đầu phun {p.nozzle || '—'} mm · firmware {p.firmware || '—'}{p.enclosed ? ' · buồng kín' : ''}{p.ip && ` · IP ${p.ip}`}</p>

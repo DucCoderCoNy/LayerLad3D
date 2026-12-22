@@ -5,6 +5,7 @@ import { supa } from './store.js'
 const call = async (fn, args) => { const { data, error } = await supa.rpc(fn, args); if (error) throw new Error(explain(error.message)); return data }
 /** Đổi lỗi kỹ thuật thành câu dễ hiểu */
 export function explain(m = '') {
+  if (/tg_low_text/i.test(m)) return 'Máy chủ chưa có chức năng báo nhựa sắp hết: hãy chạy file supabase/migrations/007_telegram_low_stock.sql trong Supabase → SQL Editor.'
   if (/could not find the function|schema cache|does not exist/i.test(m)) return 'Máy chủ chưa có chức năng Telegram: hãy chạy file supabase/migrations/006_telegram.sql trong Supabase → SQL Editor.'
   return m
 }

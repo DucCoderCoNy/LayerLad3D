@@ -8,10 +8,10 @@ const HOURS = [...Array(24)].map((_, h) => h)
 /** Cài đặt "Báo về Telegram" (Cài đặt → Thông báo & mở bán). Lưu riêng lên máy chủ – không nằm trong nút "Lưu cài đặt" chung, vì cài đặt chung khách đọc được. */
 export default function TelegramBox() {
   const [cfg, setCfg] = useState(null), [loadErr, setLoadErr] = useState('')
-  const [f, setF] = useState({ token: '', chat: '', orders: true, contact: true, daily: true, hour: 21 })
+  const [f, setF] = useState({ token: '', chat: '', orders: true, contact: true, daily: true, hour: 21, low: true, lowsup: true })
   const [busy, setBusy] = useState(''), [note, setNote] = useState(null), [chats, setChats] = useState(null)
   const set = (k, v) => setF((c) => ({ ...c, [k]: v }))
-  const apply = (c) => { setCfg(c); setF((x) => ({ ...x, token: '', chat: c.chat || '', orders: c.orders ?? true, contact: c.contact ?? true, daily: c.daily ?? true, hour: c.hour ?? 21 })) }
+  const apply = (c) => { setCfg(c); setF((x) => ({ ...x, token: '', chat: c.chat || '', orders: c.orders ?? true, contact: c.contact ?? true, daily: c.daily ?? true, hour: c.hour ?? 21, low: c.low ?? true, lowsup: c.lowsup ?? true })) }
   useEffect(() => { if (supa) getConfig().then(apply).catch((e) => setLoadErr(e.message)) }, [])
 
   const run = async (key, fn) => { setBusy(key); setNote(null); try { const m = await fn(); if (m) setNote({ ok: true, text: m }) } catch (e) { setNote({ ok: false, text: e.message }) } finally { setBusy('') } }
@@ -65,6 +65,8 @@ export default function TelegramBox() {
         <label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={f.contact} onChange={(e) => set('contact', e.target.checked)} className="accent-orange-500" />Báo tin nhắn khách gửi ở trang Liên hệ <span className="text-xs text-zinc-500">(trang Liên hệ hiện chưa có ô gửi tin)</span></label>
         <div className="flex flex-wrap items-center gap-2 text-zinc-200"><label className="flex items-center gap-2"><input type="checkbox" checked={f.daily} onChange={(e) => set('daily', e.target.checked)} className="accent-orange-500" />Báo cáo cuối ngày lúc</label>
           <select value={f.hour} onChange={(e) => set('hour', +e.target.value)} disabled={!f.daily} aria-label="Giờ gửi báo cáo" className={`${inp} !w-24`}>{HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select><span className="text-xs text-zinc-500">(giờ Việt Nam)</span></div>
+        <label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={f.low} onChange={(e) => set('low', e.target.checked)} className="accent-orange-500" />Báo ngay khi nhựa sắp hết <span className="text-xs text-zinc-500">(tổng 1 loại + màu vừa xuống dưới mức tối thiểu ở Tổng quan kho, và khi hết hẳn)</span></label>
+        <label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={f.lowsup} onChange={(e) => set('lowsup', e.target.checked)} className="accent-orange-500" />Báo ngay khi vật tư sắp hết <span className="text-xs text-zinc-500">(món có ô "Cảnh báo khi còn ≤")</span></label>
         <p className="text-xs text-zinc-500">Đơn do admin tự tạo (thủ công / ngoài web) không báo. Link trong tin mở về: {window.location.origin}</p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -72,6 +74,7 @@ export default function TelegramBox() {
         <button type="button" disabled={!!busy || !ready} onClick={() => run('msg', () => sendTest('msg'))} className={btn2}>{busy === 'msg' ? 'Đang gửi…' : 'Gửi tin thử'}</button>
         <button type="button" disabled={!!busy || !ready} onClick={() => run('order', () => sendTest('order'))} className={btn2}>{busy === 'order' ? 'Đang gửi…' : 'Gửi thử đơn mới nhất'}</button>
         <button type="button" disabled={!!busy || !ready} onClick={() => run('report', () => sendTest('report'))} className={btn2}>{busy === 'report' ? 'Đang gửi…' : 'Gửi thử báo cáo hôm nay'}</button>
+        <button type="button" disabled={!!busy || !ready} onClick={() => run('low', () => sendTest('low'))} className={btn2}>{busy === 'low' ? 'Đang gửi…' : 'Gửi thử nhựa sắp hết'}</button>
       </div>
       {note && <p className={`rounded-lg p-3 text-sm ${note.ok ? 'bg-emerald-500/10 text-emerald-200' : 'bg-red-500/10 text-red-200'}`}>{note.text}</p>}
     </Box>

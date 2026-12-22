@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChevronRight, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, LayoutDashboard, Package, Printer, Settings, Users, Wallet } from 'lucide-react'
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { ChevronRight, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LayoutDashboard, Package, Printer, Settings, Users, Wallet } from 'lucide-react'
 import { supa, useStore } from '../../lib/store.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn } from '../../components/ui.jsx'
 import { startOrderSync } from '../../lib/bridge.js'
 import QuickSearch from './QuickSearch.jsx'
+import { canAdmin, firstPath, isStaffUser, pathLevel, ROLE_LABEL } from '../../lib/perms.js'
 
 startOrderSync() // đồng bộ 2 chiều đơn Bán hàng ↔ đơn xưởng (tiền, trạng thái) – xem src/lib/bridge.js
 
@@ -19,7 +20,7 @@ const MENU = [
   { label: 'Tài chính', icon: Wallet, items: [['/admin/finance', 'Tổng quan tài chính', BarChart3], ['/admin/cash', 'Thu chi', Wallet], ['/admin/report', 'Báo cáo tháng', BarChart3], ['/admin/costing', 'Giá vốn & sao lưu', Calculator]] },
   { label: 'Kho', icon: Package, items: [['/admin/warehouse', 'Tổng quan kho', Package], ['/admin/stock', 'Kho nhựa & vật tư', Boxes], ['/admin/stocktake', 'Kiểm kho', ClipboardList], ['/admin/warehouse-log', 'Lịch sử xuất nhập', CalendarClock]] },
   { label: 'Nội dung', icon: Newspaper, items: [['/admin/posts', 'Bài viết', Newspaper], ['/admin/showcase', 'Thư viện & đánh giá', Images]] },
-  { label: 'Hệ thống', icon: Settings, items: [['/admin/users', 'Người dùng', Users], ['/admin/settings', 'Cài đặt', Settings]] },
+  { label: 'Hệ thống', icon: Settings, items: [['/admin/users', 'Người dùng & quyền', Users], ['/admin/activity', 'Nhật ký thao tác', History], ['/admin/settings', 'Cài đặt', Settings]] },
 ]
 
 /** Nhóm menu: rê chuột (máy tính) hoặc bấm (điện thoại) để xổ danh sách. Danh sách dùng vị trí cố định nên không bị cắt bởi thanh cuộn. */
@@ -46,9 +47,12 @@ function Group({ g, badges = {} }) {
   )
 }
 
-/** Khung trang quản trị + chặn người không phải admin */
+/** Menu theo quyền: thành viên xưởng chỉ thấy trang thuộc khu được cấp (admin thấy hết) */
+const menuFor = (u) => MENU.map((m) => (m.items ? { ...m, items: m.items.filter(([to]) => pathLevel(u, to) > 0) } : m)).filter((m) => (m.items ? m.items.length : pathLevel(u, m.to) > 0))
+
+/** Khung trang quản trị + chặn người không có quyền (admin vào hết; thành viên xưởng theo quyền – src/lib/perms.js) */
 export default function AdminLayout() {
-  const { user, logout, ready } = useAuth()
+  const { user, logout, ready } = useAuth(), { pathname } = useLocation()
   const [orders] = useStore('orders'), [reqs] = useStore('requests')
   const fresh = orders.filter((o) => o.status === 'new').length, pend = reqs.filter((r) => r.status === 'pending').length
   const badges = { '/admin/orders': fresh, '/admin/requests': pend }
@@ -68,22 +72,29 @@ export default function AdminLayout() {
       <p className="mt-2 text-zinc-400">Trang quản trị bị khóa vì web đang ở chế độ demo (dữ liệu lưu trong trình duyệt, ai cũng sửa được). Hãy thêm VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY rồi deploy lại.</p>
       <Link to="/" className={`${btn} mt-5 inline-block`}>Về cửa hàng</Link></div></div>
   )
-  if (user?.role !== 'admin') return (
+  if (!canAdmin(user)) return (
     <div className="grid min-h-screen place-items-center text-center"><div>
       <h1 className="font-display text-2xl font-bold text-white">Khu vực quản trị</h1>
       <p className="mt-2 text-zinc-400">Bạn cần đăng nhập bằng tài khoản quản trị.</p>
       <Link to={`/login?next=${encodeURIComponent(window.location.pathname)}`} className={`${btn} mt-5 inline-block`}>Đăng nhập</Link></div></div>
   )
+  const level = pathLevel(user, pathname), staff = isStaffUser(user)
+  if (staff && level === 0 && /^\/admin\/?$/.test(pathname) && firstPath(user)) return <Navigate to={firstPath(user)} replace />
   const cls = ({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent text-ink-950 font-semibold' : 'text-zinc-300 hover:bg-white/10'}`
   return (
     <div className="min-h-screen md:flex">
       <aside className="shrink-0 md:sticky md:top-0 md:h-screen md:overflow-y-auto border-b border-white/10 bg-ink-900 p-4 md:w-60 md:border-b-0 md:border-r">
         <Link to="/" className="mb-4 block font-display text-lg font-bold text-white">← Về cửa hàng</Link>
-        <nav className="flex gap-1 overflow-x-auto md:flex-col">{MENU.map((m) => (m.items ? <Group key={m.label} g={m} badges={badges} /> : <NavLink key={m.to} to={m.to} end={m.end} className={cls}><m.icon size={18} />{m.label}</NavLink>))}</nav>
+        <nav className="flex gap-1 overflow-x-auto md:flex-col">{menuFor(user).map((m) => (m.items ? <Group key={m.label} g={m} badges={badges} /> : <NavLink key={m.to} to={m.to} end={m.end} className={cls}><m.icon size={18} />{m.label}</NavLink>))}</nav>
         <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem('ll3d:sound', v ? 'on' : 'off') }} className="mt-4 block text-sm text-zinc-500 hover:text-white">{sound ? '🔔 Âm báo đơn mới: bật' : '🔕 Âm báo đơn mới: tắt'}</button>
-        <button onClick={logout} className="mt-2 text-sm text-zinc-500 hover:text-white">Đăng xuất ({user.name})</button>
+        <button onClick={logout} className="mt-2 text-sm text-zinc-500 hover:text-white">Đăng xuất ({user.name}{staff ? ` · ${ROLE_LABEL.staff}` : ''})</button>
       </aside>
-      <section className="min-w-0 flex-1 p-5 md:p-8"><QuickSearch /><Outlet /></section>
+      <section className="min-w-0 flex-1 p-5 md:p-8"><QuickSearch />
+        {level === 0 ? <div className="mx-auto mt-16 max-w-md text-center"><h1 className="font-display text-2xl font-bold text-white">Chưa được cấp quyền</h1>
+          <p className="mt-2 text-zinc-400">{firstPath(user) ? 'Tài khoản của bạn chưa được vào trang này. Nhờ admin cấp quyền ở Hệ thống → Người dùng & quyền.' : 'Tài khoản thành viên của bạn chưa được cấp quyền khu nào. Nhờ admin cấp quyền rồi tải lại trang.'}</p>
+          {firstPath(user) && <Link to={firstPath(user)} className={`${btn} mt-5 inline-block`}>Về trang được phép</Link>}</div>
+          : <>{level === 1 && <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">Bạn chỉ có quyền <b>xem</b> trang này: thay đổi sẽ không được lưu.</p>}<Outlet /></>}
+      </section>
     </div>
   )
 }

@@ -7,6 +7,7 @@ Các file trong `supabase/migrations/`:
 | `002_backfill_from_records.sql` | Copy dữ liệu cũ (`records`) sang bảng mới. Không sửa `records`. |
 | `003_custom_print_colors_storage.sql` | **Cần cho web hiện tại** (đang chạy bằng bảng `records`): đặt hàng có món In theo yêu cầu + kiểm tra màu, cho khách đọc bộ `colors`, siết upload `stl-files`, hàm liệt kê file mồ côi. Không xóa/sửa dữ liệu. |
 | `006_telegram.sql` | Báo về Telegram: tin đơn mới khi khách đặt + báo cáo cuối ngày (bật `pg_net`, `pg_cron`; mã bot cất trong bảng `app_secrets` không ai đọc được qua web). Chỉ cần `schema.sql`. Chạy lại an toàn. |
+| `008_staff_permissions.sql` | Thành viên xưởng: vai trò `staff` + cột `profiles.perms` (mỗi khu 0/1/2), viết lại chính sách `records` (đọc: mọi thứ trừ `wc`/`recurring` khi không có quyền Tài chính và trừ nhật ký `alog`; ghi theo khu – hàm `rec_areas`, phải giống `COL_AREAS` trong `src/lib/perms.js`), ảnh `public-images` cho người sửa Sản phẩm/Nội dung, tải file STL cho Bán hàng/Xưởng in. Chạy lại an toàn. |
 | `007_telegram_low_stock.sql` | Telegram báo **ngay** khi nhựa (tổng 1 loại + màu, dưới `settings.stockMinDefault`, mặc định 1000 g, và khi hết hẳn) hoặc vật tư (dưới mức cảnh báo của món) vừa tụt qua mức – trigger `tg_low_stock` trên `records` (collection `ws`); thêm công tắc `low` / `lowsup` và gửi thử `low`. Cần `006`. Chạy lại an toàn. |
 | `999_rollback.sql` | Gỡ phần quan hệ mới (001 + 002). Không đụng 003. |
 

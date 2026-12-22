@@ -36,7 +36,7 @@ export default function WarehouseLog() {
         {rows.slice((cur - 1) * PAGE, cur * PAGE).map((m) => (
           <tr key={m.id}><td className={`${td} whitespace-nowrap text-zinc-400`}>{new Date(m.t).toLocaleString('vi-VN')}</td><td className={td}>{KIND_LABEL[m.kind]}</td><td className={`${td} text-white`}>{m.name}</td>
             <td className={`${td} whitespace-nowrap font-medium ${m.delta > 0 ? 'text-emerald-400' : 'text-red-300'}`}>{m.delta > 0 ? '+' : ''}{m.delta} {m.unit}</td><td className={td}>{m.after ?? '—'} {m.after != null && m.unit}</td>
-            <td className={td}>{m.reason}</td><td className={`${td} max-w-64 truncate text-zinc-500`} title={m.note}>{m.note}{m.ref && <small className="block text-zinc-600">{m.ref}</small>}</td></tr>))}
+            <td className={td}>{m.reason}</td><td className={`${td} max-w-64 truncate text-zinc-500`} title={m.note}>{m.note}{m.ref && <small className="block text-zinc-600">{m.ref}</small>}{m.by && <small className="block text-zinc-600">Người làm: {m.by}</small>}</td></tr>))}
       </DataTable>
       {pages > 1 && <div className="flex items-center justify-center gap-3 text-sm"><button disabled={cur <= 1} onClick={() => setPage(cur - 1)} className={btn2}>‹</button>Trang {cur}/{pages}<button disabled={cur >= pages} onClick={() => setPage(cur + 1)} className={btn2}>›</button></div>}
     </div>

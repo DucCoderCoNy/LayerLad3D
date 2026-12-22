@@ -9,7 +9,7 @@ export default function Auth() {
   const [reg, setReg] = useState(false), [f, setF] = useState({ name: '', email: '', pw: '', phone: '' }), [err, setErr] = useState('')
   // ?next=/admin/... : quét tem QR khi chưa đăng nhập → đăng nhập xong quay lại đúng trang (chỉ nhận đường dẫn trong /admin)
   const next = new URLSearchParams(window.location.search).get('next') || '', okNext = /^\/admin(\/[\w\-/%.]*)?$/.test(next)
-  if (user) return <Navigate to={user.role === 'admin' ? (okNext ? next : '/admin') : '/account'} replace />
+  if (user) return <Navigate to={(user.role === 'admin' || user.role === 'staff') ? (okNext ? next : '/admin') : '/account'} replace />
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const submit = async (e) => {
     e.preventDefault()

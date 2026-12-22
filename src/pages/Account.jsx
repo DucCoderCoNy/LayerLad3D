@@ -18,7 +18,7 @@ export default function Account() {
     <div className="mx-auto max-w-3xl px-5 py-12">
       <div className="flex items-center justify-between">
         <div><h1 className="font-display text-3xl font-bold text-white">{user.name}</h1><p className="text-zinc-500">{user.email}</p></div>
-        <div className="flex gap-2">{user.role === 'admin' && <Link to="/admin" className={btn2}>Trang quản trị</Link>}<button onClick={logout} className={btn2}>Đăng xuất</button></div>
+        <div className="flex gap-2">{(user.role === 'admin' || user.role === 'staff') && <Link to="/admin" className={btn2}>Trang quản trị</Link>}<button onClick={logout} className={btn2}>Đăng xuất</button></div>
       </div>
       <h2 className="mb-3 mt-10 text-xl font-semibold text-white">Đơn hàng của tôi & theo dõi vận chuyển</h2>
       <div className="space-y-3">

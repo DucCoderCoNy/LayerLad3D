@@ -7,6 +7,7 @@ import { POSTS } from '../data/posts.js'
 import { DEFSET } from './workshop.js'
 import { slugify } from './slug.js'
 import { DEFAULT_COLORS } from '../data/colors.js'
+import { areaOf, canWriteCol, FIN_KEYS, lv } from './perms.js'
 
 const URL = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const supa = URL && KEY ? createClient(URL, KEY) : null
@@ -30,6 +31,7 @@ const SEED = {
   orders: [],
   requests: [],
   wo: [], ws: [], wc: [], wset: { ...DEFSET }, // xưởng: đơn, kho, thu chi, thông số giá vốn
+  alog: [],                 // nhật ký thao tác: ai làm gì, lúc nào (chỉ admin xem – Admin: Hệ thống → Nhật ký thao tác)
   users: [{ id: 'u-admin', name: 'Quản trị viên', email: 'admin@layerlab3d.vn', password: 'admin123', phone: '', role: 'admin', banned: false, createdAt: Date.now() }],
   settings: {
     storeName: 'LayerLab 3D', phone: '0900 000 000', email: 'hello@layerlab3d.vn',
@@ -41,14 +43,21 @@ const SEED = {
   },
 }
 const OBJ = ['settings', 'wset']                 // bộ sưu tập dạng 1 object (lưu id 'main')
-const DESC = ['orders', 'requests', 'wo', 'wc', 'pjobs']  // mới nhất lên đầu
+const DESC = ['orders', 'requests', 'wo', 'wc', 'pjobs', 'alog']  // mới nhất lên đầu
 export const KEYS = Object.keys(SEED).filter((k) => !(supa && k === 'users')) // users chỉ có ở chế độ local
 // Chế độ server: khách chỉ tải dữ liệu công khai; đơn/yêu cầu của chính mình khi đã đăng nhập; phần còn lại chỉ admin (tránh tải thừa + RLS vẫn chặn ở server)
 const PUBLIC_KEYS = ['products', 'categories', 'posts', 'showcase', 'colors', 'settings']
 const USER_KEYS = ['orders', 'requests']
-let role = null // null = chưa đăng nhập, 'customer', 'admin'
-const keysFor = () => (!supa ? KEYS : role === 'admin' ? KEYS : role ? [...PUBLIC_KEYS, ...USER_KEYS] : PUBLIC_KEYS)
-export function setRole(r) { const changed = role !== (r || null); role = r || null; if (changed && supa) { Object.keys(cache).forEach((k) => { if (!keysFor().includes(k)) delete cache[k] }); reloadAll() } }
+let role = null, perms = {}, actor = null // role: null = chưa đăng nhập, 'customer', 'staff' (thành viên xưởng, quyền theo perms – src/lib/perms.js), 'admin'
+// Thành viên xưởng tải mọi dữ liệu xưởng, trừ sổ thu chi khi không có quyền Tài chính và trừ nhật ký thao tác (server cũng chặn y vậy – migration 008)
+const staffKeys = () => KEYS.filter((k) => k !== 'alog' && (!FIN_KEYS.includes(k) || lv(perms, 'finance') >= 1))
+const keysFor = () => (!supa ? KEYS : role === 'admin' ? KEYS : role === 'staff' ? staffKeys() : role ? [...PUBLIC_KEYS, ...USER_KEYS] : PUBLIC_KEYS)
+/** Gọi từ AuthContext khi đăng nhập/đăng xuất: r = vai trò, p = quyền (thành viên), who = { id, name } để ghi nhật ký */
+export function setRole(r, p, who) {
+  const np = r === 'staff' ? p || {} : {}, changed = role !== (r || null) || JSON.stringify(perms) !== JSON.stringify(np)
+  role = r || null; perms = np; actor = role === 'admin' || role === 'staff' ? who || null : null
+  if (changed && supa) { Object.keys(cache).forEach((k) => { if (!keysFor().includes(k)) delete cache[k] }); reloadAll() }
+}
 const listeners = new Set(), cache = {}
 let loaded = !supa
 const emit = () => listeners.forEach((f) => f())
@@ -92,9 +101,49 @@ export const onWrite = (fn) => { writeHooks.add(fn); return () => writeHooks.del
 
 /** Ghi giá trị mới cho 1 bộ sưu tập (cập nhật giao diện ngay, rồi đồng bộ lên server) */
 export function write(k, v) {
-  const old = read(k); cache[k] = v; emit()
+  const old = read(k)
+  // Thành viên: không có quyền ghi bộ sưu tập này, hoặc đang ở trang chỉ được xem → không lưu (ghi kèm từ trang được sửa vẫn chạy, vd in xong tự trừ kho)
+  if (role === 'staff' && k !== 'alog' && (!canWriteCol(perms, k, insertOnly(old, v)) || (location.pathname.startsWith('/admin') && lv(perms, areaOf(location.pathname)) < 2))) { deny(); emit(); return false }
+  if (actor && STAMP.includes(k) && Array.isArray(v)) { const ids = new Set(old.map((x) => x.id)); v = v.map((x) => (ids.has(x.id) || x.by ? x : { ...x, by: actor.name })) } // ghi tên người làm
+  cache[k] = v; emit()
   if (supa) persist(k, old, v); else localStorage.setItem(PFX + k, JSON.stringify(v))
+  if (actor && !NO_LOG.includes(k)) logDiff(k, old, v)
   writeHooks.forEach((fn) => { try { fn(k, old, v) } catch (e) { console.error(e) } })
+  return true
+}
+const insertOnly = (old, v) => Array.isArray(old) && Array.isArray(v) && v.length > old.length && (() => { const m = new Map(v.map((x) => [x.id, x])); return old.every((x) => m.get(x.id) === x) })()
+let denyAt = 0
+const deny = () => { if (Date.now() - denyAt > 3000) { denyAt = Date.now(); setTimeout(() => alert('Bạn chưa được cấp quyền sửa phần này (chỉ xem). Thay đổi không được lưu.\nNhờ admin cấp quyền ở Hệ thống → Người dùng.'), 0) } }
+export const myRole = () => role
+
+/* ---------- Nhật ký thao tác: gom các lần ghi trong ~1 giây (1 lần bấm thường ghi nhiều bộ sưu tập) thành 1 dòng ---------- */
+const STAMP = ['wmove', 'wc', 'wlog'], NO_LOG = ['alog', 'ptel', 'users']
+const FIELDS = { status: 'trạng thái', qty: 'số lượng', paid: 'đã thu', price: 'giá', total: 'tổng', amount: 'số tiền', stock: 'tồn', cond: 'tình trạng', loc: 'vị trí', spool: 'cuộn', active: 'đang dùng', banned: 'khóa', role: 'vai trò' }
+const lbl = (x) => String(x.code || x.name || x.title || x.cust || x.label || x.note || x.cat || x.id || '').slice(0, 60) + (typeof x.amount === 'number' && x.amount ? ` (${x.amount.toLocaleString('vi-VN')}đ)` : '')
+const fv = (v) => (v == null || v === '' ? '—' : typeof v === 'number' ? v.toLocaleString('vi-VN') : typeof v === 'boolean' ? (v ? 'có' : 'không') : typeof v === 'object' ? '…' : String(v).slice(0, 30))
+let pend = null
+function logDiff(k, old, v) {
+  let part
+  if (OBJ.includes(k)) { const ch = [...new Set([...Object.keys(old || {}), ...Object.keys(v || {})])].filter((f) => JSON.stringify(old?.[f]) !== JSON.stringify(v?.[f])); if (!ch.length) return; part = { k, upd: [`sửa: ${ch.slice(0, 8).join(', ')}`], n: 1 } }
+  else {
+    const om = new Map(old.map((x) => [x.id, x])), ids = new Set(v.map((x) => x.id))
+    const add = v.filter((x) => !om.has(x.id)).map(lbl), del = old.filter((x) => !ids.has(x.id)).map(lbl)
+    const upd = v.filter((x) => om.has(x.id) && om.get(x.id) !== x && JSON.stringify(om.get(x.id)) !== JSON.stringify(x)).map((x) => {
+      const o = om.get(x.id), ch = Object.keys(FIELDS).filter((f) => JSON.stringify(o[f]) !== JSON.stringify(x[f])).map((f) => `${FIELDS[f]} ${fv(o[f])} → ${fv(x[f])}`)
+      return lbl(x) + (ch.length ? ': ' + ch.join(', ') : '')
+    })
+    const n = add.length + upd.length + del.length; if (!n) return
+    part = { k, add: add.slice(0, 15), upd: upd.slice(0, 15), del: del.slice(0, 15), n }
+  }
+  logPart(part)
+}
+function logPart(part) { if (!actor) return; if (!pend) { pend = []; setTimeout(flushLog, 1000) } pend.push(part) }
+/** Ghi 1 dòng nhật ký tự viết (vd đổi quyền thành viên ở bảng profiles, không đi qua write) */
+export const logNote = (k, text) => logPart({ k, upd: [text], n: 1 })
+function flushLog() {
+  const parts = pend; pend = null; if (!actor || !parts?.length) return
+  const e = { id: uid('al'), t: Date.now(), uid: actor.id, by: actor.name, role, page: location.pathname, parts }
+  const cur = read('alog'); write('alog', supa ? [e, ...cur] : [e, ...cur].slice(0, 3000))
 }
 export const getStore = read
 export function useStore(k) {

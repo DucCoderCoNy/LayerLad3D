@@ -9,6 +9,8 @@ function LocalAuth({ children }) {
   const [sid, setSid] = useState(() => localStorage.getItem('ll3d:session'))
   const [users, setUsers] = useStore('users')
   const user = users.find((u) => u.id === sid && !u.banned) || null
+  const pk = user ? `${user.id}|${user.role}|${JSON.stringify(user.perms || {})}` : ''
+  useEffect(() => { setRole(user?.role, user?.perms, user && { id: user.id, name: user.name || user.email }) }, [pk]) // eslint-disable-line react-hooks/exhaustive-deps
   const start = (id) => { localStorage.setItem('ll3d:session', id); setSid(id) }
   const login = async (email, pw) => {
     const u = getStore('users').find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && x.password === pw)
@@ -34,7 +36,7 @@ function SupaAuth({ children }) {
     if (!data && retry) { await new Promise((r) => setTimeout(r, 700)); return loadProfile(session, false) } // chờ trigger tạo hồ sơ
     if (data?.banned) { await supa.auth.signOut(); setUser(null); setRole(null); setReady(true); return }
     const u = data || { id: session.user.id, name: session.user.email, email: session.user.email, role: 'customer' }
-    setUser(u); setRole(u.role || 'customer'); setReady(true)
+    setUser(u); setRole(u.role || 'customer', u.perms, { id: u.id, name: u.name || u.email }); setReady(true)
   }
   useEffect(() => {
     supa.auth.getSession().then(({ data }) => loadProfile(data.session))

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Check, X } from 'lucide-react'
 import { formatVND as $ } from '../../data/products.js'
-import { useStore } from '../../lib/store.js'
+import { myRole, useStore } from '../../lib/store.js'
 import { num } from '../../lib/workshop.js'
 import { logMoves, prodMove, stockMove } from '../../lib/warehouse.js'
 import { btn, btn2, inp } from '../../components/ui.jsx'
@@ -63,7 +63,7 @@ export default function AdminStocktake() {
       {tab === 'filament' && (
         <div className="flex flex-wrap items-end gap-4 rounded-2xl border border-white/10 bg-ink-800 p-4 text-sm">
           <div className="flex overflow-hidden rounded-lg border border-white/10" role="group" aria-label="Cách nhập">{[['gross', 'Cân cả cuộn (trừ vỏ)'], ['net', 'Nhập gram nhựa còn lại']].map(([k, l]) => <button key={k} onClick={() => setMode(k)} className={`px-3 py-2 ${mode === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-300 hover:bg-white/10'}`}>{l}</button>)}</div>
-          {mode === 'gross' && <label className="text-zinc-400">Khối lượng vỏ cuộn rỗng (g)<input type="number" min="0" defaultValue={tare} onBlur={(e) => setSt({ ...st, spoolTare: Math.max(0, num(e.target.value)) })} className={`${inp} mt-1 w-32`} /></label>}
+          {mode === 'gross' && <label className="text-zinc-400">Khối lượng vỏ cuộn rỗng (g)<input type="number" min="0" defaultValue={tare} disabled={myRole() === 'staff'} title={myRole() === 'staff' ? 'Chỉ admin đổi được (nằm trong Cài đặt web)' : undefined} onBlur={(e) => setSt({ ...st, spoolTare: Math.max(0, num(e.target.value)) })} className={`${inp} mt-1 w-32`} /></label>}
           <p className="max-w-md text-xs text-zinc-500">{mode === 'gross' ? 'Đặt cả cuộn lên cân, nhập số cân được; hệ thống trừ vỏ để ra gram nhựa. Cân vỏ rỗng của hãng bạn dùng một lần (thường khoảng 150–250 g) để có số đúng.' : 'Nhập trực tiếp số gram nhựa còn lại nếu bạn đã trừ vỏ.'}</p>
         </div>)}
       <div className="flex flex-wrap items-center gap-3 text-sm"><label className="flex items-center gap-1.5 text-zinc-300"><input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} className="accent-orange-500" />Ẩn mục đang = 0</label><button onClick={() => setVals(Object.fromEntries(items.map((i) => [i.id, i.kind === 'filament' && mode === 'gross' ? String(Math.round(i.sys + tare)) : String(i.sys)])))} className="text-accent hover:underline">Điền sẵn bằng số hệ thống</button><button onClick={() => setVals({})} className="text-zinc-400 hover:text-white">Xóa hết ô đã nhập</button></div>

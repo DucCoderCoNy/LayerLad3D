@@ -34,7 +34,7 @@ export default function Header() {
           {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className={link}>{n.label}</NavLink>)}
         </nav>
         <div className="flex items-center gap-2">
-          {user?.role === 'admin' && <Link to="/admin" className="hidden rounded-lg bg-accent/15 px-3 py-1.5 text-sm font-medium text-accent sm:block">Quản trị</Link>}
+          {(user?.role === 'admin' || user?.role === 'staff') && <Link to="/admin" className="hidden rounded-lg bg-accent/15 px-3 py-1.5 text-sm font-medium text-accent sm:block">Quản trị</Link>}
           <Link to={user ? '/account' : '/login'} className="flex items-center gap-1.5 rounded-lg p-2 text-sm text-zinc-200 hover:bg-white/10"><User size={20} /><span className="hidden sm:inline">{user ? user.name.split(' ').pop() : 'Đăng nhập'}</span></Link>
           <button onClick={() => setOpen(true)} aria-label="Giỏ hàng" className="relative rounded-lg p-2 text-zinc-200 hover:bg-white/10">
             <ShoppingBag size={22} />

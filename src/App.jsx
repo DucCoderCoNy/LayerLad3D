@@ -51,6 +51,7 @@ const AdminPrinters = L(() => import('./pages/admin/AdminPrinters.jsx'))
 const AdminCalendar = L(() => import('./pages/admin/AdminCalendar.jsx'))
 const AdminCustomers = L(() => import('./pages/admin/AdminCustomers.jsx'))
 const QuickView = L(() => import('./pages/admin/QuickView.jsx'))
+const AdminActivity = L(() => import('./pages/admin/AdminActivity.jsx'))
 
 export default function App() {
   return (
@@ -109,6 +110,7 @@ export default function App() {
           <Route path="cash" element={<WorkshopCash />} />
           <Route path="costing" element={<AdminCosting />} />
           <Route path="settings" element={<AdminSettings />} />
+          <Route path="activity" element={<AdminActivity />} />
         </Route>
       </Routes>
     </Suspense>

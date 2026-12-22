@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatVND as $ } from '../../data/products.js'
 import { copyText } from '../../lib/clipboard.js'
-import { uid, useStore } from '../../lib/store.js'
+import { myRole, uid, useStore } from '../../lib/store.js'
 import { num } from '../../lib/workshop.js'
 import { rulesOf } from '../../lib/rules.js'
 import { KIND_LABEL, logMoves, prodMove, reorderList, reorderText, stockMove } from '../../lib/warehouse.js'
@@ -70,7 +70,7 @@ export default function AdminWarehouse() {
 
       <Card title="Nhựa cần mua">
         <div className="mb-3 flex flex-wrap items-end gap-3 text-sm">
-          <label className="text-zinc-400">Tồn tối thiểu mỗi loại/màu (g)<input type="number" min="0" step="100" defaultValue={min} onBlur={(e) => num(e.target.value) !== min && setSt({ ...st, stockMinDefault: Math.max(0, num(e.target.value)) })} className={`${inp} mt-1 w-32`} /></label>
+          <label className="text-zinc-400">Tồn tối thiểu mỗi loại/màu (g)<input type="number" min="0" step="100" defaultValue={min} disabled={myRole() === 'staff'} title={myRole() === 'staff' ? 'Chỉ admin đổi được (nằm trong Cài đặt web)' : undefined} onBlur={(e) => num(e.target.value) !== min && setSt({ ...st, stockMinDefault: Math.max(0, num(e.target.value)) })} className={`${inp} mt-1 w-32`} /></label>
           <p className="max-w-xl text-xs text-zinc-500">Cần mua khi tổng nhựa của một loại/màu (cộng mọi hãng) thấp hơn mức này, hoặc dự kiến hết trong chưa tới 14 ngày theo lượng đã dùng 30 ngày qua (từ nhật ký xuất kho).</p>
         </div>
         {need.length === 0 ? <p className="text-sm text-emerald-400">✓ Nhựa đang đủ: mọi loại/màu đều trên mức tối thiểu và chưa có loại nào sắp hết trong 14 ngày.</p> : (

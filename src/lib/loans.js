@@ -9,6 +9,10 @@ export const LOAN_CAT = 'Vốn vay'
 export const EQUITY_CAT = 'Vốn tự bổ sung'
 export const REPAY_CAT = 'Trả nợ vay'
 export const EQUIPMENT_CATS = ['Thiết bị / linh kiện']
+// Chuyển tiền giữa tài khoản (wc.type = 'tf', from → to) và điều chỉnh khi đối soát số dư: chỉ làm đổi số dư từng tài khoản,
+// KHÔNG phải thu/chi, không tính vào doanh thu, chi phí, dòng tiền (src/lib/cashplan.js – trang Thu chi → Chuyển tiền / Đối soát)
+export const TF_CAT = 'Chuyển tiền'
+export const ADJ_CAT = 'Điều chỉnh số dư'
 export const FINANCING_IN = [LOAN_CAT, EQUITY_CAT]
 const n = (x) => Number(x) || 0
 

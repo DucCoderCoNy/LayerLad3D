@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { formatVND as $ } from '../../data/products.js'
 import { useStore } from '../../lib/store.js'
 import { downloadCSV } from '../../lib/export.js'
 import { dayKey, inRange, pctChange, periodStats, presetRange, prevRange } from '../../lib/finance.js'
-import { balances, buildLedger } from '../../lib/ledger.js'
+import { balances, buildLedger, isFlow } from '../../lib/ledger.js'
+import { budgetStatus, forecast, growthTargets, insights } from '../../lib/cashplan.js'
 import { loansOf } from '../../lib/loans.js'
 import { dueOf } from '../../lib/receivables.js'
 import { num, today } from '../../lib/workshop.js'
@@ -13,6 +14,12 @@ import DateRange from '../../components/DateRange.jsx'
 import Rank from '../../components/Rank.jsx'
 import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 import { Card, useWset } from './wui.jsx'
+import Insights from './finance/Insights.jsx'
+import CashFlowTab from './finance/CashFlowTab.jsx'
+import ProfitTab from './finance/ProfitTab.jsx'
+import GrowthTab, { GrowthMini } from './finance/GrowthTab.jsx'
+
+const TABS = [['overview', 'Tổng quan'], ['cash', 'Dòng tiền & dự báo'], ['profit', 'Lãi từng món'], ['grow', 'Mục tiêu phát triển']]
 
 const top = (o, n = 8) => Object.entries(o).map(([k, v]) => ({ k, v })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, n)
 
@@ -27,7 +34,8 @@ function Delta({ cur, prev, goodUp = true }) {
 /** Tổng quan tài chính: lãi lỗ, dòng tiền, số dư, so sánh kỳ trước, hòa vốn và mục tiêu – một màn hình. */
 export default function AdminFinance() {
   const [orders] = useStore('orders'), [wo] = useStore('wo'), [wc] = useStore('wc'), [products] = useStore('products'), [ws] = useStore('ws'), [recurring] = useStore('recurring'), [st, setSt] = useStore('settings')
-  const wset = useWset()
+  const wset = useWset(), [wsetRaw, setWset] = useStore('wset')
+  const [sp, setSp] = useSearchParams(), tab = TABS.some(([k]) => k === sp.get('tab')) ? sp.get('tab') : 'overview'
   const [range, setRange] = useState(() => presetRange('month')), [compare, setCompare] = useState(true), [goal, setGoal] = useState(null), [saved, setSaved] = useState(false)
   const [from, to] = range
   const data = useMemo(() => ({ orders, wo, wc, products, wset, ws }), [orders, wo, wc, products, wset, ws])
@@ -36,8 +44,8 @@ export default function AdminFinance() {
   const P = useMemo(() => (pr ? periodStats(data, pr[0], pr[1]) : null), [data, pr?.[0], pr?.[1]])
 
   const ledger = useMemo(() => buildLedger({ orders, wc }), [orders, wc])
-  const rows = useMemo(() => ledger.filter((x) => inRange(x.date, from, to)), [ledger, from, to])
-  const prows = useMemo(() => (pr ? ledger.filter((x) => inRange(x.date, pr[0], pr[1])) : []), [ledger, pr?.[0], pr?.[1]])
+  const rows = useMemo(() => ledger.filter((x) => isFlow(x) && inRange(x.date, from, to)), [ledger, from, to]) // bỏ chuyển tiền & điều chỉnh đối soát
+  const prows = useMemo(() => (pr ? ledger.filter((x) => isFlow(x) && inRange(x.date, pr[0], pr[1])) : []), [ledger, pr?.[0], pr?.[1]])
   const sumT = (l, t) => l.filter((x) => x.type === t).reduce((a, x) => a + x.amount, 0)
   const cin = sumT(rows, 'in'), cout = sumT(rows, 'out'), pin = sumT(prows, 'in'), pout = sumT(prows, 'out')
   const bal = useMemo(() => balances(ledger, st), [ledger, st])
@@ -54,14 +62,13 @@ export default function AdminFinance() {
     return [...m].map(([k, v]) => ({ key: k, label: byMonth ? `${k.slice(5)}/${k.slice(2, 4)}` : `${+k.slice(8)}/${+k.slice(5, 7)}`, values: v }))
   }, [rows, from, to])
 
-  // Hòa vốn & mục tiêu
+  // Mục tiêu, mốc doanh thu, dự báo, ngân sách → nhận xét tự động (src/lib/cashplan.js)
   const monthRange = presetRange('month'), M = useMemo(() => periodStats(data, ...monthRange), [data])
-  const d90 = [dayKey(new Date(Date.now() - 89 * 864e5)), dayKey(new Date())], N90 = useMemo(() => periodStats(data, ...d90), [data])
   const Y = useMemo(() => periodStats(data, `${new Date().getFullYear()}-01-01`, dayKey(new Date())), [data])
-  const fixedMonthly = recurring.filter((x) => x.active).reduce((t, x) => t + num(x.amount), 0)
-  const margin90 = N90.revenue ? N90.gross / N90.revenue : 0, aov = N90.orders ? N90.revenue / N90.orders : 0
-  const breakEven = fixedMonthly > 0 && margin90 > 0 ? fixedMonthly / margin90 : 0
-  const bePct = breakEven ? Math.min(100, Math.round((M.revenue / breakEven) * 100)) : 0, beGap = Math.max(0, breakEven - M.revenue)
+  const G = useMemo(() => growthTargets({ data, recurring, wc, wset: wsetRaw }), [data, recurring, wc, wsetRaw])
+  const F = useMemo(() => forecast({ ledger, st, recurring, wc, wset: wsetRaw, orders }, 60), [ledger, st, recurring, wc, wsetRaw, orders])
+  const B = useMemo(() => budgetStatus(ledger, wsetRaw.budget), [ledger, wsetRaw])
+  const notes = useMemo(() => insights({ S, P, F, G, B, orders, recon: wsetRaw.recon }), [S, P, F, G, B, orders, wsetRaw])
   const saveGoal = () => { setSt({ ...st, revenueGoal: num(goal.revenueGoal), yearGoal: num(goal.yearGoal), openCash: num(goal.openCash), openBank: num(goal.openBank) }); setSaved(true) }
 
   const memo = [['Mua máy móc, thiết bị', S.equipment], ['Vốn vay nhận trong kỳ', S.loanIn], ['Vốn tự bổ sung trong kỳ', S.equityIn], ['Trả nợ vay (tiền gốc) trong kỳ', S.loanRepay], ['Mua nhựa dự trữ (đã chi, nằm trong kho)', S.filament]]
@@ -76,7 +83,12 @@ export default function AdminFinance() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-bold text-white">Tổng quan tài chính</h1>
-        <Link to="/admin/cash" className={btn2}>Sổ thu chi</Link><Link to="/admin/report" className={btn2}>Báo cáo tháng</Link><button onClick={exportCsv} className={btn2}>Xuất báo cáo (CSV)</button></div>
+        <Link to="/admin/cash" className={btn2}>Sổ thu chi</Link><Link to="/admin/report" className={btn2}>Báo cáo tháng</Link>{tab === 'overview' && <button onClick={exportCsv} className={btn2}>Xuất báo cáo (CSV)</button>}</div>
+      <div className="flex flex-wrap gap-2">{TABS.map(([k, l]) => <button key={k} onClick={() => setSp(k === 'overview' ? {} : { tab: k })} className={`rounded-full px-4 py-1.5 text-sm ${tab === k ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}</div>
+      {tab === 'cash' && <CashFlowTab ledger={ledger} st={st} recurring={recurring} wc={wc} orders={orders} wsetRaw={wsetRaw} setWset={setWset} />}
+      {tab === 'profit' && <ProfitTab data={data} />}
+      {tab === 'grow' && <GrowthTab G={G} wsetRaw={wsetRaw} setWset={setWset} />}
+      {tab === 'overview' && <>
 
       <div className="space-y-3 rounded-2xl border border-white/10 bg-ink-800 p-5">
         <DateRange value={range} onChange={setRange} />
@@ -96,6 +108,7 @@ export default function AdminFinance() {
         </div>
         {S.noCost > 0 && <p className="text-xs text-amber-300">{S.noCost} đơn chưa tính được giá vốn (món chưa khai số gram) nên lãi có thể đang cao hơn thực tế.</p>}
       </div>
+      <Insights list={notes} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi2 l="Tiền mặt (ước tính)" v={$(bal.cash)} cls={bal.cash < 0 ? 'text-red-400' : 'text-white'} sub="gồm tiền mặt + COD đã thu" />
@@ -118,20 +131,11 @@ export default function AdminFinance() {
           <table className="w-full text-sm"><tbody>{memo.map(([l, v]) => <tr key={l} className="border-t border-white/5"><td className="py-1.5 text-zinc-400">{l}</td><td className="py-1.5 text-right text-zinc-200">{$(v)}</td></tr>)}</tbody></table>
           <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">Giá vốn là ước tính theo lượng nhựa, điện, máy thực dùng cho đơn đã bán; vì vậy mua nhựa dự trữ ({$(S.filament)}) và tiền điện ghi sổ ({$(S.power)}) không trừ trực tiếp vào lợi nhuận mà chỉ làm giảm dòng tiền. Tiền lãi vay là chi phí – hãy ghi vào danh mục "Khác".</p>
         </Card>
-        <Card title="Điểm hòa vốn & mục tiêu">
-          {fixedMonthly > 0 ? (
-            <div className="space-y-3 text-sm">
-              <p className="text-zinc-300">Chi phí cố định mỗi tháng: <b className="text-white">{$(fixedMonthly)}</b> · biên lãi gộp 90 ngày gần nhất: <b className="text-white">{Math.round(margin90 * 100)}%</b></p>
-              {breakEven > 0 ? (<>
-                <p className="text-zinc-300">Doanh thu hòa vốn: <b className="text-accent">{$(breakEven)} / tháng</b></p>
-                <div className="h-3 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${bePct >= 100 ? 'bg-emerald-400' : 'bg-accent'}`} style={{ width: `${bePct}%` }} /></div>
-                <p className="text-xs text-zinc-400">Tháng này đạt {$(M.revenue)} ({bePct}% mốc hòa vốn).{beGap > 0 ? <> Còn thiếu <b className="text-white">{$(beGap)}</b>{aov > 0 && <> – khoảng <b className="text-white">{Math.ceil(beGap / aov)} đơn</b> nữa (đơn trung bình {$(aov)})</>}.</> : <b className="text-emerald-400"> Đã vượt hòa vốn tháng này 🎉</b>}</p>
-              </>) : <p className="text-xs text-amber-300">Chưa đủ dữ liệu bán hàng 90 ngày gần nhất để tính biên lãi.</p>}
-            </div>
-          ) : <p className="text-sm text-zinc-400">Chưa có chi phí cố định. Vào <Link to="/admin/cash" className="text-accent">Thu chi → Chi phí định kỳ</Link> thêm tiền thuê chỗ, internet… để hệ thống tính doanh thu hòa vốn mỗi tháng.</p>}
-          {st.revenueGoal > 0 && <div className="mt-4 border-t border-white/10 pt-3 text-sm"><p className="text-zinc-300">Mục tiêu doanh thu tháng: <b className="text-white">{$(st.revenueGoal)}</b> – đạt {Math.round((M.revenue / st.revenueGoal) * 100)}%</p><div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-sky-400" style={{ width: `${Math.min(100, Math.round((M.revenue / st.revenueGoal) * 100))}%` }} /></div></div>}
+        <div className="space-y-5"><GrowthMini G={G} />
+          {(st.revenueGoal > 0 || st.yearGoal > 0) && <Card title="Mục tiêu bạn đặt">
+          {st.revenueGoal > 0 && <div className="text-sm"><p className="text-zinc-300">Mục tiêu doanh thu tháng: <b className="text-white">{$(st.revenueGoal)}</b> – đạt {Math.round((M.revenue / st.revenueGoal) * 100)}%</p><div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-sky-400" style={{ width: `${Math.min(100, Math.round((M.revenue / st.revenueGoal) * 100))}%` }} /></div></div>}
           {st.yearGoal > 0 && <div className="mt-3 text-sm"><p className="text-zinc-300">Mốc doanh thu năm bạn đặt: <b className="text-white">{$(st.yearGoal)}</b> – đã đạt {$(Y.revenue)} ({Math.round((Y.revenue / st.yearGoal) * 100)}%)</p><div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${Y.revenue >= st.yearGoal ? 'bg-amber-400' : 'bg-violet-400'}`} style={{ width: `${Math.min(100, Math.round((Y.revenue / st.yearGoal) * 100))}%` }} /></div></div>}
-        </Card>
+          </Card>}</div>
       </div>
 
       <Card title="Tiền vào / tiền ra theo thời gian"><BarChart data={bars} series={[{ name: 'Tiền thu', color: 'bg-emerald-400' }, { name: 'Tiền chi', color: 'bg-red-400' }]} minColW={bars.length > 14 ? 22 : 44} /></Card>
@@ -153,6 +157,7 @@ export default function AdminFinance() {
             <div className="flex items-center gap-3 sm:col-span-2"><button onClick={saveGoal} className={btn}>Lưu</button>{saved && <span className="text-sm text-emerald-400">✓ Đã lưu</span>}</div>
           </div>)}
       </details>
+      </>}
     </div>
   )
 }

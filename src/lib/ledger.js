@@ -1,6 +1,7 @@
 // Sổ tiền thống nhất: gộp sổ Thu chi (wc) với tiền thu/hoàn của đơn web (ghi trong từng đơn) để mọi trang nhìn cùng một số.
 import { dayKey } from './finance.js'
 import { legacyWo } from './channelOrders.js'
+import { ADJ_CAT, TF_CAT } from './loans.js'
 
 export const ACCOUNTS = [['cash', 'Tiền mặt'], ['bank', 'Ngân hàng']]
 export const accountLabel = (k) => ACCOUNTS.find(([x]) => x === k)?.[1] || 'Tiền mặt'
@@ -12,7 +13,13 @@ const n = (x) => Number(x) || 0
  *  Đơn chuyển sang xưởng theo CÁCH CŨ (legacyWo) được bỏ qua vì tiền của chúng đã đi vào sổ Thu chi qua đơn xưởng (tránh tính 2 lần).
  *  Đơn chuyển xưởng theo cách mới (có woId) vẫn hiện ở đây: tiền thu ở xưởng được ghi vào chính đơn Bán hàng, không có dòng Thu chi riêng. */
 export function buildLedger({ orders = [], wc = [] }) {
-  const rows = wc.map((c) => ({ id: c.id, date: c.date || '', type: c.type, cat: c.cat, amount: n(c.amount), note: c.note || '', account: c.account || 'cash', src: 'manual', recur: !!c.recurId, raw: c }))
+  const rows = []
+  for (const c of wc) {
+    if (c.type === 'tf') { // chuyển tiền = 1 dòng ra ở tài khoản nguồn + 1 dòng vào ở tài khoản đích (cùng cờ tf: không phải thu/chi)
+      const base = { date: c.date || '', cat: TF_CAT, amount: n(c.amount), src: 'manual', tf: true, raw: c }
+      rows.push({ ...base, id: `${c.id}:o`, type: 'out', account: c.from || 'bank', note: `sang ${accountLabel(c.to)}${c.note ? ` · ${c.note}` : ''}` }, { ...base, id: `${c.id}:i`, type: 'in', account: c.to || 'cash', note: `từ ${accountLabel(c.from)}${c.note ? ` · ${c.note}` : ''}` })
+    } else rows.push({ id: c.id, date: c.date || '', type: c.type, cat: c.cat, amount: n(c.amount), note: c.note || '', account: c.account || 'cash', src: 'manual', recur: !!c.recurId, adj: c.cat === ADJ_CAT, raw: c })
+  }
   for (const o of orders) {
     if (legacyWo(o)) continue
     const who = `${o.id} · ${o.customer?.name || ''}`
@@ -24,6 +31,9 @@ export function buildLedger({ orders = [], wc = [] }) {
   }
   return rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
 }
+
+/** Dòng tiền thật (thu/chi) – bỏ chuyển tiền giữa tài khoản và điều chỉnh đối soát */
+export const isFlow = (r) => !r.tf && !r.adj
 
 /** Số dư từng tài khoản = số dư đầu kỳ + tổng thu − tổng chi (toàn thời gian) */
 export function balances(rows, st = {}) {

@@ -74,15 +74,17 @@ export function templates(o, st) {
 export const zaloLink = (phone) => `https://zalo.me/${String(phone || '').replace(/\D/g, '').replace(/^84/, '0')}`
 
 /** Giá vốn ước tính của đơn web (chỉ tính được cho món in theo yêu cầu và sản phẩm có khai báo gram). Trả về null nếu không có dữ liệu */
+/** Giá vốn 1 dòng món (cả số lượng), null nếu chưa biết (món chưa khai số gram và không nhập giá vốn tay). Không gồm phí đóng gói của đơn. */
+export function itemCost(i, products, S, stock = []) {
+  if (i.cost !== '' && i.cost != null && Number(i.cost) >= 0) return Number(i.cost) * i.qty // giá vốn nhập tay (đơn ngoài web)
+  const p = products.find((x) => x.id === i.id)
+  const g = i.cfg?.grams ?? p?.grams ?? 0, h = i.cfg?.hours ?? 0
+  if (!(g > 0)) return null
+  return calc({ g: g * i.qty, h: h * i.qty, min: 15, pkg: 'ext', spool: '', paint: 0 }, S, stock).cost - S.pack
+}
 export function orderCost(o, products, wsetRaw, stock = []) {
   const S = { ...DEFSET, ...wsetRaw }; let cost = 0, known = 0
-  for (const i of o.items || []) {
-    if (i.cost !== '' && i.cost != null && Number(i.cost) >= 0) { cost += Number(i.cost) * i.qty; known += i.price * i.qty; continue } // giá vốn nhập tay (đơn ngoài web)
-    const p = products.find((x) => x.id === i.id)
-    const g = i.cfg?.grams ?? p?.grams ?? 0, h = i.cfg?.hours ?? 0
-    if (!(g > 0)) continue
-    cost += calc({ g: g * i.qty, h: h * i.qty, min: 15, pkg: 'ext', spool: '', paint: 0 }, S, stock).cost - S.pack; known += i.price * i.qty
-  }
+  for (const i of o.items || []) { const c = itemCost(i, products, S, stock); if (c == null) continue; cost += c; known += i.price * i.qty }
   if (!known) return null
   cost += S.pack
   return { cost: Math.round(cost), profit: Math.round(o.subtotal - cost), partial: known < (o.subtotal || 0) }

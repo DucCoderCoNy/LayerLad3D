@@ -4,13 +4,13 @@ import { useStore } from '../../lib/store.js'
 import { fmtDT, isDone, owed, plan, today } from '../../lib/workshop.js'
 import { Kpi, Tag, useWset } from './wui.jsx'
 import { sumC } from './WorkshopCash.jsx'
-import { FINANCING_IN, REPAY_CAT } from '../../lib/loans.js'
+import { ADJ_CAT, FINANCING_IN, REPAY_CAT } from '../../lib/loans.js'
 
 export default function WorkshopSummary() {
   const [wo] = useStore('wo'), [ws] = useStore('ws'), [wc] = useStore('wc'), S = useWset()
   const m = today().slice(0, 7), cm = wc.filter((c) => c.date.startsWith(m))
-  const inn = sumC(cm.filter((c) => c.type === 'in' && !FINANCING_IN.includes(c.cat))), out = sumC(cm.filter((c) => c.type === 'out' && c.cat !== REPAY_CAT)) // không gồm tiền vay/vốn tự bổ sung và trả nợ
-  const bal = sumC(wc.filter((c) => c.type === 'in')) - sumC(wc.filter((c) => c.type === 'out'))
+  const inn = sumC(cm.filter((c) => c.type === 'in' && !FINANCING_IN.includes(c.cat))), out = sumC(cm.filter((c) => c.type === 'out' && c.cat !== REPAY_CAT && c.cat !== ADJ_CAT)) // không gồm tiền vay/vốn tự bổ sung và trả nợ
+  const bal = sumC(wc.filter((c) => c.type === 'in')) - sumC(wc.filter((c) => c.type === 'out')) // chuyển tiền (type 'tf') không đổi tổng số dư
   const mo = wo.filter((o) => o.date.startsWith(m) && o.status !== 'Huỷ'), done = mo.filter(isDone)
   const p = plan(wo, S), low = ws.filter((s) => s.min > 0 && s.qty <= s.min)
   const act = wo.filter((o) => ['Báo giá', 'Đã cọc', 'Chờ in', 'Đang in'].includes(o.status))

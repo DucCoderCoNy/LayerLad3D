@@ -3,7 +3,7 @@ import { payStatusOf } from '../components/ui.jsx'
 import { orderCost } from './orderTools.js'
 import { paidOf } from './receivables.js'
 import { legacyWo } from './channelOrders.js'
-import { EQUIPMENT_CATS, EQUITY_CAT, LOAN_CAT, REPAY_CAT, debtOf } from './loans.js'
+import { ADJ_CAT, EQUIPMENT_CATS, EQUITY_CAT, LOAN_CAT, REPAY_CAT, debtOf } from './loans.js'
 
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export const inRange = (key, from, to) => (!from || key >= from) && (!to || key <= to)
@@ -30,14 +30,14 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] 
   const web = orders.filter((o) => o.status !== 'cancelled' && !legacyWo(o) && inRev(o, from, to))
   const shop = wo.filter((o) => o.status !== 'Huỷ' && !o.webId && inRange(o.date || '', from, to))
   const woById = new Map(wo.map((w) => [w.id, w]))
-  const out = wc.filter((c) => c.type === 'out' && inRange(c.date || '', from, to))
+  const out = wc.filter((c) => c.type === 'out' && c.cat !== ADJ_CAT && inRange(c.date || '', from, to)) // điều chỉnh đối soát không phải chi phí
   const cat = (re) => sum(out.filter((c) => re.test(c.cat || '')), (c) => c.amount)
   const revenue = sum(web, (o) => o.total) + sum(shop, (o) => o.price)
   const filament = cat(/nhựa/i), power = cat(/điện/i), expense = sum(out, (c) => c.amount)
   const fixed = sum(out.filter((c) => FIXED_CATS.includes(c.cat)), (c) => c.amount)
   // Thống kê RIÊNG, không tính vào chi phí kinh doanh / lợi nhuận: mua máy móc thiết bị, trả nợ vay (tiền gốc); và tiền vào không phải doanh thu: vốn vay, vốn tự bổ sung
   const equipment = sum(out.filter((c) => EQUIPMENT_CATS.includes(c.cat)), (c) => c.amount), loanRepay = sum(out.filter((c) => c.cat === REPAY_CAT), (c) => c.amount)
-  const inn = wc.filter((c) => c.type === 'in' && inRange(c.date || '', from, to)), loanIn = sum(inn.filter((c) => c.cat === LOAN_CAT), (c) => c.amount), equityIn = sum(inn.filter((c) => c.cat === EQUITY_CAT), (c) => c.amount)
+  const inn = wc.filter((c) => c.type === 'in' && c.cat !== ADJ_CAT && inRange(c.date || '', from, to)), loanIn = sum(inn.filter((c) => c.cat === LOAN_CAT), (c) => c.amount), equityIn = sum(inn.filter((c) => c.cat === EQUITY_CAT), (c) => c.amount)
   const other = expense - filament - power - fixed - equipment - loanRepay
   const platformFee = sum(web, (o) => n(o.platformFee)), shipCost = sum(web, (o) => n(o.shipCost)), shipPaid = sum(web, (o) => n(o.ship))
   // Giá vốn đơn đã chuyển xưởng: lấy từ đơn xưởng (gram/giờ thực tế); còn lại ước tính theo món

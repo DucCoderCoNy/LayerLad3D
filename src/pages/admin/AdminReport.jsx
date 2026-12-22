@@ -3,7 +3,7 @@ import { formatVND as $ } from '../../data/products.js'
 import { useStore } from '../../lib/store.js'
 import { downloadCSV } from '../../lib/export.js'
 import { monthlyStats } from '../../lib/finance.js'
-import { buildLedger } from '../../lib/ledger.js'
+import { buildLedger, isFlow } from '../../lib/ledger.js'
 import BarChart from '../../components/BarChart.jsx'
 import { btn2, td } from '../../components/ui.jsx'
 import { useWset } from './wui.jsx'
@@ -16,7 +16,7 @@ export default function AdminReport() {
   const rows = useMemo(() => {
     const ledger = buildLedger({ orders, wc })
     return monthlyStats({ orders, wo, wc, products, wset, ws }, months).map((r) => {
-      const l = ledger.filter((x) => (x.date || '').startsWith(r.m)), inn = l.filter((x) => x.type === 'in').reduce((a, x) => a + x.amount, 0), out = l.filter((x) => x.type === 'out').reduce((a, x) => a + x.amount, 0)
+      const l = ledger.filter((x) => isFlow(x) && (x.date || '').startsWith(r.m)), inn = l.filter((x) => x.type === 'in').reduce((a, x) => a + x.amount, 0), out = l.filter((x) => x.type === 'out').reduce((a, x) => a + x.amount, 0)
       return { ...r, fin: r.loanIn + r.equityIn, inn, out, net: inn - out }
     })
   }, [orders, wo, wc, products, wset, ws, months])

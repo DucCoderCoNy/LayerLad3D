@@ -4,8 +4,9 @@ import { formatVND as $ } from '../../data/products.js'
 import { useStore } from '../../lib/store.js'
 import { downloadCSV } from '../../lib/export.js'
 import { FIXED_CATS, inRange, presetRange } from '../../lib/finance.js'
-import { EQUIPMENT_CATS, EQUITY_CAT, FINANCING_IN, LOAN_CAT, REPAY_CAT, loansOf } from '../../lib/loans.js'
-import { ACCOUNTS, accountLabel, buildLedger, dueRecurring } from '../../lib/ledger.js'
+import { ADJ_CAT, EQUIPMENT_CATS, EQUITY_CAT, FINANCING_IN, LOAN_CAT, REPAY_CAT, TF_CAT, loansOf } from '../../lib/loans.js'
+import { ACCOUNTS, accountLabel, balances, buildLedger, dueRecurring, isFlow } from '../../lib/ledger.js'
+import { budgetStatus } from '../../lib/cashplan.js'
 import { num, today, uid } from '../../lib/workshop.js'
 import DateRange from '../../components/DateRange.jsx'
 import Rank from '../../components/Rank.jsx'
@@ -20,8 +21,9 @@ const monthNow = () => today().slice(0, 7)
 
 /** Thu chi: sổ tiền (lọc theo ngày/loại/danh mục/tài khoản, sửa, nhân bản, xuất CSV, gồm tiền thu từ đơn web) và Chi phí định kỳ hàng tháng. */
 export default function WorkshopCash() {
-  const [wc, setCash] = useStore('wc'), [orders] = useStore('orders'), [recurring, setRec] = useStore('recurring')
-  const [sp] = useSearchParams(), [tab, setTab] = useState(sp.get('tab') === 'loans' ? 'loans' : 'ledger'), [range, setRange] = useState(() => presetRange('month'))
+  const [wc, setCash] = useStore('wc'), [orders] = useStore('orders'), [recurring, setRec] = useStore('recurring'), [st] = useStore('settings'), [wsetRaw, setWset] = useStore('wset')
+  const [sp] = useSearchParams(), [tab, setTab] = useState(['loans', 'budget'].includes(sp.get('tab')) ? sp.get('tab') : 'ledger'), [range, setRange] = useState(() => presetRange('month'))
+  const [tf, setTf] = useState(null), [rc, setRc] = useState(null) // form chuyển tiền / đối soát
   const [type, setType] = useState(''), [cat, setCat] = useState(''), [acc, setAcc] = useState(''), [q, setQ] = useState(''), [web, setWeb] = useState(true)
   const [f, setF] = useState(null), [r, setR] = useState(null), [msg, setMsg] = useState('')
   const set = (k, v) => setF((c) => ({ ...c, [k]: v }))
@@ -30,14 +32,14 @@ export default function WorkshopCash() {
   const loans = useMemo(() => loansOf(wc), [wc]), loanById = useMemo(() => Object.fromEntries(loans.map((l) => [l.id, l])), [loans]), activeLoans = loans.filter((l) => l.remaining > 0)
   const rows = useMemo(() => all.filter((x) => inRange(x.date, range[0], range[1]) && (web || x.src !== 'web') && (!type || x.type === type) && (!cat || x.cat === cat) && (!acc || x.account === acc)
     && (!q.trim() || `${x.cat} ${x.note}`.toLowerCase().includes(q.trim().toLowerCase()))), [all, range, web, type, cat, acc, q])
-  const inn = sumC(rows.filter((x) => x.type === 'in')), out = sumC(rows.filter((x) => x.type === 'out'))
-  const byCat = useMemo(() => { const m = {}; rows.filter((x) => x.type === 'out').forEach((x) => { m[x.cat] = (m[x.cat] || 0) + x.amount }); return Object.entries(m).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v).slice(0, 6) }, [rows])
+  const inn = sumC(rows.filter((x) => isFlow(x) && x.type === 'in')), out = sumC(rows.filter((x) => isFlow(x) && x.type === 'out')) // chuyển tiền & điều chỉnh đối soát không phải thu/chi
+  const byCat = useMemo(() => { const m = {}; rows.filter((x) => isFlow(x) && x.type === 'out').forEach((x) => { m[x.cat] = (m[x.cat] || 0) + x.amount }); return Object.entries(m).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v).slice(0, 6) }, [rows])
   const catOptions = [...new Set([...CATS.in, ...CATS.out, 'Thu đơn web', 'Hoàn tiền khách', ...all.map((x) => x.cat).filter(Boolean)])]
 
   const add = (t, cat, loanId) => setF({ type: t, date: today(), cat: cat || CATS[t][0], amount: '', note: '', account: 'cash', lender: '', loanId: loanId || (cat === REPAY_CAT ? activeLoans[0]?.id || '' : '') })
   // Đổi danh mục trong form: dọn các trường chỉ dùng cho vay/trả nợ; vào "Trả nợ vay" thì tự chọn khoản vay còn nợ đầu tiên (tên khác `setCat` vì trang đã có bộ lọc danh mục dùng tên đó)
   const chooseCat = (c) => setF((cur) => ({ ...cur, cat: c, lender: c === LOAN_CAT ? cur.lender || '' : '', loanId: c === REPAY_CAT ? (cur.loanId && loanById[cur.loanId] ? cur.loanId : activeLoans[0]?.id || '') : '' }))
-  const edit = (x) => setF({ ...x.raw, account: x.raw.account || 'cash', amount: x.raw.amount })
+  const edit = (x) => (x.raw.type === 'tf' ? setTf({ ...x.raw }) : setF({ ...x.raw, account: x.raw.account || 'cash', amount: x.raw.amount }))
   const save = () => {
     if (!(num(f.amount) > 0)) return alert('Nhập số tiền lớn hơn 0.')
     if (!f.date) return alert('Chọn ngày.')
@@ -58,13 +60,14 @@ export default function WorkshopCash() {
     if (!(e.type === 'out' && e.cat === REPAY_CAT)) delete e.loanId
     setCash((c) => (e.id ? c.map((y) => (y.id === e.id ? { ...y, ...e } : y)) : [...c, { ...e, id: uid('c') }])); setF(null)
   }
-  const clone = (x) => setF({ ...x.raw, id: undefined, date: today(), recurId: undefined, recurMonth: undefined, orderId: undefined })
+  const clone = (x) => (x.raw.type === 'tf' ? setTf({ ...x.raw, id: undefined, date: today() }) : setF({ ...x.raw, id: undefined, date: today(), recurId: undefined, recurMonth: undefined, orderId: undefined, recon: undefined }))
   const del = (x) => {
+    const id = x.raw?.id || x.id; x = { ...x, id } // dòng chuyển tiền hiện 2 dòng nhưng chỉ là 1 khoản
     const l = loanById[x.id]
     if (l && l.repayments.length) return alert(`Khoản vay của "${l.lender}" đã có ${l.repayments.length} lần trả nợ. Hãy xóa các lần trả nợ trước rồi mới xóa khoản vay.`)
     if (confirm(l ? `Xóa khoản vay ${$(l.amount)} của "${l.lender}"?` : 'Xoá khoản này?')) setCash((c) => c.filter((y) => y.id !== x.id))
   }
-  const exportCsv = () => downloadCSV('thu-chi.csv', [['Ngày', 'Loại', 'Danh mục', 'Tài khoản', 'Ghi chú', 'Số tiền', 'Nguồn'], ...rows.map((x) => [x.date, x.type === 'in' ? 'Thu' : 'Chi', x.cat, accountLabel(x.account), x.note, x.amount, x.src === 'web' ? 'Đơn web (tự động)' : 'Nhập tay'])])
+  const exportCsv = () => downloadCSV('thu-chi.csv', [['Ngày', 'Loại', 'Danh mục', 'Tài khoản', 'Ghi chú', 'Số tiền', 'Nguồn'], ...rows.map((x) => [x.date, x.tf ? (x.type === 'in' ? 'Chuyển vào' : 'Chuyển ra') : x.adj ? 'Điều chỉnh' : x.type === 'in' ? 'Thu' : 'Chi', x.cat, accountLabel(x.account), x.note, x.amount, x.src === 'web' ? 'Đơn web (tự động)' : 'Nhập tay'])])
 
   /* ---- Chi phí định kỳ ---- */
   const due = useMemo(() => dueRecurring(recurring, wc), [recurring, wc])
@@ -76,6 +79,32 @@ export default function WorkshopCash() {
     const e = { ...r, name: r.name.trim(), amount: num(r.amount), day: Math.min(28, Math.max(1, Math.round(num(r.day)) || 1)) }
     setRec((c) => (e.id ? c.map((y) => (y.id === e.id ? e : y)) : [...c, { ...e, id: uid('r') }])); setR(null)
   }
+  /* ---- Chuyển tiền giữa tài khoản & đối soát số dư (không phải thu/chi – xem src/lib/loans.js TF_CAT, ADJ_CAT) ---- */
+  const bookBal = useMemo(() => balances(all.filter((x) => x.date && x.date <= today()), st), [all, st])
+  const saveTf = () => {
+    if (!(num(tf.amount) > 0)) return alert('Nhập số tiền lớn hơn 0.'); if (tf.from === tf.to) return alert('Chọn 2 tài khoản khác nhau.')
+    const e = { ...tf, type: 'tf', cat: TF_CAT, amount: num(tf.amount), note: (tf.note || '').trim() }
+    setCash((c) => (e.id ? c.map((y) => (y.id === e.id ? e : y)) : [...c, { ...e, id: uid('c') }])); setTf(null)
+  }
+  const recon = wsetRaw.recon || {}
+  const saveRc = () => {
+    const adds = [], next = { ...recon }; let checked = 0
+    for (const [k] of ACCOUNTS) {
+      if (rc[k] === '' || rc[k] == null) continue
+      checked++
+      const actual = num(rc[k]), diff = Math.round(actual - bookBal[k])
+      next[k] = { date: today(), actual, diff }
+      if (diff) adds.push({ id: uid('c'), date: today(), type: diff > 0 ? 'in' : 'out', cat: ADJ_CAT, amount: Math.abs(diff), account: k, note: `Đối soát: sổ ghi ${$(bookBal[k])}, thực tế ${$(actual)}${rc.note ? ` · ${rc.note.trim()}` : ''}`, recon: true })
+    }
+    if (!checked) return alert('Nhập số tiền thực tế của ít nhất 1 tài khoản.')
+    if (adds.length) setCash((c) => [...c, ...adds])
+    setWset({ ...wsetRaw, recon: next }); setRc(null)
+    setMsg(adds.length ? `Đã ghi ${adds.length} khoản điều chỉnh để số dư khớp tiền thật. Khoản điều chỉnh không tính vào thu chi, lãi lỗ.` : 'Số dư khớp với tiền thật 👍')
+  }
+  /* ---- Ngân sách chi theo nhóm (wset.budget) ---- */
+  const budget = wsetRaw.budget || {}, B = useMemo(() => budgetStatus(all, budget), [all, budget])
+  const BUDGET_CATS = [...new Set([...CATS.out.filter((c) => c !== REPAY_CAT), 'Hoàn tiền khách', ...Object.keys(budget)])]
+  const setBudget = (cat, v) => { const b = { ...budget }; if (num(v) > 0) b[cat] = num(v); else delete b[cat]; setWset({ ...wsetRaw, budget: b }) }
   const chip = (on) => `rounded-full px-4 py-1.5 text-sm ${on ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
 
   return (
@@ -83,8 +112,10 @@ export default function WorkshopCash() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto font-display text-3xl font-bold text-white">Thu chi</h1>
         <button onClick={() => add('in')} className={btn}>+ Khoản thu</button><button onClick={() => add('out')} className={btn2}>+ Khoản chi</button>
+        <button onClick={() => setTf({ date: today(), from: 'bank', to: 'cash', amount: '', note: '' })} className={btn2}>⇄ Chuyển tiền</button>
+        <button onClick={() => setRc({ cash: '', bank: '', note: '' })} className={btn2}>Đối soát số dư</button>
       </div>
-      <div className="flex gap-2"><button onClick={() => setTab('ledger')} className={chip(tab === 'ledger')}>Sổ thu chi</button><button onClick={() => setTab('loans')} className={chip(tab === 'loans')}>Khoản vay{activeLoans.length > 0 && <b className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-ink-950">{activeLoans.length}</b>}</button><button onClick={() => setTab('recurring')} className={chip(tab === 'recurring')}>Chi phí định kỳ{due.length > 0 && <b className="ml-1.5 rounded-full bg-red-500 px-1.5 text-xs text-white">{due.length}</b>}</button></div>
+      <div className="flex gap-2"><button onClick={() => setTab('ledger')} className={chip(tab === 'ledger')}>Sổ thu chi</button><button onClick={() => setTab('loans')} className={chip(tab === 'loans')}>Khoản vay{activeLoans.length > 0 && <b className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-ink-950">{activeLoans.length}</b>}</button><button onClick={() => setTab('recurring')} className={chip(tab === 'recurring')}>Chi phí định kỳ{due.length > 0 && <b className="ml-1.5 rounded-full bg-red-500 px-1.5 text-xs text-white">{due.length}</b>}</button><button onClick={() => setTab('budget')} className={chip(tab === 'budget')}>Ngân sách{B.some((b) => b.state !== 'ok') && <b className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-ink-950">{B.filter((b) => b.state !== 'ok').length}</b>}</button></div>
       {msg && <p className="rounded-lg bg-accent/10 p-3 text-sm text-accent">{msg}</p>}
 
       {tab === 'ledger' && (
@@ -107,10 +138,10 @@ export default function WorkshopCash() {
           {byCat.length > 0 && <div className="rounded-2xl border border-white/10 bg-ink-800 p-5"><p className="mb-3 text-sm text-zinc-400">Chi nhiều nhất theo danh mục</p><Rank rows={byCat} fmt={$} /></div>}
           <DataTable heads={['Ngày', 'Loại', 'Danh mục', 'Tài khoản', 'Ghi chú', 'Số tiền', '']} empty="Không có khoản nào trong bộ lọc.">
             {rows.map((x) => (
-              <tr key={x.id}><td className={td}>{x.date.split('-').reverse().join('/')}</td><td className={`${td} ${x.type === 'in' ? 'text-emerald-400' : 'text-red-400'}`}>{x.type === 'in' ? 'Thu' : 'Chi'}</td>
+              <tr key={x.id}><td className={td}>{x.date.split('-').reverse().join('/')}</td><td className={`${td} ${x.tf ? 'text-sky-300' : x.adj ? 'text-amber-300' : x.type === 'in' ? 'text-emerald-400' : 'text-red-400'}`}>{x.tf ? (x.type === 'in' ? 'Chuyển vào' : 'Chuyển ra') : x.adj ? 'Điều chỉnh' : x.type === 'in' ? 'Thu' : 'Chi'}</td>
                 <td className={td}>{x.cat}{x.src === 'web' && <small className="block text-zinc-500">tự động từ đơn web</small>}{x.recur && <small className="block text-zinc-500">định kỳ</small>}{x.by && <small className="block text-zinc-500">ghi bởi {x.by}</small>}</td>
                 <td className={td}>{accountLabel(x.account)}</td><td className={`${td} max-w-64 truncate`} title={x.note}>{x.cat === LOAN_CAT && x.raw?.lender ? <b className="text-sky-300">Vay của {x.raw.lender}{x.note ? ' · ' : ''}</b> : null}{x.cat === REPAY_CAT && loanById[x.raw?.loanId] ? <b className="text-sky-300">Trả nợ {loanById[x.raw.loanId].lender} (còn nợ {$(loanById[x.raw.loanId].remaining)}){x.note ? ' · ' : ''}</b> : null}{x.note}</td>
-                <td className={`${td} whitespace-nowrap ${x.type === 'in' ? 'text-emerald-400' : 'text-red-400'}`}>{x.type === 'in' ? '+' : '−'}{$(x.amount)}</td>
+                <td className={`${td} whitespace-nowrap ${x.tf ? 'text-sky-300' : x.adj ? 'text-amber-300' : x.type === 'in' ? 'text-emerald-400' : 'text-red-400'}`}>{x.type === 'in' ? '+' : '−'}{$(x.amount)}</td>
                 <td className={`${td} whitespace-nowrap text-right`}>{x.src === 'manual' ? <><button onClick={() => edit(x)} className="px-1.5 text-sm text-accent">Sửa</button><button onClick={() => clone(x)} className="px-1.5 text-sm text-zinc-400 hover:text-white">Nhân bản</button><button onClick={() => del(x)} className="px-1.5 text-sm text-zinc-500 hover:text-red-400">Xoá</button></> : <span className="text-xs text-zinc-600">sửa trong đơn</span>}</td></tr>))}
           </DataTable>
         </>)}
@@ -154,6 +185,47 @@ export default function WorkshopCash() {
                 <td className={`${td} whitespace-nowrap text-right`}><button onClick={() => setR(x)} className="px-1.5 text-sm text-accent">Sửa</button><button onClick={() => confirm(`Xóa khoản "${x.name}"? Các khoản đã ghi vào sổ vẫn giữ nguyên.`) && setRec((c) => c.filter((y) => y.id !== x.id))} className="px-1.5 text-sm text-zinc-500 hover:text-red-400">Xoá</button></td></tr>))}
           </DataTable>
         </div>)}
+
+      {tab === 'budget' && (
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-400">Đặt mức chi <b className="text-white">tối đa mỗi tháng</b> cho từng nhóm. Thanh màu cho biết đã dùng bao nhiêu; vạch trắng là "nếu chi đều thì tới hôm nay nên dùng tới đây". Vượt hoặc sắp vượt sẽ hiện ở Nhận xét tự động (Tổng quan tài chính). Để trống = không giới hạn.</p>
+          <DataTable heads={['Nhóm chi', 'Ngân sách / tháng', 'Đã chi tháng này', 'Tiến độ', 'Còn lại']}>
+            {BUDGET_CATS.map((c) => { const b = B.find((x) => x.cat === c), spent = b?.spent ?? sumC(all.filter((x) => isFlow(x) && x.type === 'out' && x.cat === c && (x.date || '').startsWith(monthNow()))); return (
+              <tr key={c}><td className={`${td} text-white`}>{c}</td>
+                <td className={td}><input type="number" min="0" step="100000" defaultValue={budget[c] || ''} onBlur={(e) => num(e.target.value) !== num(budget[c]) && setBudget(c, e.target.value)} placeholder="không giới hạn" className={`${inp} w-36`} /></td>
+                <td className={`${td} whitespace-nowrap`}>{$(spent)}</td>
+                <td className={`${td} w-56`}>{b ? <><div className="relative h-2.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${b.state === 'over' ? 'bg-red-400' : b.state === 'warn' ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${Math.min(100, b.pct * 100)}%` }} /><span className="absolute inset-y-0 w-0.5 bg-white/80" style={{ left: `${b.pace * 100}%` }} /></div><small className="text-[11px] text-zinc-400">{Math.round(b.pct * 100)}% {b.state === 'over' ? '· đã vượt' : b.state === 'warn' ? '· sắp chạm mức' : ''}</small></> : <span className="text-xs text-zinc-600">—</span>}</td>
+                <td className={`${td} whitespace-nowrap ${b && b.left < 0 ? 'text-red-400' : 'text-zinc-300'}`}>{b ? (b.left < 0 ? `vượt ${$(-b.left)}` : $(b.left)) : '—'}</td></tr>) })}
+          </DataTable>
+        </div>)}
+
+      {tf && (
+        <Modal title={tf.id ? 'Sửa lần chuyển tiền' : 'Chuyển tiền giữa tài khoản'} onClose={() => setTf(null)}>
+          <p className="mb-3 rounded-lg bg-sky-500/10 p-2 text-xs text-sky-200">Ví dụ rút tiền ngân hàng ra tiêu tiền mặt, hoặc nộp tiền mặt vào tài khoản. Chỉ đổi số dư từng tài khoản, <b>không tính là thu hay chi</b>.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Ngày"><input type="date" value={tf.date} onChange={(e) => setTf({ ...tf, date: e.target.value })} className={inp} /></Field>
+            <Field label="Số tiền (đ)"><input type="number" min="0" step="1000" value={tf.amount} onChange={(e) => setTf({ ...tf, amount: e.target.value })} className={inp} autoFocus /></Field>
+            <Field label="Từ tài khoản"><select value={tf.from} onChange={(e) => setTf({ ...tf, from: e.target.value, to: e.target.value === tf.to ? ACCOUNTS.find(([k]) => k !== e.target.value)[0] : tf.to })} className={inp}>{ACCOUNTS.map(([k, l]) => <option key={k} value={k}>{l} (đang có {$(bookBal[k])})</option>)}</select></Field>
+            <Field label="Sang tài khoản"><select value={tf.to} onChange={(e) => setTf({ ...tf, to: e.target.value, from: e.target.value === tf.from ? ACCOUNTS.find(([k]) => k !== e.target.value)[0] : tf.from })} className={inp}>{ACCOUNTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+            <div className="sm:col-span-2"><Field label="Ghi chú"><input value={tf.note || ''} onChange={(e) => setTf({ ...tf, note: e.target.value })} placeholder="VD: Rút ATM mua nhựa" className={inp} /></Field></div>
+          </div>
+          <div className="mt-4 flex gap-2"><button onClick={saveTf} className={btn}>Lưu</button><button onClick={() => setTf(null)} className={btn2}>Đóng</button></div>
+        </Modal>)}
+
+      {rc && (
+        <Modal title="Đối soát số dư" onClose={() => setRc(null)}>
+          <p className="mb-3 text-sm text-zinc-300">Đếm tiền mặt thật đang có và mở app ngân hàng xem số dư, rồi nhập vào. Web so với số trên sổ; nếu lệch sẽ ghi 1 khoản <b className="text-white">Điều chỉnh số dư</b> để khớp (không tính vào thu chi, lãi lỗ). Để trống tài khoản nào thì bỏ qua tài khoản đó.</p>
+          <div className="space-y-3">{ACCOUNTS.map(([k, l]) => { const d = rc[k] === '' ? null : Math.round(num(rc[k]) - bookBal[k]); return (
+            <div key={k} className="rounded-xl border border-white/10 bg-ink-900 p-3">
+              <div className="flex flex-wrap items-center gap-3"><b className="text-white">{l}</b><span className="text-xs text-zinc-400">sổ ghi: <b className="text-zinc-200">{$(bookBal[k])}</b></span>{recon[k] && <span className="ml-auto text-[11px] text-zinc-500">lần trước {dmy(recon[k].date)}: {recon[k].diff ? `lệch ${recon[k].diff > 0 ? '+' : '−'}${$(Math.abs(recon[k].diff))}` : 'khớp'}</span>}</div>
+              <div className="mt-2 flex flex-wrap items-center gap-3"><input type="number" step="1000" value={rc[k]} onChange={(e) => setRc({ ...rc, [k]: e.target.value })} placeholder={`Số ${l.toLowerCase()} thực tế`} className={`${inp} w-48`} />
+                {d != null && <span className={`text-sm ${d === 0 ? 'text-emerald-400' : 'text-amber-300'}`}>{d === 0 ? '✓ Khớp' : `${d > 0 ? 'Thực tế nhiều hơn sổ' : 'Thực tế ít hơn sổ'} ${$(Math.abs(d))}`}</span>}</div>
+            </div>) })}
+            <Field label="Ghi chú (nếu biết lý do lệch)"><input value={rc.note} onChange={(e) => setRc({ ...rc, note: e.target.value })} placeholder="VD: quên ghi tiền ship tuần trước" className={inp} /></Field>
+            <p className="text-xs text-zinc-500">Nếu biết khoản bị quên ghi, tốt hơn là ghi khoản đó vào sổ trước rồi mới đối soát.</p>
+          </div>
+          <div className="mt-4 flex gap-2"><button onClick={saveRc} className={btn}>Xác nhận đối soát</button><button onClick={() => setRc(null)} className={btn2}>Đóng</button></div>
+        </Modal>)}
 
       {f && (
         <Modal title={`${f.id ? 'Sửa' : 'Thêm'} ${f.type === 'in' ? 'khoản thu' : 'khoản chi'}`} onClose={() => setF(null)}>

@@ -1,0 +1,5 @@
+# Netlify: web 1 trang – mọi đường dẫn mở index.html (thay cho public/_redirects; Cloudflare không đọc file này)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

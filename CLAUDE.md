@@ -9,7 +9,7 @@ Người dùng không biết lập trình, luôn giải thích bằng tiếng Vi
 Sau mỗi lần sửa xong và người dùng xác nhận OK, hãy commit với mô tả bằng tiếng Việt rồi push lên nhánh `main` trên GitHub (remote `origin`). Sau đó báo người dùng khoảng bao lâu nữa thì web online cập nhật.
 - Chỉ commit + push khi người dùng đã xác nhận OK cho lần sửa đó; chưa xác nhận thì không push.
 - Không commit thư mục `.vscode/` và file `.env`.
-- Web được deploy tự động từ GitHub (có `vercel.json` và `public/_redirects` cho Vercel/Netlify): thường mất khoảng 1–3 phút sau khi push thì web online cập nhật. Nếu sau khoảng 5 phút vẫn chưa thấy thay đổi, nhắc người dùng tải lại trang (Ctrl + F5) hoặc kiểm tra trang quản lý deploy của Vercel/Netlify.
+- Web được deploy tự động từ GitHub (có `vercel.json`, `netlify.toml` và `wrangler.jsonc` cho Vercel/Netlify/Cloudflare): thường mất khoảng 1–3 phút sau khi push thì web online cập nhật. Nếu sau khoảng 5 phút vẫn chưa thấy thay đổi, nhắc người dùng tải lại trang (Ctrl + F5) hoặc kiểm tra trang quản lý deploy của Vercel/Netlify.
 
 ## Project
 
@@ -60,7 +60,7 @@ Cross-collection side effects live in small helper modules in `src/lib/` and are
 - Contexts: `AuthContext` (`LocalAuth` vs `SupaAuth`, which calls `setRole` in the store), `CartContext`, `WishlistContext`.
 - Shared UI primitives are in `src/components/ui.jsx`, and admin/workshop primitives in `src/pages/admin/wui.jsx`.
 - Static seed and content data are in `src/data/`. Policies and FAQ text are in `src/data/pages.js`.
-- SEO uses the `useTitle` hook in `src/lib/seo.js`. The site is an SPA, and `vercel.json`/`public/_redirects` rewrite all routes to `index.html`.
+- SEO uses the `useTitle` hook in `src/lib/seo.js`. The site is an SPA, and `vercel.json`/`netlify.toml`/`wrangler.jsonc` (Cloudflare, `not_found_handling: single-page-application`) send all routes to `index.html`. Do not add `public/_redirects`: Cloudflare rejects its SPA rule as an infinite loop.
 - `cau-noi-may-in/` is a separate Node.js program (its own `package.json`, not part of the Vite build) that runs on a PC at the workshop. It reads printers over LAN (Bambu MQTT, Anycubic LAN Mode, Creality ws:9999, Moonraker) using `ip`/`lanCode` from `printers` records, then upserts live data into the `ptel` collection. Record `_bridge` is its heartbeat, and `_scan` lists printers found by its LAN scan every 3 minutes (shown by `FoundPrinters.jsx`). Camera frames do not go through `records`. They travel over a Supabase realtime broadcast channel `cam-<random>`, whose name sits in `_bridge.cam`. The web (`src/lib/printerCam.js`) sends `want` every 8 s, and the bridge (`lib/camera.js`) streams JPEG frames only while someone is watching. Creality WebRTC cameras go through a local go2rtc (`cau-noi-may-in/go2rtc/`, gitignored, downloaded by `cai-dat.js`), which the bridge starts and stops on demand. The web only reads `ptel` (`connOf` in `src/lib/printerAdapters.js`). The bridge also tracks each print (`lib/jobs.js`) and, when it ends, writes the grams used to `pjobs` and deducts `ws` stock itself (`lib/khonhua.js`: writes `ws`/`wmove`, marks the running `wo` as `deducted` with `gAuto`). Unsure matches stay `pending` and are confirmed on the web (`src/lib/printJobs.js`, `PrintJobsPanel.jsx`). While `wset.autoFil !== false` and some printer has an IP, web orders are not deducted on "done". Test a printer with `node cau-noi.js --thu <ip> [code]`. Its `config.json` (admin login) is gitignored.
 - Payment and shipping integrations (MoMo/VNPay, GHN/GHTK) are only stubs in `src/lib/payments.js`.
 

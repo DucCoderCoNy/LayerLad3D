@@ -64,7 +64,8 @@ export class AnycubicDriver {
       const type = m.type || topic.split('/').pop(), d = m.data && typeof m.data === 'object' ? m.data : {}
       if (type === 'multiColorBox') { if (Array.isArray(d.multi_color_box)) this.box = d.multi_color_box }
       else this.parts[type] = { ...(this.parts[type] || {}), ...flat(d) }
-      if (type === 'print' && m.state) this.phase = m.state
+      // Trả lời các lệnh hỏi (vd getSliceParam → state "done") KHÔNG phải trạng thái in – trước đây bị hiểu nhầm là "in xong" mỗi 20 giây
+      if (type === 'print' && m.state && !/^(get|query|set)/i.test(m.action || '')) this.phase = m.state
       if (type === 'info' || type === 'status') {
         const f = flat(d)
         if (f.state === 'free') this.phase = 'free'

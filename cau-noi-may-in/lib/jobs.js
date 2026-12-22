@@ -31,6 +31,7 @@ export class JobTracker {
     if (busy && !this.cur[p.id]) return this.start(p, d, s)
     const c = this.cur[p.id]; if (!c) return
     if (busy) { // cập nhật tiến độ + số liệu cuối cùng biết được
+      delete c.idleAt
       if (s.pct != null) c.pct = s.pct; c.lastAt = Date.now(); if (!c.file && file) c.file = file
       if (d.kind === 'moonraker') {
         const mm = num(d.s?.print_stats?.filament_used); if (mm != null) c.mm = Math.max(c.mm || 0, mm)
@@ -40,7 +41,10 @@ export class JobTracker {
       if (d.kind === 'anycubic') { c.slotsEnd = slotsOf(d); aceMm(d, c) }
       if (d.kind === 'bambu' && !c.uses && !c.fetching && Date.now() - (c.fetchedAt || 0) > 120000) this.fetchBambu(d, c)
       this.save()
-    } else this.finish(p, d, c, s.st === 'finished' || (c.pct ?? 0) >= 99 ? 'finished' : s.st === 'error' ? 'failed' : 'cancelled')
+    } else { // máy phải báo "không in" liên tục 45 giây mới coi là hết in (1 tin lạ thoáng qua không được tính là in xong → không trừ kho lặp)
+      c.idleAt = c.idleAt || Date.now()
+      if (Date.now() - c.idleAt >= 45000) this.finish(p, d, c, s.st === 'finished' || (c.pct ?? 0) >= 99 ? 'finished' : s.st === 'error' ? 'failed' : 'cancelled')
+    }
   }
 
   start(p, d, s) {
@@ -66,7 +70,7 @@ export class JobTracker {
   finish(p, d, c, result) {
     delete this.cur[p.id]; this.save(true)
     const k = result === 'finished' ? 1 : Math.max(0, Math.min(1, (c.pct || 0) / 100)), job = { ...c, endAt: Date.now(), result }
-    delete job.fetching; delete job.fetchedAt
+    delete job.fetching; delete job.fetchedAt; delete job.idleAt
     if (c.kind === 'bambu') { job.uses = (c.uses || []).map((u) => ({ ...u, grams: Math.round(u.grams * k * 10) / 10 })); job.sure = !!c.uses?.length; job.how = c.uses ? `Theo file in${k < 1 ? ` × ${Math.round(k * 100)}% đã in` : ''}` : 'Không đọc được file in' }
     else if (c.kind === 'moonraker') {
       const f = c.finfo, many = f && f.grams.filter((g) => g > 0).length > 1, fileMm = f ? f.mm.reduce((t, x) => t + (x || 0), 0) : 0

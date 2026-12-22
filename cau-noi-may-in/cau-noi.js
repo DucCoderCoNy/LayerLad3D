@@ -13,9 +13,10 @@ import { scanLan } from './lib/scan.js'
 import { CamHub, camInfo, findFfmpeg, findGo2rtc, g2cleanup } from './lib/camera.js'
 import { JobTracker } from './lib/jobs.js'
 import { handleJob } from './lib/khonhua.js'
+import { Backup } from './lib/saoluu.js'
 import { DIR, dumpRaw, log, sleep, viErr } from './lib/util.js'
 
-const VERSION = '1.4.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
+const VERSION = '1.5.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
 process.on('uncaughtException', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 process.on('unhandledRejection', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 
@@ -48,6 +49,13 @@ if (!fs.existsSync(CFG)) { log('Chưa cài đặt. Hãy bấm đúp file "cai-da
 const cfg = JSON.parse(fs.readFileSync(CFG, 'utf8'))
 const supa = createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: true } })
 const entries = new Map() // id máy → { key, p, d, err, t, busy, sig, sent }
+const bk = new Backup(supa) // sao lưu tự động mỗi đêm (lib/saoluu.js)
+
+/* ---------- Sao lưu ngay 1 lần rồi thoát:  node cau-noi.js --sao-luu ---------- */
+if (process.argv.includes('--sao-luu')) {
+  try { await login() } catch (e) { log(e.message); process.exit(1) }
+  await bk.run(); process.exit(bk.state.err ? 1 : 0)
+}
 
 // Chỉ cho chạy 1 cầu nối trên máy này + trang xem nhanh http://localhost:47913
 const server = http.createServer((_, res) => {
@@ -122,7 +130,7 @@ async function publish() {
     e.sig = sig; e.sent = now
   }
   if (now - lastBeat > 30000) {
-    const { error } = await supa.from('records').upsert({ collection: 'ptel', id: BRIDGE_ID, data: { id: BRIDGE_ID, at: now, v: VERSION, host: os.hostname(), n: entries.size, cam: CAM_TOPIC, ff: !!FFMPEG }, owner: null })
+    const { error } = await supa.from('records').upsert({ collection: 'ptel', id: BRIDGE_ID, data: { id: BRIDGE_ID, at: now, v: VERSION, host: os.hostname(), n: entries.size, cam: CAM_TOPIC, ff: !!FFMPEG, bk: bk.state }, owner: null })
     if (!error) lastBeat = now; else log('Gửi tín hiệu sống lỗi:', error.message)
   }
 }
@@ -161,3 +169,5 @@ await sync().catch((e) => log('Lỗi đọc máy in:', e))
 setInterval(() => sync().catch((e) => log('Lỗi đọc máy in:', e)), 30000)
 setInterval(() => publish().catch((e) => log('Lỗi gửi số liệu:', e)), 8000)
 setTimeout(scan, 15000); setInterval(scan, 180000)
+const bkTick = () => bk.due() && bk.run().then(() => { lastBeat = 0 }) // xong thì báo ngay lên web
+setTimeout(bkTick, 60000); setInterval(bkTick, 10 * 60000)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChevronRight, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LayoutDashboard, Package, Printer, Settings, Users, Wallet } from 'lucide-react'
+import { ChevronRight, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, Users, Wallet } from 'lucide-react'
 import { supa, useStore } from '../../lib/store.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn } from '../../components/ui.jsx'
@@ -20,7 +20,7 @@ const MENU = [
   { label: 'Tài chính', icon: Wallet, items: [['/admin/finance', 'Tổng quan tài chính', BarChart3], ['/admin/cash', 'Thu chi', Wallet], ['/admin/report', 'Báo cáo tháng', BarChart3], ['/admin/costing', 'Giá vốn & sao lưu', Calculator]] },
   { label: 'Kho', icon: Package, items: [['/admin/warehouse', 'Tổng quan kho', Package], ['/admin/stock', 'Kho nhựa & vật tư', Boxes], ['/admin/stocktake', 'Kiểm kho', ClipboardList], ['/admin/warehouse-log', 'Lịch sử xuất nhập', CalendarClock]] },
   { label: 'Nội dung', icon: Newspaper, items: [['/admin/posts', 'Bài viết', Newspaper], ['/admin/showcase', 'Thư viện & đánh giá', Images]] },
-  { label: 'Hệ thống', icon: Settings, items: [['/admin/users', 'Người dùng & quyền', Users], ['/admin/activity', 'Nhật ký thao tác', History], ['/admin/settings', 'Cài đặt', Settings]] },
+  { label: 'Hệ thống', icon: Settings, items: [['/admin/users', 'Người dùng & quyền', Users], ['/admin/activity', 'Nhật ký thao tác', History], ['/admin/restore', 'Khôi phục dữ liệu', LifeBuoy], ['/admin/settings', 'Cài đặt', Settings]] },
 ]
 
 /** Nhóm menu: rê chuột (máy tính) hoặc bấm (điện thoại) để xổ danh sách. Danh sách dùng vị trí cố định nên không bị cắt bởi thanh cuộn. */

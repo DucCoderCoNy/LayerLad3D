@@ -50,3 +50,10 @@ export function canWriteCol(perms, k, insertOnly) {
   return areas.some((a) => lv(perms, a) >= 2)
 }
 export const permSummary = (perms) => AREAS.filter((a) => lv(perms, a.key) > 0).map((a) => `${a.label}${lv(perms, a.key) === 1 ? ' (xem)' : ''}`).join(', ') || 'Chưa cấp quyền'
+
+// Tên dễ hiểu của từng bộ sưu tập dữ liệu (dùng cho Nhật ký thao tác và Khôi phục dữ liệu)
+export const COL_LABEL = {
+  orders: 'Đơn hàng', requests: 'Yêu cầu báo giá', customers: 'Khách hàng', products: 'Sản phẩm', categories: 'Danh mục', colors: 'Màu nhựa',
+  wo: 'Đơn xưởng', printers: 'Máy in', printprofiles: 'Thông số in', wlog: 'Nhật ký in lỗi', pjobs: 'Lần in máy thật', ws: 'Kho', wmove: 'Xuất nhập kho',
+  suppliers: 'Nhà cung cấp', wset: 'Cài đặt xưởng', wc: 'Thu chi', recurring: 'Chi phí định kỳ', posts: 'Bài viết', showcase: 'Thư viện', settings: 'Cài đặt web', profiles: 'Tài khoản & quyền', records: 'Khôi phục dữ liệu',
+}

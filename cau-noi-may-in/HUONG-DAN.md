@@ -66,6 +66,15 @@ Trên web: bấm vào máy → tab **Camera**. Hình cập nhật khoảng 1–2
 2. Thêm thư mục `C:\ffmpeg\bin` vào biến PATH của Windows. Nếu không muốn sửa PATH, ghi đường dẫn vào `config.json` thành dòng `"ffmpeg": "C:\\ffmpeg\\bin\\ffmpeg.exe"`.
 3. Tắt rồi bật lại cầu nối. Mở nhật ký, thấy dòng "Đã tìm thấy ffmpeg" là được.
 
+## Sao lưu tự động
+
+Từ bản 1.5.0, cầu nối tự tải **toàn bộ dữ liệu web** về thư mục `sao-luu\` (cạnh file `cau-noi.js`) **mỗi ngày 1 lần**, từ 2 giờ sáng. Máy tắt qua đêm thì sáng bật lên sẽ làm bù. Giữ 30 bản gần nhất (`sao-luu-layerlab-NĂM-THÁNG-NGÀY.json`), bản cũ hơn tự xóa.
+
+- Xem lần sao lưu gần nhất: web → Hệ thống → Khôi phục dữ liệu.
+- Sao lưu ngay: mở cửa sổ lệnh trong thư mục này, gõ `node cau-noi.js --sao-luu`.
+- Lấy lại dữ liệu từ file: web → Tài chính → Giá vốn & sao lưu → **Nhập file sao lưu** → chọn file trong `sao-luu\`. (Thay toàn bộ dữ liệu hiện tại – chỉ dùng khi thật sự cần; sửa nhầm vài món thì dùng trang Khôi phục dữ liệu.)
+- Nên chép thư mục `sao-luu\` sang USB hoặc Google Drive thỉnh thoảng, phòng khi hỏng ổ cứng.
+
 ## Tự trừ kho nhựa
 
 Khi máy nối LAN in xong (hoặc bị hủy / lỗi), cầu nối tính số gram nhựa đã dùng theo từng loại, từng màu, rồi trừ vào **Kho nhựa** trên web:

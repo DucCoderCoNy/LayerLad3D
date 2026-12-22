@@ -1,13 +1,8 @@
 import { useMemo, useState } from 'react'
 import { supa, useStore } from '../../lib/store.js'
 import { ORDER_STATUS, inp } from '../../components/ui.jsx'
+import { COL_LABEL as COL } from '../../lib/perms.js'
 
-// Tên dễ hiểu của từng bộ sưu tập dữ liệu (nhật ký ghi theo bộ sưu tập – src/lib/store.js: logDiff)
-const COL = {
-  orders: 'Đơn hàng', requests: 'Yêu cầu báo giá', customers: 'Khách hàng', products: 'Sản phẩm', categories: 'Danh mục', colors: 'Màu nhựa',
-  wo: 'Đơn xưởng', printers: 'Máy in', printprofiles: 'Thông số in', wlog: 'Nhật ký in lỗi', pjobs: 'Lần in máy thật', ws: 'Kho', wmove: 'Xuất nhập kho',
-  suppliers: 'Nhà cung cấp', wset: 'Cài đặt xưởng', wc: 'Thu chi', recurring: 'Chi phí định kỳ', posts: 'Bài viết', showcase: 'Thư viện', settings: 'Cài đặt web', profiles: 'Tài khoản & quyền',
-}
 const KEEP_DAYS = 90
 const st = (t) => t.replace(/trạng thái (\S+) → (\S+)/g, (m, a, b) => `trạng thái ${ORDER_STATUS[a]?.[0] || a} → ${ORDER_STATUS[b]?.[0] || b}`)
 const dayOf = (t) => new Date(t).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })

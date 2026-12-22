@@ -4,7 +4,7 @@ import { ArrowDownUp, Bell, Boxes, Droplets, Factory, LayoutGrid, List, Plus, Th
 import { useStore } from '../../../lib/store.js'
 import { fmtDT } from '../../../lib/workshop.js'
 import { attention } from '../../../lib/workshopTools.js'
-import { bridgeOf } from '../../../lib/printerAdapters.js'
+import { bridgeOf, scanOf } from '../../../lib/printerAdapters.js'
 import { STATE, countStates, fleetOf, levelLabel, posOf, powerEstimate, rackOf, rowOfLevel, suggestPlacement } from '../../../lib/printerFleet.js'
 import { DataTable, btn, btn2, inp, td } from '../../../components/ui.jsx'
 import { useWset } from '../wui.jsx'
@@ -13,6 +13,7 @@ import { FinishModal, WasteModal } from '../workshopModals.jsx'
 import PrinterDetailPanel from './PrinterDetailPanel.jsx'
 import PrinterStatusCard from './PrinterStatusCard.jsx'
 import RackFrontView from './RackFrontView.jsx'
+import FoundPrinters from './FoundPrinters.jsx'
 
 const Rack3DView = lazy(() => import('./Rack3DView.jsx')) // chỉ tải thư viện 3D khi bấm nút "3D"
 const Workshop3DView = lazy(() => import('./Workshop3DView.jsx')) // xưởng 3D có nhân vật chibi
@@ -28,6 +29,7 @@ export default function PrinterCommandCenter() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
   const rack = rackOf(wsetRaw), fleet = useMemo(() => fleetOf({ printers, wo, wlog, ptel, S, now }), [printers, wo, wlog, ptel, S.buf, now]) // eslint-disable-line
   const counts = countStates(fleet), power = powerEstimate(fleet)
+  const scan = useMemo(() => scanOf(ptel, printers), [ptel, printers])
   const bridge = bridgeOf(ptel, now), lanN = fleet.filter((f) => f.conn.mode === 'lan').length, liveN = fleet.filter((f) => f.conn.online).length
   const alerts = useMemo(() => attention({ orders: wo, printers, wlog, stock, wset: S }, now), [wo, printers, wlog, stock, now]) // eslint-disable-line
 
@@ -92,6 +94,8 @@ export default function PrinterCommandCenter() {
           <button type="button" onClick={() => setModal({ kind: 'profile', id: null, tab: 'spec' })} className={`${btn} flex items-center gap-1`}><Plus size={16} />Thêm máy</button>
         </div>
       </div>
+
+      <FoundPrinters scan={scan} printers={printers} ptel={ptel} onOpen={(id, preset) => setModal({ kind: 'profile', id, tab: 'spec', preset })} />
 
       {/* KPI */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
@@ -165,7 +169,7 @@ export default function PrinterCommandCenter() {
       {selF && <PrinterDetailPanel f={selF} rack={rack} colors={colors} modalOpen={!!modal} onClose={closePanel} actions={actions} />}
       {modal?.kind === 'finish' && <FinishModal order={modal.order} onClose={() => setModal(null)} />}
       {modal?.kind === 'waste' && <WasteModal preset={modal.preset} onClose={() => setModal(null)} />}
-      {modal?.kind === 'profile' && <PrinterProfile key={`${modal.id}${modal.tab}${modal.hours}`} printerId={modal.id} initialTab={modal.tab} openHours={modal.hours} onClose={() => setModal(null)} />}
+      {modal?.kind === 'profile' && <PrinterProfile key={`${modal.id}${modal.tab}${modal.hours}${modal.preset?.ip || ''}`} printerId={modal.id} initialTab={modal.tab} openHours={modal.hours} preset={modal.preset} onClose={() => setModal(null)} />}
     </div>
   )
 }

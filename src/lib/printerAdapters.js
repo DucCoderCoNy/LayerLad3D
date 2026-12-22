@@ -31,9 +31,28 @@ export function bridgeOf(ptel = [], now = Date.now()) {
 /** Trạng thái kết nối của 1 máy. t = số liệu thật (chỉ có khi đang kết nối và còn mới) */
 export function connOf(p, ptel = [], now = Date.now()) {
   if (!String(p.ip || '').trim()) return manual()
+  const bad = ipError(String(p.ip).trim()); if (bad) return { mode: 'lan', online: false, label: 'IP sai', note: `${bad} – sửa trong hồ sơ máy`, t: null }
   const br = bridgeOf(ptel, now), r = ptel.find((x) => x.id === p.id)
   if (!br.alive) return { mode: 'lan', online: false, label: 'Cầu nối tắt', note: br.at ? `Cầu nối ở xưởng không chạy – tin cuối lúc ${new Date(br.at).toLocaleString('vi-VN')}` : 'Cầu nối ở xưởng chưa chạy lần nào (xem thư mục cau-noi-may-in)', t: null, last: r || null }
   if (!r) return { mode: 'lan', online: false, label: 'Đang dò…', note: 'Cầu nối đang dò máy này', t: null }
   const fresh = now - r.at < STALE, on = fresh && r.online
   return { mode: 'lan', online: on, label: KIND[r.kind] || 'LAN', note: on ? `Số liệu thật từ máy · ${new Date(r.at).toLocaleTimeString('vi-VN')}` : r.err || 'Mất kết nối với máy', t: on ? r : null, last: r }
+}
+
+/** Kết quả cầu nối dò mạng: máy in tìm thấy mà CHƯA gán cho máy nào trên web (so theo IP) */
+export function scanOf(ptel = [], printers = []) {
+  const r = ptel.find((x) => x.id === '_scan'), used = new Set(printers.map((p) => String(p.ip || '').trim()).filter(Boolean))
+  return { at: r?.at || 0, nets: r?.nets || [], all: r?.found || [], fresh: (r?.found || []).filter((d) => !used.has(d.ip)) }
+}
+/** Gợi ý máy trên web hợp với thiết bị tìm thấy (cùng hãng / model, đang chưa có số liệu) */
+export function guessPrinter(d, printers = [], ptel = []) {
+  const live = new Set(ptel.filter((x) => x.online).map((x) => x.id))
+  const re = d.kind === 'bambu' ? /bambu|\ba1\b|a1 ?mini|p1|x1/i : d.kind === 'anycubic' ? /anycubic|kobra/i : /creality|sparkx|\bi7\b|\bk1\b|\bk2\b|klipper/i
+  return printers.find((p) => p.active !== false && !live.has(p.id) && re.test(`${p.brand || ''} ${p.model || ''} ${p.name || ''}`)) || null
+}
+/** IP hợp lệ: 4 phần số 0–255 (hoặc tên máy trong mạng như printer.local) */
+export const ipError = (ip) => {
+  if (!ip) return ''
+  if (/^[\d.]+$/.test(ip)) { const a = ip.split('.'); return a.length === 4 && a.every((x) => x !== '' && +x <= 255) ? '' : `IP "${ip}" không đúng: phải có đủ 4 phần số (mỗi phần 0–255), VD 192.168.1.171` }
+  return /^[a-z0-9][\w.-]*$/i.test(ip) ? '' : `IP "${ip}" không hợp lệ`
 }

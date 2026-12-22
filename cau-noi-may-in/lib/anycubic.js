@@ -54,7 +54,7 @@ export class AnycubicDriver {
     if (cred.devicecrt && cred.devicepk) { opt.cert = cred.devicecrt; opt.key = cred.devicepk }
     this.client = mqtt.connect(`mqtts://${this.ip}:${port}`, opt)
     this.client.on('connect', () => {
-      this.online = true; this.err = ''; this.fails = 0; log(`[${this.p.name}] Đã kết nối Anycubic ${this.model} (LAN)`)
+      this.online = true; this.err = ''; this.fails = 0; log(`[${this.p.name}] Đã kết nối ${this.model || 'Anycubic'} (LAN)`)
       const subs = [`${BASE}/printer/+/${modelId}/${deviceId}/#`, `${BASE}/printer/public/${modelId}/${deviceId}/#`, `${BASE}/printer/+/+/${deviceId}/#`]
       this.client.subscribe(subs, (e) => e && log(`[${this.p.name}] Không đăng ký được kênh:`, viErr(e)))
       this.query()
@@ -108,7 +108,7 @@ export class AnycubicDriver {
       file: busy ? String(pick(all, ['filename', 'fileName', 'file_name', 'taskName', 'task_name', 'printName']) || '') : '',
       fan: clampPct(num(pick(this.parts.fan || all, ['fan_speed_pct', 'fanSpeed', 'modelFanSpeed', 'fanPercent']))), spd: null,
       code: code && code !== 200 ? `Mã sự kiện ${code}` : '', warn: 0,
-      slots: (this.box || []).flatMap((b) => (b.slots || []).map((s) => ({ type: s.type || s.material || '', hex: rgbHex(s.color), pct: null }))).filter((s) => s.type || s.hex),
+      slots: (this.box || []).flatMap((b) => (b.slots || []).map((s) => ({ type: s.type || s.material || '', hex: rgbHex(s.color), pct: num(s.consumables_percent) }))).filter((s) => s.type || s.hex),
     }
   }
 }

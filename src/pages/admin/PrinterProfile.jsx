@@ -7,7 +7,7 @@ import { uploadImage } from '../../lib/upload.js'
 import { isDone, num, printerOf, today } from '../../lib/workshop.js'
 import { maintStatus, printerHours } from '../../lib/workshopTools.js'
 import { Field, Modal, btn, btn2, inp } from '../../components/ui.jsx'
-import { adapterFor } from '../../lib/printerAdapters.js'
+import { adapterFor, ipError } from '../../lib/printerAdapters.js'
 
 export const PRINTER_STATUS = { idle: ['Sẵn sàng', 'text-emerald-300'], printing: ['Đang in', 'text-accent'], paused: ['Tạm dừng', 'text-sky-300'], error: ['Lỗi', 'text-red-300'], maintenance: ['Bảo trì', 'text-amber-300'], offline: ['Tắt / hỏng', 'text-zinc-500'] }
 export const MAT_LIST = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PA (Nylon)', 'PC']
@@ -17,18 +17,18 @@ const SPEC_KEYS = Object.keys(EMPTY_PRINTER)
 const dmy = (d) => (d ? d.split('-').reverse().join('/') : '—')
 
 /** Hồ sơ máy in (3 tab): Thông số & mua sắm · Bảo dưỡng / sửa chữa · Lịch sử in. Dữ liệu lưu cùng bản ghi máy in, không cần cấu hình thêm. */
-export default function PrinterProfile({ printerId, onClose, initialTab = 'spec', openHours = false }) {
+export default function PrinterProfile({ printerId, onClose, initialTab = 'spec', openHours = false, preset = null }) {
   const [printers, setPrinters] = useStore('printers'), [wo] = useStore('wo'), [wlog] = useStore('wlog'), [, setCash] = useStore('wc')
   const saved = printers.find((p) => p.id === printerId)
   const [id, setId] = useState(printerId), cur = printers.find((p) => p.id === id) || saved
-  const [d, setD] = useState(() => ({ ...EMPTY_PRINTER, ...(saved || {}) })), [tab, setTab] = useState(printerId ? initialTab : 'spec'), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ok, setOk] = useState('')
+  const [d, setD] = useState(() => ({ ...EMPTY_PRINTER, ...(saved || {}), ...(preset || {}) })), [tab, setTab] = useState(printerId ? initialTab : 'spec'), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ok, setOk] = useState('')
   const set = (k, v) => { setOk(''); setD((c) => ({ ...c, [k]: v })) }
   const hours = cur ? printerHours(cur, wo, wlog, printers) : 0, ms = cur ? maintStatus(cur, hours) : null
   const isBambu = adapterFor(d).code
 
   const save = () => {
     if (!d.name.trim()) return setErr('Nhập tên máy')
-    if (d.ip && !/^[\w.-]+$/.test(d.ip)) return setErr('IP không hợp lệ – chỉ gồm số và dấu chấm, VD 192.168.1.50')
+    if (ipError(d.ip)) return setErr(ipError(d.ip))
     if (d.ip && printers.some((p) => p.id !== id && p.ip === d.ip)) return setErr(`IP ${d.ip} đang được dùng cho máy khác`)
     setErr('')
     const spec = Object.fromEntries(SPEC_KEYS.map((k) => [k, d[k]]))
@@ -86,6 +86,7 @@ export default function PrinterProfile({ printerId, onClose, initialTab = 'spec'
   return (
     <Modal title={cur ? `Hồ sơ máy: ${cur.name}` : 'Thêm máy in'} onClose={onClose} wide>
       <div className="mb-4 flex border-b border-white/10"><TabBtn k="spec" l="Thông số" /><TabBtn k="maint" l={`Bảo dưỡng${cur?.maint?.length ? ` (${cur.maint.length})` : ''}`} off={!cur} /><TabBtn k="jobs" l="Lịch sử in" off={!cur} /></div>
+      {preset?.ip && <p className="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">Đã điền sẵn IP <b>{preset.ip}</b> (cầu nối tìm thấy trong mạng){adapterFor(d).code && !d.lanCode ? ' – máy Bambu Lab: nhập thêm Access Code ở mục “Kết nối LAN”' : ''}. Kiểm tra rồi bấm <b>Lưu</b>.</p>}
       {!cur && <p className="mb-3 rounded-lg bg-ink-900 p-3 text-sm text-zinc-400">Điền thông tin rồi bấm Lưu. Sau khi lưu, bạn ghi được lịch sử bảo dưỡng và xem lịch sử in của máy.</p>}
 
       {tab === 'spec' && (
@@ -109,7 +110,8 @@ export default function PrinterProfile({ printerId, onClose, initialTab = 'spec'
 
           <fieldset className="rounded-xl border border-emerald-500/30 p-4"><legend className="px-2 text-emerald-300">Kết nối LAN (đọc số liệu thật từ máy)</legend>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Địa chỉ IP của máy (VD: 192.168.1.50)"><input value={d.ip || ''} onChange={(e) => set('ip', e.target.value.trim())} placeholder="Để trống = chế độ thủ công" inputMode="decimal" className={inp} /></Field>
+              <Field label="Địa chỉ IP của máy (VD: 192.168.1.50)"><input value={d.ip || ''} onChange={(e) => set('ip', e.target.value.trim())} placeholder="Để trống = chế độ thủ công" inputMode="decimal" className={`${inp} ${ipError(d.ip) ? 'border-red-500' : ''}`} />
+                {ipError(d.ip) && <span className="mt-1 block text-xs text-red-300">{ipError(d.ip)}</span>}</Field>
               {(isBambu || d.lanCode) && <Field label="Access Code (chỉ máy Bambu Lab)"><input value={d.lanCode || ''} onChange={(e) => set('lanCode', e.target.value.trim())} placeholder="8 ký tự trên màn hình máy" autoComplete="off" className={inp} /></Field>}
             </div>
             <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-zinc-500">

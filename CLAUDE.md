@@ -61,7 +61,7 @@ Cross-collection side effects live in small helper modules in `src/lib/` and are
 - Shared UI primitives are in `src/components/ui.jsx`, and admin/workshop primitives in `src/pages/admin/wui.jsx`.
 - Static seed and content data are in `src/data/`. Policies and FAQ text are in `src/data/pages.js`.
 - SEO uses the `useTitle` hook in `src/lib/seo.js`. The site is an SPA, and `vercel.json`/`public/_redirects` rewrite all routes to `index.html`.
-- `cau-noi-may-in/` is a separate Node.js program (its own `package.json`, not part of the Vite build) that runs on a PC at the workshop. It reads printers over LAN (Bambu MQTT, Anycubic LAN Mode, Creality ws:9999, Moonraker) using `ip`/`lanCode` from `printers` records, then upserts live data into the `ptel` collection. Record `_bridge` is its heartbeat. The web only reads `ptel` (`connOf` in `src/lib/printerAdapters.js`). Test a printer with `node cau-noi.js --thu <ip> [code]`. Its `config.json` (admin login) is gitignored.
+- `cau-noi-may-in/` is a separate Node.js program (its own `package.json`, not part of the Vite build) that runs on a PC at the workshop. It reads printers over LAN (Bambu MQTT, Anycubic LAN Mode, Creality ws:9999, Moonraker) using `ip`/`lanCode` from `printers` records, then upserts live data into the `ptel` collection. Record `_bridge` is its heartbeat, and `_scan` lists printers found by its LAN scan every 3 minutes (shown by `FoundPrinters.jsx`). The web only reads `ptel` (`connOf` in `src/lib/printerAdapters.js`). Test a printer with `node cau-noi.js --thu <ip> [code]`. Its `config.json` (admin login) is gitignored.
 - Payment and shipping integrations (MoMo/VNPay, GHN/GHTK) are only stubs in `src/lib/payments.js`.
 
 ## Conventions

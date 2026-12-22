@@ -8,11 +8,19 @@ import os from 'node:os'
 import path from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { detect } from './lib/detect.js'
+import { scanLan } from './lib/scan.js'
 import { DIR, dumpRaw, log, sleep, viErr } from './lib/util.js'
 
-const VERSION = '1.0.0', PORT = 47913, BRIDGE_ID = '_bridge'
+const VERSION = '1.1.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
 process.on('uncaughtException', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 process.on('unhandledRejection', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
+
+/* ---------- Chế độ dò mạng thử:  node cau-noi.js --do ---------- */
+if (process.argv.includes('--do')) {
+  console.log('Đang dò máy in trong mạng (khoảng 10–20 giây)…')
+  const r = await scanLan(); console.log('Mạng:', r.nets.join(', ')); for (const d of r.found) console.log(JSON.stringify(d))
+  if (!r.found.length) console.log('Không tìm thấy máy in nào.'); process.exit(0)
+}
 
 /* ---------- Chế độ chạy thử 1 máy ---------- */
 const ai = process.argv.indexOf('--thu')
@@ -94,8 +102,21 @@ async function publish() {
   }
 }
 
+/** Dò mạng tìm máy in (để web hiện danh sách "Máy in tìm thấy" – bấm Thêm, khỏi gõ IP). 3 phút / lần */
+let scanning = false
+async function scan() {
+  if (scanning) return; scanning = true
+  try {
+    const r = await scanLan()
+    const { error } = await supa.from('records').upsert({ collection: 'ptel', id: SCAN_ID, data: { id: SCAN_ID, at: Date.now(), ...r }, owner: null })
+    if (error) log('Gửi kết quả dò mạng lỗi:', error.message)
+  } catch (e) { log('Dò mạng lỗi:', e) }
+  scanning = false
+}
+
 log(`Cầu nối máy in LayerLab 3D v${VERSION} khởi động. Xem nhanh: http://localhost:${PORT}`)
 for (;;) { try { await login(); break } catch (e) { log(e.message, '– thử lại sau 60 giây'); await sleep(60000) } }
 await sync().catch((e) => log('Lỗi đọc máy in:', e))
 setInterval(() => sync().catch((e) => log('Lỗi đọc máy in:', e)), 30000)
 setInterval(() => publish().catch((e) => log('Lỗi gửi số liệu:', e)), 8000)
+setTimeout(scan, 15000); setInterval(scan, 180000)

@@ -26,7 +26,7 @@ Chỉ cần nhập IP là cầu nối **tự nhận ra loại máy**.
 1. **Cài Node.js** trên máy tính xưởng: vào https://nodejs.org, tải bản **LTS**, cài như phần mềm bình thường (cứ bấm Next).
 2. **Chép cả thư mục `cau-noi-may-in`** sang máy tính xưởng, đặt ở chỗ cố định, ví dụ `C:\LayerLab3D\cau-noi-may-in`. Nếu máy tính xưởng cũng là máy đang có code web thì không cần chép.
 3. **Bấm đúp `cai-dat.bat`**. Chương trình sẽ hỏi 4 thứ:
-   - **Địa chỉ Supabase** và **khoá anon**: lấy ở Vercel → Project → Settings → Environment Variables. Đó là 2 dòng `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY`.
+   - **Địa chỉ Supabase** và **khoá anon**: vào supabase.com/dashboard → chọn dự án → ⚙ **Project Settings**. Mục **Data API** có **Project URL** (dạng `https://xxxx.supabase.co`, không cần phần `/rest/v1/`). Mục **API Keys** (tab Legacy) có khoá **anon public**. **Không** dùng khoá `service_role` hay secret.
    - **Email và mật khẩu** của tài khoản **admin** (tài khoản bạn dùng để đăng nhập /admin).
    - Hỏi có cho **tự chạy khi bật máy tính** không: gõ `c` (có).
 4. **Bấm đúp `chay-an.vbs`** để chạy ngay. Chương trình chạy ẩn, không hiện cửa sổ.
@@ -34,6 +34,14 @@ Chỉ cần nhập IP là cầu nối **tự nhận ra loại máy**.
 Thông tin đăng nhập được lưu trong file `config.json`, **chỉ nằm trên máy tính xưởng**. File này không đưa lên GitHub.
 
 ## Thêm máy in
+
+**Cách nhanh nhất, không cần gõ IP:**
+
+1. Cắm điện máy mới và nối vào **cùng wifi** với máy tính xưởng.
+2. Đợi tối đa 3 phút. Cầu nối tự dò mạng, rồi trang **Máy in** trên web hiện khung **"Máy in tìm thấy trong mạng xưởng"**.
+3. Bấm **Thêm máy mới**, hoặc chọn **Gán cho máy đã có**, kiểm tra thông tin rồi bấm **Lưu**. Máy Bambu cần nhập thêm Access Code.
+
+**Hoặc gõ tay:**
 
 Trên web: **Máy in → bấm vào máy → "Sửa thông số / ảnh máy" → mục "Kết nối LAN"**, nhập IP (và Access Code nếu là máy Bambu), rồi bấm **Lưu**.
 
@@ -50,6 +58,7 @@ Mẹo: vào trang cài đặt modem/router, **đặt IP cố định** cho từn
 | `chay-cau-noi.bat` | Chạy có cửa sổ để xem nhật ký (đóng cửa sổ = tắt cầu nối) |
 | `dung-cau-noi.bat` | Tắt cầu nối đang chạy ẩn |
 | `thu-may.bat` | Thử kết nối 1 máy in theo IP (không cần web): xem cầu nối đọc được gì |
+| `node cau-noi.js --do` | Dò thử cả mạng xem có những máy in nào |
 | `nhat-ky.txt` | Nhật ký hoạt động |
 | `debug/` | Số liệu gốc của từng máy (gửi cho người hỗ trợ khi có máy đọc sai) |
 

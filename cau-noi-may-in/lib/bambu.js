@@ -57,7 +57,9 @@ export class BambuDriver {
   snapshot() {
     const r = this.raw, has = Object.keys(r).length > 0
     let st = GS[r.gcode_state] || (has ? 'idle' : null)
-    const code = num(r.print_error) ? `Mã lỗi ${Number(r.print_error).toString(16).toUpperCase()}` : ''
+    // Máy giữ mã lỗi cũ sau khi in xong → chỉ hiện khi đang in / tạm dừng / lỗi. Dạng 0700_8003 giống Bambu để tra trên wiki của hãng
+    const e = num(r.print_error), hx = e ? Number(e).toString(16).toUpperCase().padStart(8, '0') : ''
+    const code = e && ['printing', 'paused', 'error'].includes(st) ? `Mã lỗi ${hx.slice(0, 4)}_${hx.slice(4)}` : ''
     const trays = []
     for (const a of r.ams?.ams || []) for (const t of a.tray || []) if (t.tray_type) trays.push({ type: t.tray_type, hex: hexOf(t.tray_color), pct: num(t.remain) >= 0 ? num(t.remain) : null })
     if (r.vt_tray?.tray_type) trays.push({ type: r.vt_tray.tray_type, hex: hexOf(r.vt_tray.tray_color), pct: null, ext: true })

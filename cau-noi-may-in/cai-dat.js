@@ -16,10 +16,10 @@ const rl = readline.createInterface({ input: process.stdin, output: process.stdo
 const ask = async (q, def) => (await rl.question(def ? `${q}\n  [Enter = giữ: ${def.length > 40 ? def.slice(0, 18) + '…' + def.slice(-10) : def}]: ` : `${q}: `)).trim() || def || ''
 
 console.log('\n=== CÀI ĐẶT CẦU NỐI MÁY IN – LayerLab 3D ===\n')
-console.log('Địa chỉ và khoá Supabase: lấy trong Vercel → Project → Settings → Environment Variables')
-console.log('(VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY), hoặc Supabase → Project Settings → API.\n')
-const url = await ask('1) Địa chỉ Supabase (https://xxxx.supabase.co)', old.url || env.VITE_SUPABASE_URL)
-const key = await ask('2) Khoá anon (anon public key)', old.key || env.VITE_SUPABASE_ANON_KEY)
+console.log('Địa chỉ và khoá Supabase: vào supabase.com/dashboard → dự án → ⚙ Project Settings')
+console.log('→ Data API: copy "Project URL" · → API Keys (tab Legacy): copy khoá "anon public" (KHÔNG dùng service_role).\n')
+const url = (await ask('1) Địa chỉ Supabase (https://xxxx.supabase.co)', old.url || env.VITE_SUPABASE_URL)).replace(/\/(rest|auth)\/v1.*$/i, '').replace(/\/+$/, '') // lỡ dán cả đuôi /rest/v1/ thì tự cắt
+const key = (await ask('2) Khoá anon (anon public key)', old.key || env.VITE_SUPABASE_ANON_KEY)).replace(/\s+/g, '')
 console.log('\nTài khoản dùng để cầu nối ghi số liệu: dùng tài khoản QUẢN TRỊ (admin) bạn đăng nhập trang /admin.')
 const email = await ask('3) Email đăng nhập admin', old.email)
 const password = await ask('4) Mật khẩu', old.password)

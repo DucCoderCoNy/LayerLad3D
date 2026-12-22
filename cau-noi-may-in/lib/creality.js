@@ -1,7 +1,7 @@
 // Creality (SparkX i7, K1, K2, Hi…): máy tự gửi số liệu qua WebSocket cổng 9999 khi Creality Print kết nối LAN.
 // Tên trường do cộng đồng ghi nhận trên K1/K2 – SparkX i7 có thể khác đôi chút: số liệu gốc được lưu ở debug/ để chỉnh.
 import WebSocket from 'ws'
-import { clampPct, deepMerge, dumpRaw, log, num, pick, round, viErr } from './util.js'
+import { clampPct, deepMerge, dumpRaw, log, num, pick, portOpen, round, viErr } from './util.js'
 
 const ST = { 0: 'idle', 1: 'printing', 2: 'finished', 3: 'error', 4: 'idle', 5: 'paused' }
 
@@ -9,7 +9,7 @@ export class CrealityDriver {
   kind = 'creality'
   constructor(p, ip) { this.p = p; this.ip = ip; this.raw = {}; this.online = false; this.err = ''; this.client = null; this.timer = null; this.stopped = false }
 
-  async start() { this.connect() }
+  async start() { this.connect(); this.webrtc = await portOpen(this.ip, 8000, 2000) } // camera WebRTC (SparkX i7, K2)
 
   connect() {
     if (this.stopped) return

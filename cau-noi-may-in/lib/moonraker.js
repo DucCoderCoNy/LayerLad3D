@@ -1,5 +1,5 @@
 // Máy chạy Klipper (có Moonraker – Mainsail/Fluidd): hỏi số liệu qua HTTP, mỗi 5 giây.
-import { clampPct, dumpRaw, getJson, log, num, round, viErr } from './util.js'
+import { clampPct, dumpRaw, getJson, log, num, portOpen, round, viErr } from './util.js'
 
 const ST = { printing: 'printing', paused: 'paused', complete: 'finished', error: 'error', standby: 'idle', cancelled: 'idle' }
 const Q = 'extruder&heater_bed&print_stats&display_status&virtual_sdcard&fan&gcode_move'
@@ -10,6 +10,12 @@ export class MoonrakerDriver {
 
   async start() {
     this.client = setInterval(() => this.poll(), 5000); this.poll()
+    // Tìm camera: webcam khai trong Moonraker (có ảnh chụp) – hoặc camera WebRTC kiểu Creality (cổng 8000, chưa hỗ trợ)
+    try {
+      const w = (await getJson(`${this.base}/server/webcams/list`))?.result?.webcams?.find((c) => c.enabled !== false && c.snapshot_url)
+      if (w) this.snapshotUrl = new URL(w.snapshot_url, `http://${this.ip}`).href
+    } catch {}
+    if (!this.snapshotUrl) this.webrtc = await portOpen(this.ip, 8000, 2000)
   }
 
   async poll() {

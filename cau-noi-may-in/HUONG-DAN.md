@@ -49,6 +49,23 @@ Khoảng 30 giây sau, cầu nối tự thấy máy mới, không cần làm gì
 
 Mẹo: vào trang cài đặt modem/router, **đặt IP cố định** cho từng máy in. Nếu không, IP có thể đổi sau khi tắt bật modem.
 
+## Camera
+
+Trên web: bấm vào máy → tab **Camera**. Hình cập nhật khoảng 1–2 giây/lần, và **chỉ gửi khi có người đang mở tab đó**. Đóng tab thì 25 giây sau camera tự tắt, để tiết kiệm dung lượng Supabase.
+
+| Máy | Camera |
+|---|---|
+| Bambu Lab (A1, A1 Mini, P1) | ✅ Xem được, chỉ cần Access Code |
+| Anycubic Kobra X (LAN Mode) | ✅ Xem được, cần **ffmpeg** trên máy tính cầu nối |
+| Máy Klipper có webcam (Mainsail/Fluidd) | ✅ Xem được |
+| Creality SparkX i7 / K2 (camera WebRTC) | ✅ Xem được (khoảng 3–4 giây/ảnh), cần **go2rtc**: `cai-dat.bat` tự tải vào thư mục `go2rtc/`. Cầu nối chỉ bật go2rtc khi có người xem |
+
+**Cài ffmpeg** (chỉ cần cho máy Anycubic):
+
+1. Tải bản "release essentials" tại https://www.gyan.dev/ffmpeg/builds/ rồi giải nén, ví dụ vào `C:\ffmpeg`.
+2. Thêm thư mục `C:\ffmpeg\bin` vào biến PATH của Windows. Nếu không muốn sửa PATH, ghi đường dẫn vào `config.json` thành dòng `"ffmpeg": "C:\\ffmpeg\\bin\\ffmpeg.exe"`.
+3. Tắt rồi bật lại cầu nối. Mở nhật ký, thấy dòng "Đã tìm thấy ffmpeg" là được.
+
 ## Các file
 
 | File | Dùng để |
@@ -59,6 +76,7 @@ Mẹo: vào trang cài đặt modem/router, **đặt IP cố định** cho từn
 | `dung-cau-noi.bat` | Tắt cầu nối đang chạy ẩn |
 | `thu-may.bat` | Thử kết nối 1 máy in theo IP (không cần web): xem cầu nối đọc được gì |
 | `node cau-noi.js --do` | Dò thử cả mạng xem có những máy in nào |
+| `go2rtc/` | Công cụ go2rtc (mã nguồn mở, github.com/AlexxIT/go2rtc) đổi camera WebRTC ra ảnh, chỉ chạy trong máy (127.0.0.1) |
 | `nhat-ky.txt` | Nhật ký hoạt động |
 | `debug/` | Số liệu gốc của từng máy (gửi cho người hỗ trợ khi có máy đọc sai) |
 

@@ -38,6 +38,24 @@ try {
 fs.writeFileSync(CFG, JSON.stringify({ url, key, email, password }, null, 2))
 console.log(`✓ Đã lưu cấu hình vào ${CFG} (chỉ nằm trên máy tính này)`)
 
+// go2rtc: cần để xem camera WebRTC (Creality SparkX i7, K2). Tải bản chính thức từ GitHub của dự án go2rtc (AlexxIT/go2rtc)
+const G2 = path.join(DIR, 'go2rtc', 'go2rtc.exe')
+if (process.platform === 'win32' && !fs.existsSync(G2)) {
+  const yes = (await ask('\nTải go2rtc (khoảng 8 MB) để xem camera máy Creality SparkX i7 / K2? (c = có / k = không)', 'c')).toLowerCase()
+  if (yes.startsWith('c')) {
+    try {
+      console.log('Đang tải go2rtc…')
+      const r = await fetch('https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_win64.zip'); if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      const dir = path.join(DIR, 'go2rtc'), zip = path.join(dir, 'go2rtc.zip'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(zip, Buffer.from(await r.arrayBuffer()))
+      const { spawnSync } = await import('node:child_process')
+      spawnSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -Force -LiteralPath '${zip}' -DestinationPath '${dir}'`], { stdio: 'inherit' })
+      const exe = fs.readdirSync(dir).find((f) => /^go2rtc.*\.exe$/i.test(f)); if (!exe) throw new Error('không thấy file go2rtc sau khi giải nén')
+      if (exe !== 'go2rtc.exe') fs.renameSync(path.join(dir, exe), G2); fs.unlinkSync(zip)
+      console.log('✓ Đã tải go2rtc')
+    } catch (e) { console.log(`✗ Tải go2rtc lỗi: ${e.message} (bỏ qua – các máy khác vẫn xem camera bình thường)`) }
+  }
+}
+
 // Tự chạy khi bật máy tính (Windows): đặt 1 file nhỏ vào thư mục Startup của tài khoản đang dùng
 if (process.platform === 'win32') {
   const yes = (await ask('\nCho cầu nối TỰ CHẠY mỗi khi bật máy tính? (c = có / k = không)', 'c')).toLowerCase()

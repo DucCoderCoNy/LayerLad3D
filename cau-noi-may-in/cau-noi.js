@@ -2,6 +2,7 @@
 // Việc làm: đọc danh sách máy in (có ô IP) từ web → tự dò loại máy → đọc số liệu → gửi lên Supabase (bộ sưu tập "ptel").
 // Web chỉ ĐỌC số liệu, cầu nối KHÔNG gửi lệnh điều khiển nào tới máy in.
 // Chạy thử 1 máy không cần Supabase:  node cau-noi.js --thu 192.168.1.50 [AccessCode]
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -9,9 +10,10 @@ import path from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { detect } from './lib/detect.js'
 import { scanLan } from './lib/scan.js'
+import { CamHub, camInfo, findFfmpeg, findGo2rtc, g2cleanup } from './lib/camera.js'
 import { DIR, dumpRaw, log, sleep, viErr } from './lib/util.js'
 
-const VERSION = '1.1.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
+const VERSION = '1.3.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
 process.on('uncaughtException', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 process.on('unhandledRejection', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 
@@ -60,7 +62,7 @@ async function login() {
   log(`Đã đăng nhập web bằng ${cfg.email}`); return data
 }
 
-const snap = (e) => (e.d ? e.d.snapshot() : { kind: null, online: false, err: e.err || 'Đang dò loại máy…' })
+const snap = (e) => (e.d ? { ...e.d.snapshot(), ...camInfo(e.d) } : { kind: null, online: false, err: e.err || 'Đang dò loại máy…' })
 
 async function start(e) {
   e.busy = true; e.t = Date.now()
@@ -97,10 +99,21 @@ async function publish() {
     e.sig = sig; e.sent = now
   }
   if (now - lastBeat > 30000) {
-    const { error } = await supa.from('records').upsert({ collection: 'ptel', id: BRIDGE_ID, data: { id: BRIDGE_ID, at: now, v: VERSION, host: os.hostname(), n: entries.size }, owner: null })
+    const { error } = await supa.from('records').upsert({ collection: 'ptel', id: BRIDGE_ID, data: { id: BRIDGE_ID, at: now, v: VERSION, host: os.hostname(), n: entries.size, cam: CAM_TOPIC, ff: !!FFMPEG }, owner: null })
     if (!error) lastBeat = now; else log('Gửi tín hiệu sống lỗi:', error.message)
   }
 }
+
+/* ---------- Camera: kênh realtime tên ngẫu nhiên (đổi mỗi lần cầu nối khởi động), chỉ admin đọc được tên kênh trong bản ghi _bridge ---------- */
+const CAM_TOPIC = crypto.randomBytes(16).toString('hex'), FFMPEG = findFfmpeg(cfg.ffmpeg), GO2RTC = findGo2rtc(cfg.go2rtc)
+let camCh = null
+const hub = new CamHub((id) => entries.get(id)?.d, (event, payload) => camCh?.send({ type: 'broadcast', event, payload }).catch?.(() => {}))
+function camChannel() {
+  camCh = supa.channel(`cam-${CAM_TOPIC}`, { config: { broadcast: { self: false } } })
+  camCh.on('broadcast', { event: 'want' }, ({ payload }) => payload?.id && entries.has(payload.id) && hub.want(payload.id))
+  camCh.subscribe((st) => { if (st === 'SUBSCRIBED') log('Kênh camera sẵn sàng'); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') log('Kênh camera lỗi:', st) })
+}
+setInterval(() => hub.sweep(), 5000)
 
 /** Dò mạng tìm máy in (để web hiện danh sách "Máy in tìm thấy" – bấm Thêm, khỏi gõ IP). 3 phút / lần */
 let scanning = false
@@ -116,6 +129,11 @@ async function scan() {
 
 log(`Cầu nối máy in LayerLab 3D v${VERSION} khởi động. Xem nhanh: http://localhost:${PORT}`)
 for (;;) { try { await login(); break } catch (e) { log(e.message, '– thử lại sau 60 giây'); await sleep(60000) } }
+log(FFMPEG ? `Đã tìm thấy ffmpeg (${FFMPEG}) – xem được camera Anycubic` : 'Chưa có ffmpeg – camera Anycubic sẽ không xem được (Bambu vẫn xem được)')
+log(GO2RTC ? 'Đã có go2rtc – xem được camera WebRTC (Creality SparkX i7, K2)' : 'Chưa có go2rtc – camera Creality SparkX i7 / K2 chưa xem được (chạy lại cai-dat.bat để tải)')
+await g2cleanup()
+camChannel()
+process.on('exit', () => hub.stopAll()); for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0))
 await sync().catch((e) => log('Lỗi đọc máy in:', e))
 setInterval(() => sync().catch((e) => log('Lỗi đọc máy in:', e)), 30000)
 setInterval(() => publish().catch((e) => log('Lỗi gửi số liệu:', e)), 8000)

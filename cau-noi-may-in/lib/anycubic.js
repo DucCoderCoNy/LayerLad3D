@@ -4,7 +4,7 @@
 // Giao thức do cộng đồng tìm hiểu (không phải tài liệu chính thức của Anycubic) – cập nhật firmware có thể làm thay đổi.
 import crypto from 'node:crypto'
 import mqtt from 'mqtt'
-import { clampPct, dumpRaw, getJson, log, num, pick, round, viErr } from './util.js'
+import { clampPct, dumpRaw, getJson, log, num, pick, round, sleep, viErr } from './util.js'
 
 const md5 = (s) => crypto.createHash('md5').update(s).digest('hex')
 const rnd = (n, abc) => Array.from(crypto.randomBytes(n), (b) => abc[b % abc.length]).join('')
@@ -88,6 +88,26 @@ export class AnycubicDriver {
     for (const [type, action] of QUERIES) this.client.publish(`${BASE}/web/printer/${this.h.modelId}/${this.h.deviceId}/${type}`,
       JSON.stringify({ type, action, timestamp: Date.now(), msgid: crypto.randomUUID().replace(/-/g, ''), data: null }))
   }
+
+  pub(type, action) {
+    if (!this.client?.connected || !this.h) return
+    this.client.publish(`${BASE}/web/printer/${this.h.modelId}/${this.h.deviceId}/${type}`, JSON.stringify({ type, action, timestamp: Date.now(), msgid: crypto.randomUUID().replace(/-/g, ''), data: null }))
+  }
+
+  /** Bật camera: máy cấp đường dẫn video FLV mới (có mã) trong tin "info" → trả về đường dẫn đó */
+  async videoStart() {
+    if (!this.client?.connected) throw new Error('Máy chưa kết nối')
+    if (this.parts.info) delete this.parts.info.rtspUrl
+    this.pub('video', 'startCapture'); await sleep(1500)
+    for (let i = 0; i < 8; i++) {
+      if (i % 3 === 0) this.pub('info', 'query')
+      await sleep(700)
+      const u = this.parts.info?.rtspUrl
+      if (u) { const x = new URL(u); x.hostname = this.ip; return x.href }
+    }
+    throw new Error('Máy không trả đường dẫn camera')
+  }
+  videoStop() { this.pub('video', 'stopCapture') }
 
   stop() { clearInterval(this.timer); try { this.client?.end(true) } catch {} this.client = null; this.online = false }
 

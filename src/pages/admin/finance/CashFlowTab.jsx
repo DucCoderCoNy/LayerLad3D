@@ -43,7 +43,7 @@ export default function CashFlowTab({ ledger, st, recurring, wc, orders, wsetRaw
   const addPlan = () => { if (!p.date || !(num(p.amount) > 0) || !p.note.trim()) return alert('Nhập ngày, số tiền và nội dung.'); savePlans([...(wsetRaw.cashPlan || []), { ...p, id: uid('pl'), amount: num(p.amount), note: p.note.trim() }]); setP(null) }
   const pts = F.points.map((x) => ({ label: `${+x.d.slice(8)}/${+x.d.slice(5, 7)}`, tip: dmy(x.d), values: [x.base, x.cons], note: [x.rec ? `chi định kỳ −${$(x.rec)}` : '', x.plan ? `kế hoạch ${x.plan > 0 ? '+' : '−'}${$(Math.abs(x.plan))}` : ''].filter(Boolean).join(' · ') }))
   const Tile = ({ l, v, sub, cls = 'text-white' }) => <div className="rounded-xl border border-white/10 bg-ink-900 p-3"><p className="text-xs text-zinc-400">{l}</p><p className={`mt-0.5 font-display text-xl font-bold ${cls}`}>{v}</p>{sub && <p className="text-[11px] text-zinc-500">{sub}</p>}</div>
-  const chip = (on) => `rounded-full px-3 py-1 text-xs ${on ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
+  const chip = (on) => `rounded-full px-3 py-1 text-xs ${on ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
 
   return (
     <div className="space-y-5">

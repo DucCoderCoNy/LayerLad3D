@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { useStore } from '../lib/store.js'
 import { safeUrl } from './OrderTracking.jsx'
 
-const TONE = { info: 'bg-sky-600 text-white', promo: 'bg-accent text-ink-950', warn: 'bg-red-600 text-white' }
+const TONE = { info: 'bg-sky-600 text-paper', promo: 'bg-accent text-onaccent', warn: 'bg-red-600 text-paper' }
 const today = () => new Date().toISOString().slice(0, 10)
 
 /** Thanh thông báo đầu trang: ưu tiên "tạm ngưng nhận đơn", nếu không thì hiện thông báo/khuyến mãi (có thể đặt ngày hết hạn). Khách tắt được trong phiên hiện tại. */

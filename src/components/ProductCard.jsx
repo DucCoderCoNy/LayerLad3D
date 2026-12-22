@@ -1,29 +1,38 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useStore } from '../lib/store.js'
 import { formatVND } from '../data/products.js'
 import { useCart } from '../context/CartContext.jsx'
 import { productPath } from '../lib/seo.js'
+import { colorsOf, hasManyPrices, imagesOf, minPrice, needsChoice } from '../lib/product.js'
 import { Thumb } from './ui.jsx'
 
+/** Thẻ sản phẩm: ảnh vuông (rê chuột hiện ảnh thứ 2), danh mục, tên, giá. Sản phẩm cần chọn phân loại / màu → nút đưa vào trang chi tiết */
 export default function ProductCard({ p }) {
-  const { addItem } = useCart(), [cats] = useStore('categories')
+  const { addItem } = useCart(), [cats] = useStore('categories'), [colors] = useStore('colors'), nav = useNavigate()
+  const imgs = imagesOf(p), out = p.stock <= 0, choose = needsChoice(p, colors), cs = colorsOf(p, colors)
+  const add = () => (choose ? nav(productPath(p)) : addItem(p, cs[0]?.name || 'Trắng'))
   return (
-    <div className="group overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:border-accent/60">
-      <Link to={productPath(p)} className="relative block aspect-[4/3] overflow-hidden">
-        <Thumb p={{ ...p, image: p.images?.[0] || p.image }} className="h-full w-full" />
-        <span className="absolute bottom-3 left-3 rounded-full bg-ink-950/70 px-2.5 py-1 text-xs text-white backdrop-blur">{cats.find((c) => c.id === p.category)?.label}</span>
-        {p.stock <= 0 && <span className="absolute right-3 top-3 rounded-full bg-red-500 px-2.5 py-1 text-xs font-semibold text-white">Hết hàng</span>}
-      </Link>
-      <div className="flex items-start justify-between gap-3 p-4">
-        <div>
-          <Link to={productPath(p)} className="font-semibold text-white group-hover:text-accent">{p.name}</Link>
-          <p className="mt-1 font-display text-lg text-accent">{formatVND(p.price)}</p>
+    <div className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:-translate-y-0.5 hover:border-white/20 hover:shadow-xl hover:shadow-black/20">
+      <Link to={productPath(p)} className="relative block aspect-square overflow-hidden bg-ink-900">
+        <Thumb p={{ ...p, image: imgs[0] }} className="h-full w-full transition duration-500 group-hover:scale-[1.03]" />
+        {imgs[1] && <img src={imgs[1]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100" />}
+        <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+          {p.hot && !out && <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-onaccent">Bán chạy</span>}
+          {out && <span className="rounded-full bg-ink-950/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">Hết hàng</span>}
         </div>
-        <button disabled={p.stock <= 0} onClick={() => addItem(p)} aria-label={`Thêm ${p.name} vào giỏ`}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white transition hover:bg-accent hover:text-ink-950 disabled:opacity-40">
-          <Plus size={20} />
-        </button>
+      </Link>
+      <div className="flex flex-1 flex-col p-4">
+        <p className="text-xs text-zinc-500">{cats.find((c) => c.id === p.category)?.label || '\u00a0'}</p>
+        <Link to={productPath(p)} className="mt-1 line-clamp-2 font-medium leading-snug text-white transition group-hover:text-accent">{p.name}</Link>
+        {cs.length > 1 && <div className="mt-2 flex items-center gap-1" aria-label={`${cs.length} màu`}>{cs.slice(0, 6).map((c) => <i key={c.id} title={c.name} className="h-3.5 w-3.5 rounded-full border border-white/20" style={{ background: c.hex }} />)}{cs.length > 6 && <span className="text-[11px] text-zinc-500">+{cs.length - 6}</span>}</div>}
+        <div className="mt-auto flex items-end justify-between gap-3 pt-3">
+          <p className="font-display text-lg font-bold text-accent">{hasManyPrices(p) && <span className="mr-1 text-xs font-normal text-zinc-500">Từ</span>}{formatVND(minPrice(p))}</p>
+          <button disabled={out} onClick={add} aria-label={choose ? `Chọn phân loại ${p.name}` : `Thêm ${p.name} vào giỏ`} title={choose ? 'Chọn phân loại' : 'Thêm vào giỏ'}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-white transition hover:bg-accent hover:text-onaccent disabled:opacity-40 disabled:hover:bg-white/10 disabled:hover:text-white">
+            <Plus size={18} />
+          </button>
+        </div>
       </div>
     </div>
   )

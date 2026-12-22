@@ -62,7 +62,7 @@ export default function AdminRestore() {
     logNote('records', `Đưa ${atCol ? COL_LABEL[atCol] : 'toàn bộ dữ liệu'} về lúc ${t.toLocaleString('vi-VN')} (lấy lại ${data.restore}, xóa ${data.delete})`)
     setPrev(null); setMsg(`Xong: lấy lại ${data.restore} món, xóa ${data.delete} món tạo sau thời điểm đó.`)
   }
-  const chip = (on) => `rounded-full px-4 py-1.5 text-sm ${on ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
+  const chip = (on) => `rounded-full px-4 py-1.5 text-sm ${on ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
   const colSelect = (v, set, all) => <select value={v} onChange={(e) => set(e.target.value)} className={inp}><option value="">{all}</option>{Object.entries(COL_LABEL).filter(([k]) => k !== 'profiles' && k !== 'records').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
 
   if (!supa) return (

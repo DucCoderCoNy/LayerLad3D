@@ -105,7 +105,7 @@ export default function WorkshopCash() {
   const budget = wsetRaw.budget || {}, B = useMemo(() => budgetStatus(all, budget), [all, budget])
   const BUDGET_CATS = [...new Set([...CATS.out.filter((c) => c !== REPAY_CAT), 'Hoàn tiền khách', ...Object.keys(budget)])]
   const setBudget = (cat, v) => { const b = { ...budget }; if (num(v) > 0) b[cat] = num(v); else delete b[cat]; setWset({ ...wsetRaw, budget: b }) }
-  const chip = (on) => `rounded-full px-4 py-1.5 text-sm ${on ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
+  const chip = (on) => `rounded-full px-4 py-1.5 text-sm ${on ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
 
   return (
     <div className="space-y-5">
@@ -115,7 +115,7 @@ export default function WorkshopCash() {
         <button onClick={() => setTf({ date: today(), from: 'bank', to: 'cash', amount: '', note: '' })} className={btn2}>⇄ Chuyển tiền</button>
         <button onClick={() => setRc({ cash: '', bank: '', note: '' })} className={btn2}>Đối soát số dư</button>
       </div>
-      <div className="flex gap-2"><button onClick={() => setTab('ledger')} className={chip(tab === 'ledger')}>Sổ thu chi</button><button onClick={() => setTab('loans')} className={chip(tab === 'loans')}>Khoản vay{activeLoans.length > 0 && <b className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-ink-950">{activeLoans.length}</b>}</button><button onClick={() => setTab('recurring')} className={chip(tab === 'recurring')}>Chi phí định kỳ{due.length > 0 && <b className="ml-1.5 rounded-full bg-red-500 px-1.5 text-xs text-white">{due.length}</b>}</button><button onClick={() => setTab('budget')} className={chip(tab === 'budget')}>Ngân sách{B.some((b) => b.state !== 'ok') && <b className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-ink-950">{B.filter((b) => b.state !== 'ok').length}</b>}</button></div>
+      <div className="flex gap-2"><button onClick={() => setTab('ledger')} className={chip(tab === 'ledger')}>Sổ thu chi</button><button onClick={() => setTab('loans')} className={chip(tab === 'loans')}>Khoản vay{activeLoans.length > 0 && <b className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-onaccent">{activeLoans.length}</b>}</button><button onClick={() => setTab('recurring')} className={chip(tab === 'recurring')}>Chi phí định kỳ{due.length > 0 && <b className="ml-1.5 rounded-full bg-red-500 px-1.5 text-xs text-paper">{due.length}</b>}</button><button onClick={() => setTab('budget')} className={chip(tab === 'budget')}>Ngân sách{B.some((b) => b.state !== 'ok') && <b className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-onaccent">{B.filter((b) => b.state !== 'ok').length}</b>}</button></div>
       {msg && <p className="rounded-lg bg-accent/10 p-3 text-sm text-accent">{msg}</p>}
 
       {tab === 'ledger' && (

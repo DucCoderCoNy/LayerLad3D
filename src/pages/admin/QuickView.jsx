@@ -64,7 +64,7 @@ export default function QuickView() {
             <div className="flex items-start justify-between gap-2"><Link to={`/admin/orders?open=${o.id}`} className="font-semibold text-white underline-offset-2 hover:underline">{o.id} · {o.customer?.name}</Link><b className="shrink-0 text-accent">{formatVND(o.total)}</b></div>
             <p className="mt-1 text-xs text-zinc-400">{items(o)}</p>
             <p className="text-[11px] text-zinc-500">{new Date(o.createdAt).toLocaleString('vi-VN')} · {o.customer?.payment === 'bank' ? 'Chuyển khoản' : 'COD'}{paidOf(o) > 0 && ` · đã thu ${formatVND(paidOf(o))}`}</p>
-            <div className="mt-2 flex flex-wrap gap-2"><button onClick={() => confirmOrder(o)} className={`${big} bg-accent text-ink-950`}>✓ Xác nhận</button><Contact o={o} /></div>
+            <div className="mt-2 flex flex-wrap gap-2"><button onClick={() => confirmOrder(o)} className={`${big} bg-accent text-onaccent`}>✓ Xác nhận</button><Contact o={o} /></div>
           </li>))}</ul>
         {fresh.length > 10 && <Link to="/admin/orders?status=new" className="mt-2 block text-sm text-accent">Xem cả {fresh.length} đơn mới →</Link>}
       </section>
@@ -76,7 +76,7 @@ export default function QuickView() {
           <li key={o.id} className="rounded-xl bg-ink-900 p-3">
             <div className="flex items-start justify-between gap-2"><Link to={`/admin/orders?open=${o.id}`} className="font-semibold text-white underline-offset-2 hover:underline">{o.id} · {o.customer?.name}</Link><b className="shrink-0 text-amber-300">{formatVND(dueOf(o))}</b></div>
             <p className="text-[11px] text-zinc-500">{KIND[receivableKind(o)]} · tổng {formatVND(o.total)}{paidOf(o) > 0 && ` · đã thu ${formatVND(paidOf(o))}`}</p>
-            <div className="mt-2 flex flex-wrap gap-2"><button onClick={() => collect(o)} className={`${big} bg-emerald-500 text-ink-950`}>Đã thu đủ {formatVND(dueOf(o))}</button><Contact o={o} /></div>
+            <div className="mt-2 flex flex-wrap gap-2"><button onClick={() => collect(o)} className={`${big} bg-emerald-500 text-onaccent`}>Đã thu đủ {formatVND(dueOf(o))}</button><Contact o={o} /></div>
           </li>))}</ul>
         {debts.length > 6 && <div className="mt-2 flex gap-4 text-sm">{!more && <button onClick={() => setMore(true)} className="text-accent">Hiện thêm</button>}<Link to="/admin/receivables" className="text-accent">Mở trang Công nợ →</Link></div>}
       </section>

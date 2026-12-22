@@ -12,7 +12,7 @@ export function Policy() {
   return (
     <div className="mx-auto grid max-w-5xl gap-10 px-5 py-12 md:grid-cols-4">
       <nav className="space-y-1 md:col-span-1">{POLICIES.map((p) => (
-        <Link key={p.slug} to={`/chinh-sach/${p.slug}`} className={`block rounded-lg px-3 py-2 text-sm ${p.slug === cur.slug ? 'bg-accent text-ink-950 font-semibold' : 'text-zinc-300 hover:bg-white/10'}`}>{p.title}</Link>))}</nav>
+        <Link key={p.slug} to={`/chinh-sach/${p.slug}`} className={`block rounded-lg px-3 py-2 text-sm ${p.slug === cur.slug ? 'bg-accent text-onaccent font-semibold' : 'text-zinc-300 hover:bg-white/10'}`}>{p.title}</Link>))}</nav>
       <article className="md:col-span-3"><h1 className="mb-6 font-display text-3xl font-bold text-white">{cur.title}</h1><Prose text={cur.text} /></article>
     </div>
   )

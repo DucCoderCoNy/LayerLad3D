@@ -165,7 +165,7 @@ export default function Workshop3DView({ fleet, rack, colors, stock = [], select
           <StockSpools spools={spools} L={L} rack={rack} busy={busy} />
           {[...Array(rack.levels).keys()].map((r) => (
             <Html key={r} position={[-L.w / 2 - 0.35, L.tierY(r) + 0.05, DEPTH / 2]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
-              <span className="whitespace-nowrap rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-bold text-ink-950">Tầng {levelLabel(r, rack)}</span></Html>))}
+              <span className="whitespace-nowrap rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-bold text-onaccent">Tầng {levelLabel(r, rack)}</span></Html>))}
           <CamRig L={L} reset={reset} bg={T.bg} padRef={padRef} />
           <OrbitControls makeDefault enableDamping dampingFactor={0.07} minDistance={3} maxPolarAngle={Math.PI / 2 - 0.02} autoRotate={rotate} autoRotateSpeed={1.4} />
         </Canvas>
@@ -189,13 +189,13 @@ export default function Workshop3DView({ fleet, rack, colors, stock = [], select
           </button>
           {open && <>
             <div className="mt-2.5 grid grid-cols-3 gap-1.5">{Object.entries(ACTIONS).map(([k, a]) => (
-              <button key={k} type="button" onClick={() => setMode(k)} className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-[11px] font-bold transition ${k === 'auto' ? 'col-span-3' : ''} ${mode === k ? 'border-transparent bg-accent text-ink-950 shadow-lg shadow-accent/30' : 'border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'}`}>
+              <button key={k} type="button" onClick={() => setMode(k)} className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-[11px] font-bold transition ${k === 'auto' ? 'col-span-3' : ''} ${mode === k ? 'border-transparent bg-accent text-onaccent shadow-lg shadow-accent/30' : 'border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white'}`}>
                 <span>{a.icon}</span><span>{a.label}</span></button>))}</div>
             <p className="mt-2.5 text-[11px] leading-snug text-zinc-400">{desc}{mode === 'auto' && info.p && <> Đang ở máy <b className="text-white">{info.p.name}</b>.</>}</p>
             <p className="mt-1 text-[10px] text-zinc-600">Chỉ là hoạt ảnh minh hoạ – không thay đổi dữ liệu máy in hay kho nhựa.</p>
             <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2.5">
               <span className="text-[10px] font-bold uppercase text-zinc-500">Tốc độ hoạt ảnh</span>
-              <div className="flex gap-1.5">{[1, 2].map((v) => <button key={v} type="button" onClick={() => setSpeed(v)} className={`rounded-lg px-3 py-1 text-[11px] font-bold ${speed === v ? 'bg-sky-500 text-white' : 'bg-white/5 text-zinc-300 hover:text-white'}`}>{v}x</button>)}</div>
+              <div className="flex gap-1.5">{[1, 2].map((v) => <button key={v} type="button" onClick={() => setSpeed(v)} className={`rounded-lg px-3 py-1 text-[11px] font-bold ${speed === v ? 'bg-sky-500 text-paper' : 'bg-white/5 text-zinc-300 hover:text-white'}`}>{v}x</button>)}</div>
             </div>
           </>}
         </div>

@@ -25,7 +25,7 @@ export default function Gallery() {
             </figcaption>
           </figure>))}
       </div>
-      {big && <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setBig(null)}><button aria-label="Đóng" className="absolute right-4 top-4 text-white"><X size={28} /></button><img src={big.image} alt={big.title} className="max-h-full max-w-full rounded-xl" /></div>}
+      {big && <div className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setBig(null)}><button aria-label="Đóng" className="absolute right-4 top-4 text-paper"><X size={28} /></button><img src={big.image} alt={big.title} className="max-h-full max-w-full rounded-xl" /></div>}
     </div>
   )
 }

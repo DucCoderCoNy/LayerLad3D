@@ -3,17 +3,18 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 const CartContext = createContext(null)
 export const useCart = () => useContext(CartContext)
 
-/** Giỏ hàng (lưu localStorage): items = [{ key, id, name, price, image, color, qty }] */
+/** Giỏ hàng (lưu localStorage): items = [{ key, id, name, price, image, color, qty, variant?, vname? }] */
 export function CartProvider({ children }) {
   const [items, setItems] = useState(() => { try { return JSON.parse(localStorage.getItem('ll3d:cart')) || [] } catch { return [] } })
   const [open, setOpen] = useState(false)
   useEffect(() => localStorage.setItem('ll3d:cart', JSON.stringify(items)), [items])
 
-  const addItem = (p, color = 'Trắng', qty = 1) => {
+  /** v = phân loại khách chọn ({ id, name, price, image }) – sản phẩm có phân loại thì giá theo phân loại; server tính lại giá khi đặt */
+  const addItem = (p, color = 'Trắng', qty = 1, v = null) => {
     setItems((cur) => {
-      const key = p.id + color
+      const key = p.id + (v ? '|' + v.id : '') + '|' + color
       if (cur.some((i) => i.key === key)) return cur.map((i) => (i.key === key ? { ...i, qty: i.qty + qty } : i))
-      return [...cur, { key, id: p.id, name: p.name, price: p.price, image: p.images?.[0] || p.image, hue: p.hue, color, qty }]
+      return [...cur, { key, id: p.id, name: v ? `${p.name} – ${v.name}` : p.name, price: v ? +v.price : p.price, image: v?.image || p.images?.[0] || p.image, hue: p.hue, color, qty, ...(v && { variant: v.id, vname: v.name }) }]
     })
     setOpen(true)
   }

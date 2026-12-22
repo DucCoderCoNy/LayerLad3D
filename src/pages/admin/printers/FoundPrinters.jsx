@@ -29,7 +29,7 @@ export default function FoundPrinters({ scan, printers, ptel, onOpen }) {
               {g && <option value={g.id}>✓ {g.name} (gợi ý)</option>}
               {printers.filter((p) => p.id !== g?.id).map((p) => <option key={p.id} value={p.id}>{p.name}{p.ip ? ` (đang ghi IP ${p.ip})` : ''}</option>)}
             </select>
-            <button type="button" onClick={() => onOpen(null, { ...presetOf(d), name: [d.brand, d.model].filter(Boolean).join(' ') || d.name || `Máy ${d.ip}` })} className="flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-ink-950"><Plus size={14} />Thêm máy mới</button>
+            <button type="button" onClick={() => onOpen(null, { ...presetOf(d), name: [d.brand, d.model].filter(Boolean).join(' ') || d.name || `Máy ${d.ip}` })} className="flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-onaccent"><Plus size={14} />Thêm máy mới</button>
             <button type="button" onClick={() => dismiss(d.ip)} title="Ẩn thiết bị này" aria-label="Ẩn" className="rounded-lg p-1.5 text-zinc-500 hover:bg-white/10 hover:text-white"><X size={14} /></button>
           </div>)
       })}</div>

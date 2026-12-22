@@ -90,7 +90,7 @@ export default function WorkshopStock() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto font-display text-3xl font-bold text-white">Kho nhựa & vật tư</h1>
-        <div className="flex overflow-hidden rounded-lg border border-white/10 text-sm" role="group" aria-label="Chế độ xem">{[['shelf', 'Giá để cuộn'], ['table', 'Bảng tổng hợp']].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`px-3 py-2 ${view === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-300 hover:bg-white/10'}`}>{l}</button>)}</div>
+        <div className="flex overflow-hidden rounded-lg border border-white/10 text-sm" role="group" aria-label="Chế độ xem">{[['shelf', 'Giá để cuộn'], ['table', 'Bảng tổng hợp']].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`px-3 py-2 ${view === k ? 'bg-accent font-semibold text-onaccent' : 'text-zinc-300 hover:bg-white/10'}`}>{l}</button>)}</div>
         <button onClick={() => downloadCSV('kho-nhua.csv', [['Hãng', 'Loại nhựa', 'Màu', 'Tên cuộn', 'Còn lại (g)', 'Cuộn đầy (g)', 'Còn (%)', 'Tình trạng', 'Giá nhập (₫/kg)'], ...fil.map((x) => [x.brand || '', x.material || '', x.color || '', x.name, Math.round(x.qty), capOf(x), Math.round((x.qty / capOf(x)) * 100), x.qty <= 0 ? 'Rỗng' : sealed(x) ? 'Nguyên' : 'Đang dùng', x.price])])} className={btn2}>Xuất CSV</button>
         <button onClick={() => setLabels(true)} className={`${btn2} flex items-center gap-1`}><QrCode size={16} />In tem QR</button>
         <button onClick={() => setF(blankFil())} className={`${btn} flex items-center gap-1`}><Plus size={16} />Thêm cuộn nhựa</button>
@@ -106,7 +106,7 @@ export default function WorkshopStock() {
           {[...fil, ...sup].filter(isLow).map((s) => <span key={s.id} className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs">{s.name} ({s.kind === 'filament' ? fmtG(s.qty) : `${s.qty} ${s.unit}`})</span>)}</p>)}
 
       <div className="flex flex-wrap items-center gap-2">
-        {[['all', 'Tất cả'], ...MATS.map((m) => [m, m]), ['none', 'Chưa phân loại']].map(([k, l]) => <button key={k} onClick={() => setMat(k)} className={`rounded-full px-3 py-1.5 text-xs ${mat === k ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}
+        {[['all', 'Tất cả'], ...MATS.map((m) => [m, m]), ['none', 'Chưa phân loại']].map(([k, l]) => <button key={k} onClick={() => setMat(k)} className={`rounded-full px-3 py-1.5 text-xs ${mat === k ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}
         <label className="ml-2 flex items-center gap-1.5 text-xs text-zinc-300"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} className="accent-orange-500" />Chỉ cuộn sắp hết</label>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên / màu…" aria-label="Tìm trong kho" className={`${inp} ml-auto w-48`} />
       </div>
@@ -115,7 +115,7 @@ export default function WorkshopStock() {
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc theo hãng nhựa">
           <span className="text-xs text-zinc-500">Hãng:</span>
           {[['all', `Tất cả (${fil.length})`], ...brands.map((b) => { const t = brandStat(b); return [b, `${b} (${t.n})`] }), ...(brands.length && fil.some((s) => !(s.brand || '').trim()) ? [['__none', 'Chưa ghi hãng']] : [])].map(([k, l]) => (
-            <button key={k} onClick={() => setBrand(k)} className={`rounded-full px-3 py-1.5 text-xs ${brand === k ? 'bg-neon/90 font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>))}
+            <button key={k} onClick={() => setBrand(k)} className={`rounded-full px-3 py-1.5 text-xs ${brand === k ? 'bg-neon/90 font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>))}
         </div>)}
       {brand !== 'all' && brand !== '__none' && (() => { const t = brandStat(brand); return <p className="rounded-xl bg-ink-800 p-3 text-sm text-zinc-300">Hãng <b className="text-white">{brand}</b>: {t.n} cuộn · còn {fmtG(t.g)}{t.low > 0 && <span className="text-amber-300"> · {t.low} cuộn sắp hết</span>}</p> })()}
 

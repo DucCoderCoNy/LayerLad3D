@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import { btn } from '../../components/ui.jsx'
 import { startOrderSync } from '../../lib/bridge.js'
 import QuickSearch from './QuickSearch.jsx'
+import ThemeToggle from '../../components/ThemeToggle.jsx'
 import { canAdmin, firstPath, isStaffUser, pathLevel, ROLE_LABEL } from '../../lib/perms.js'
 
 startOrderSync() // đồng bộ 2 chiều đơn Bán hàng ↔ đơn xưởng (tiền, trạng thái) – xem src/lib/bridge.js
@@ -35,13 +36,13 @@ function Group({ g, badges = {} }) {
     <div onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={hide}>
       <button type="button" onClick={(e) => (pos ? setPos(null) : show(e.currentTarget.parentElement))} aria-expanded={!!pos}
         className={`flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${active ? 'bg-white/10 font-semibold text-white' : 'text-zinc-300 hover:bg-white/10'}`}>
-        <Icon size={18} />{g.label}{g.items.some(([to]) => badges[to]) && <b className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-ink-950">{g.items.reduce((n, [to]) => n + (badges[to] || 0), 0)}</b>}<ChevronRight size={14} className="ml-auto hidden md:block" />
+        <Icon size={18} />{g.label}{g.items.some(([to]) => badges[to]) && <b className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-onaccent">{g.items.reduce((n, [to]) => n + (badges[to] || 0), 0)}</b>}<ChevronRight size={14} className="ml-auto hidden md:block" />
       </button>
       {pos && (
         <div style={{ position: 'fixed', top: pos.top, left: pos.left }} onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={hide}
           className="z-50 min-w-52 rounded-xl border border-white/10 bg-ink-800 p-1.5 shadow-2xl">
           {g.items.map(([to, l, I]) => (
-            <NavLink key={to} to={to} className={({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-200 hover:bg-white/10'}`}><I size={16} />{l}{badges[to] > 0 && <b className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-ink-950">{badges[to]}</b>}</NavLink>))}
+            <NavLink key={to} to={to} className={({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent font-semibold text-onaccent' : 'text-zinc-200 hover:bg-white/10'}`}><I size={16} />{l}{badges[to] > 0 && <b className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-onaccent">{badges[to]}</b>}</NavLink>))}
         </div>)}
     </div>
   )
@@ -80,11 +81,11 @@ export default function AdminLayout() {
   )
   const level = pathLevel(user, pathname), staff = isStaffUser(user)
   if (staff && level === 0 && /^\/admin\/?$/.test(pathname) && firstPath(user)) return <Navigate to={firstPath(user)} replace />
-  const cls = ({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent text-ink-950 font-semibold' : 'text-zinc-300 hover:bg-white/10'}`
+  const cls = ({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent text-onaccent font-semibold' : 'text-zinc-300 hover:bg-white/10'}`
   return (
     <div className="min-h-screen md:flex">
       <aside className="shrink-0 md:sticky md:top-0 md:h-screen md:overflow-y-auto border-b border-white/10 bg-ink-900 p-4 md:w-60 md:border-b-0 md:border-r">
-        <Link to="/" className="mb-4 block font-display text-lg font-bold text-white">← Về cửa hàng</Link>
+        <div className="mb-4 flex items-center justify-between gap-2"><Link to="/" className="font-display text-lg font-bold text-white">← Về cửa hàng</Link><ThemeToggle /></div>
         <nav className="flex gap-1 overflow-x-auto md:flex-col">{menuFor(user).map((m) => (m.items ? <Group key={m.label} g={m} badges={badges} /> : <NavLink key={m.to} to={m.to} end={m.end} className={cls}><m.icon size={18} />{m.label}</NavLink>))}</nav>
         <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem('ll3d:sound', v ? 'on' : 'off') }} className="mt-4 block text-sm text-zinc-500 hover:text-white">{sound ? '🔔 Âm báo đơn mới: bật' : '🔕 Âm báo đơn mới: tắt'}</button>
         <button onClick={logout} className="mt-2 text-sm text-zinc-500 hover:text-white">Đăng xuất ({user.name}{staff ? ` · ${ROLE_LABEL.staff}` : ''})</button>

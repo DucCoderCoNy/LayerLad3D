@@ -39,7 +39,7 @@ export default function AdminReceivables() {
       </div>
       {by('delivered').length > 0 && <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">⚠ {by('delivered').length} đơn đã hoàn thành nhưng chưa thu đủ ({formatVND(sum(by('delivered')))}). Đây là khoản nên đòi trước.</p>}
 
-      <div className="flex flex-wrap gap-2">{[['all', `Tất cả (${rows.length})`], ...ORDER.map((k) => [k, `${KIND[k]} (${by(k).length})`])].map(([k, l]) => <button key={k} onClick={() => setKind(k)} className={`rounded-full px-3 py-1.5 text-xs ${kind === k ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{[['all', `Tất cả (${rows.length})`], ...ORDER.map((k) => [k, `${KIND[k]} (${by(k).length})`])].map(([k, l]) => <button key={k} onClick={() => setKind(k)} className={`rounded-full px-3 py-1.5 text-xs ${kind === k ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}</div>
       {msg && <p className="rounded-lg bg-accent/10 p-3 text-sm text-accent">{msg}</p>}
 
       <DataTable heads={['Đơn', 'Khách', 'Phân loại', 'Tổng', 'Đã thu', 'Còn thiếu', 'Trạng thái đơn', '']} empty="Không có khoản nào cần thu 🎉">

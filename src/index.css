@@ -2,12 +2,45 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ===== Giao diện TỐI (mặc định) – số RGB cách nhau bằng dấu cách ===== */
+:root {
+  color-scheme: dark;
+  --ink-950: 10 12 15; --ink-900: 16 19 24; --ink-800: 23 27 34; --ink-700: 36 42 52;
+  --white: 255 255 255; --neon: 46 230 197;
+  --zinc-50: 250 250 250; --zinc-100: 244 244 245; --zinc-200: 228 228 231; --zinc-300: 212 212 216; --zinc-400: 161 161 170;
+  --zinc-500: 113 113 122; --zinc-600: 82 82 91; --zinc-700: 63 63 70; --zinc-800: 39 39 42; --zinc-900: 24 24 27; --zinc-950: 9 9 11;
+}
+/* ===== Giao diện SÁNG: nền sáng, chữ đậm; giữ nguyên màu cam thương hiệu ===== */
+html.light {
+  color-scheme: light;
+  --ink-950: 244 245 247; --ink-900: 250 250 251; --ink-800: 255 255 255; --ink-700: 229 231 235;
+  --white: 17 19 24; --neon: 13 148 136;
+  --zinc-50: 17 17 19; --zinc-100: 24 24 27; --zinc-200: 39 39 42; --zinc-300: 63 63 70; --zinc-400: 82 82 91;
+  --zinc-500: 107 107 116; --zinc-600: 138 138 147; --zinc-700: 161 161 170; --zinc-800: 212 212 216; --zinc-900: 228 228 231; --zinc-950: 244 244 245;
+}
+
 body { @apply bg-ink-950 text-zinc-200 font-sans antialiased; }
+html.theme-anim * { transition: background-color .25s, border-color .25s, color .25s !important; }
+
+/* Giao diện sáng: chữ màu nhạt (-200/-300/-400) đọc không rõ trên nền trắng → đổi sang tông đậm cùng màu */
+html.light :is(.text-sky-200, .text-sky-300, .text-sky-400) { color: #0369a1; }
+html.light :is(.text-blue-200, .text-blue-300, .text-blue-400) { color: #1d4ed8; }
+html.light :is(.text-indigo-200, .text-indigo-300, .text-indigo-400) { color: #4338ca; }
+html.light :is(.text-violet-200, .text-violet-300, .text-violet-400, .text-purple-300, .text-purple-400) { color: #6d28d9; }
+html.light :is(.text-fuchsia-200, .text-fuchsia-300, .text-fuchsia-400, .text-pink-300, .text-pink-400) { color: #a21caf; }
+html.light :is(.text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400, .text-yellow-200, .text-yellow-300, .text-yellow-400) { color: #b45309; }
+html.light :is(.text-orange-200, .text-orange-300, .text-orange-400) { color: #c2410c; }
+html.light :is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-green-300, .text-green-400, .text-lime-300, .text-lime-400) { color: #047857; }
+html.light :is(.text-teal-300, .text-teal-400, .text-cyan-300, .text-cyan-400) { color: #0f766e; }
+html.light :is(.text-red-200, .text-red-300, .text-red-400, .text-rose-300, .text-rose-400) { color: #b91c1c; }
+html.light .text-accent { color: #e0560a; }
+html.light .text-accent-soft { color: #c2410c; }
+html.light .shadow-xl, html.light .shadow-2xl { --tw-shadow-color: rgb(15 23 42 / .12); }
 
 /* Hoạ tiết "lớp in" FDM: các vạch ngang mô phỏng layer line */
 @layer utilities {
   .layers {
-    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 7px);
+    background-image: repeating-linear-gradient(0deg, rgb(var(--white) / .06) 0 1px, transparent 1px 7px);
   }
   .layers-dark {
     background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 1px, transparent 1px 5px);

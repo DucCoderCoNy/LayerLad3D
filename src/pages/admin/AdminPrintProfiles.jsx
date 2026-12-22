@@ -57,7 +57,7 @@ export default function AdminPrintProfiles() {
   }
   const exportCsv = () => downloadCSV('thong-so-in.csv', [['Loại nhựa', 'Hãng', 'Dòng', 'Màu', 'Đầu phun min', 'Đầu phun khuyến nghị', 'Đầu phun max', 'Bàn', 'Quạt %', 'Tốc độ mm/s', 'Retract mm', 'Retract tốc độ', 'Flow %', 'Sấy °C', 'Sấy giờ', 'Buồng kín', 'Đã thử thực tế', 'Ghi chú'],
     ...list.map((p) => [p.material, p.brand, p.name, p.color, p.nozzleMin, p.nozzle, p.nozzleMax, p.bed, p.fan, p.speed, p.retractDist, p.retractSpeed, p.flow, p.dryTemp, p.dryHours, ENCLOSURE[p.enclosure] || '', p.tested ? 'Có' : 'Chưa', p.notes])])
-  const chip = (on, cls = '') => `rounded-full px-3 py-1.5 text-xs ${on ? 'bg-accent font-semibold text-ink-950' : `bg-white/10 text-zinc-300 hover:bg-white/20 ${cls}`}`
+  const chip = (on, cls = '') => `rounded-full px-3 py-1.5 text-xs ${on ? 'bg-accent font-semibold text-onaccent' : `bg-white/10 text-zinc-300 hover:bg-white/20 ${cls}`}`
   const N = (k, label, ph = '', o = {}) => <Field key={k} label={label}><input type="number" step={o.step || 1} value={f[k] ?? ''} placeholder={ph} onChange={(e) => set(k, e.target.value)} className={inp} /></Field>
 
   return (

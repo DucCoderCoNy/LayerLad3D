@@ -157,7 +157,12 @@ export const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 8)
 export async function placeOrder(o) {
   if (!supa) {
     write('orders', [o, ...read('orders')])
-    write('products', read('products').map((p) => { const q = o.items.filter((i) => i.id === p.id).reduce((s, i) => s + i.qty, 0); return q ? { ...p, stock: Math.max(0, p.stock - q) } : p }))
+    write('products', read('products').map((p) => { // trừ tồn kho (cả tồn kho của phân loại nếu có) – giống hàm place_order trên server
+      const mine = o.items.filter((i) => i.id === p.id), q = mine.reduce((s, i) => s + i.qty, 0)
+      if (!q) return p
+      const variants = p.variants?.length ? p.variants.map((v) => { const n = mine.filter((i) => i.variant === v.id).reduce((s, i) => s + i.qty, 0); return n ? { ...v, stock: Math.max(0, (+v.stock || 0) - n) } : v }) : p.variants
+      return { ...p, stock: Math.max(0, p.stock - q), ...(variants && { variants }) }
+    }))
     return o
   }
   const { data, error } = await supa.rpc('place_order', { o })

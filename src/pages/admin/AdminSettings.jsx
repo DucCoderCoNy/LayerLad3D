@@ -125,7 +125,7 @@ export default function AdminSettings() {
             <div className="flex flex-wrap items-end gap-3 rounded-xl bg-ink-900 p-3">
               <Field label="Số tiền thử (₫)"><input type="number" min="1000" step="1000" value={qrAmt} onChange={(e) => setQrAmt(+e.target.value || 1000)} className={`${inp} w-36`} /></Field>
               <button type="button" onClick={() => { setQrErr(false); setQr(qrUrl(f, qrAmt, 'DHTEST')) }} className={btn2}>Xem thử QR</button>
-              {qr && (qrErr ? <p className="text-sm text-red-300">Không tải được QR. Kiểm tra mã ngân hàng, số tài khoản và kết nối mạng.</p> : <img src={qr} alt="QR chuyển khoản thử" onError={() => setQrErr(true)} className="w-44 rounded-lg bg-white" />)}
+              {qr && (qrErr ? <p className="text-sm text-red-300">Không tải được QR. Kiểm tra mã ngân hàng, số tài khoản và kết nối mạng.</p> : <img src={qr} alt="QR chuyển khoản thử" onError={() => setQrErr(true)} className="w-44 rounded-lg bg-paper" />)}
             </div>
           </Group>
           <Group title="Phí giao hàng">
@@ -164,7 +164,7 @@ export default function AdminSettings() {
               <Field label="Link khi bấm (tùy chọn)"><input value={f.announceLink || ''} onChange={(e) => set('announceLink', e.target.value)} placeholder="/shop hoặc https://…" className={inp} /></Field>
               <Field label="Hiển thị đến ngày"><input type="date" value={f.announceUntil || ''} onChange={(e) => set('announceUntil', e.target.value)} className={inp} /></Field>
             </div>
-            {f.announceText && <div className={`rounded-lg px-4 py-2 text-center text-sm font-medium ${{ info: 'bg-sky-600 text-white', promo: 'bg-accent text-ink-950', warn: 'bg-red-600 text-white' }[f.announceTone || 'info']}`}>{f.announceText}{f.announceLink && <span className="ml-2 underline">Xem ngay →</span>}</div>}
+            {f.announceText && <div className={`rounded-lg px-4 py-2 text-center text-sm font-medium ${{ info: 'bg-sky-600 text-paper', promo: 'bg-accent text-onaccent', warn: 'bg-red-600 text-paper' }[f.announceTone || 'info']}`}>{f.announceText}{f.announceLink && <span className="ml-2 underline">Xem ngay →</span>}</div>}
           </Group>
         </div>)}
 

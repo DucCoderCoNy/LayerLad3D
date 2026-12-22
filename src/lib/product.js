@@ -1,0 +1,23 @@
+// Tiện ích sản phẩm dùng chung cho Cửa hàng, thẻ sản phẩm và trang chi tiết.
+import { formatVND } from '../data/products.js'
+
+/** Danh sách ảnh của sản phẩm (hỗ trợ cả dữ liệu cũ chỉ có 1 ảnh `image`) */
+export const imagesOf = (p) => (p.images?.length ? p.images : p.image ? [p.image] : [])
+/** Màu khách được chọn: các màu admin gán cho sản phẩm; chưa gán thì dùng mọi màu đang bật */
+export const colorsOf = (p, all) => {
+  const on = all.filter((c) => c.active).sort((a, b) => (a.sort || 0) - (b.sort || 0))
+  return p.colorIds?.length ? on.filter((c) => p.colorIds.includes(c.id)) : on
+}
+/** Phân loại hàng (giá + tồn kho riêng). Rỗng = sản phẩm không có phân loại */
+export const variantsOf = (p) => (Array.isArray(p.variants) ? p.variants.filter((v) => v?.name) : [])
+/** Khoảng giá: "39.000₫" hoặc "39.000₫ – 59.000₫" khi các phân loại khác giá */
+export function priceRange(p) {
+  const vs = variantsOf(p); if (!vs.length) return formatVND(p.price)
+  const a = Math.min(...vs.map((v) => +v.price || 0)), b = Math.max(...vs.map((v) => +v.price || 0))
+  return a === b ? formatVND(a) : `${formatVND(a)} – ${formatVND(b)}`
+}
+/** Giá thấp nhất (thẻ sản phẩm hiện "Từ …" nếu có nhiều mức giá) */
+export const minPrice = (p) => { const vs = variantsOf(p); return vs.length ? Math.min(...vs.map((v) => +v.price || 0)) : p.price }
+export const hasManyPrices = (p) => new Set(variantsOf(p).map((v) => +v.price || 0)).size > 1
+/** Khách phải vào trang chi tiết để chọn (có phân loại, hoặc nhiều màu) thay vì thêm nhanh vào giỏ */
+export const needsChoice = (p, colors) => variantsOf(p).length > 0 || colorsOf(p, colors).length > 1

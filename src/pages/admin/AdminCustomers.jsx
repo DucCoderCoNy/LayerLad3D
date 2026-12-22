@@ -52,7 +52,7 @@ export default function AdminCustomers() {
         <div className="flex gap-2"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên / SĐT" className={`${inp} w-52`} />
           <button className={btn2} onClick={() => downloadCSV('khach-hang.csv', [['Tên', 'SĐT', 'Địa chỉ gần nhất', 'Số đơn', 'Đã mua (₫)', 'Còn nợ (₫)', 'Mua gần nhất (ngày trước)', 'Phân loại', 'Ghi chú'], ...shown.map((x) => [x.name, x.phone, x.address, x.n, x.spent, x.due, x.days, tagOf(x), noteOf(x.phone).note || ''])])}>Xuất Excel (CSV)</button></div>
       </div>
-      <div className="flex flex-wrap gap-2">{FILTERS.map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 text-xs ${filter === k ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l} ({counts[k]})</button>)}</div>
+      <div className="flex flex-wrap gap-2">{FILTERS.map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 text-xs ${filter === k ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l} ({counts[k]})</button>)}</div>
       {filter === 'lapsed' && <p className="rounded-lg bg-ink-800 p-3 text-sm text-zinc-300">Những khách đã mua nhưng hơn {LAPSED} ngày chưa quay lại. Bấm "Nhắn" để copy tin nhắn chăm sóc rồi dán vào Zalo – khách cũ dễ chốt hơn khách mới.</p>}
       {msg && <p className="rounded-lg bg-accent/10 p-3 text-sm text-accent">{msg}</p>}
       <DataTable heads={['Khách', 'SĐT', 'Phân loại', 'Số đơn', 'Đã mua', 'Mua gần nhất', 'Ghi chú', '']} empty="Không có khách nào trong bộ lọc. Danh sách tự tạo từ đơn hàng.">

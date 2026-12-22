@@ -32,7 +32,7 @@ function Table({ rows, sort, kind }) {
 export default function ProfitTab({ data }) {
   const [period, setPeriod] = useState('month'), [sort, setSort] = useState('profit')
   const [from, to] = rangeOf(period), R = useMemo(() => profitBy(data, from, to), [data, from, to])
-  const chip = (on) => `rounded-full px-3 py-1 text-xs ${on ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
+  const chip = (on) => `rounded-full px-3 py-1 text-xs ${on ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
   const losers = R.items.filter((r) => r.margin != null && r.margin < 0.2).sort((a, b) => a.margin - b.margin)
   const best = [...R.items].filter((r) => r.profit > 0).sort((a, b) => b.profit - a.profit)[0]
   const exportCsv = () => downloadCSV(`lai-tung-mon-${from}-${to}.csv`, [['Loại', 'Tên', 'Số lượng/đơn', 'Doanh thu', 'Giá vốn', 'Ship & phí sàn', 'Lãi', 'Biên lãi %'], ...R.channels.map((r) => ['Kênh', r.key, r.orders, Math.round(r.rev), Math.round(r.cost), Math.round(r.extra), Math.round(r.profit), r.margin == null ? '' : Math.round(r.margin * 100)]), ...R.items.map((r) => ['Món', r.key, Math.round(r.qty), Math.round(r.rev), Math.round(r.cost), Math.round(r.extra), Math.round(r.profit), r.margin == null ? '' : Math.round(r.margin * 100)])])

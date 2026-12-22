@@ -29,7 +29,7 @@ export function ShipBox({ o }) {
       {o.shipProvider && <p className="text-zinc-300">Đơn vị vận chuyển: <b className="text-white">{o.shipProvider}</b></p>}
       {o.trackingCode && <p className="text-zinc-300">Mã vận đơn: <b className="select-all text-white">{o.trackingCode}</b></p>}
       {o.shipNote && <p className="text-zinc-400">{o.shipNote}</p>}
-      {url && <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 font-semibold text-ink-950 hover:bg-accent-soft">Theo dõi hành trình đơn hàng <ExternalLink size={14} /></a>}
+      {url && <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 font-semibold text-onaccent hover:bg-accent-soft">Theo dõi hành trình đơn hàng <ExternalLink size={14} /></a>}
       {o.trackingCode && !url && <p className="text-xs text-zinc-500">Bạn có thể dùng mã vận đơn trên để tra cứu trên website của đơn vị vận chuyển.</p>}
       {o.shippedAt && <p className="text-xs text-zinc-500">Cập nhật: {new Date(o.shippedAt).toLocaleString('vi-VN')}</p>}
     </div>

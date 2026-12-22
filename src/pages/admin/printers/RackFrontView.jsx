@@ -27,7 +27,7 @@ function RackFrontView({ fleet, rack, colors, selectedId, onSelect, arrange = fa
               return (
               <div key={row}>
                 {/* nhãn tầng đặt TRÊN các máy của tầng đó (máy đứng trên mặt ván ngay bên dưới) */}
-                <div className="flex items-center gap-2 px-3 pt-3"><span className="rounded bg-orange-500 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-ink-950">Tầng {levelLabel(row, rack)}</span><span className="text-[11px] text-zinc-500">{n ? `${n} máy` : 'trống'}</span></div>
+                <div className="flex items-center gap-2 px-3 pt-3"><span className="rounded bg-orange-500 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-onaccent">Tầng {levelLabel(row, rack)}</span><span className="text-[11px] text-zinc-500">{n ? `${n} máy` : 'trống'}</span></div>
                 <div className="grid gap-3 px-3 pt-2" style={{ gridTemplateColumns: `repeat(${rack.slots}, minmax(210px, 1fr))` }}>
                   {slots.map((slot) => {
                     const f = at.get(`${row}:${slot}`), sel = f && f.p.id === selectedId, pk = f && f.p.id === picked, s = f && STATE[f.state]

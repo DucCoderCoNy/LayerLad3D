@@ -1,50 +1,40 @@
 import { Link } from 'react-router-dom'
-import { SITE } from '../../data/site.js'
+import { ArrowRight } from 'lucide-react'
+import { useStore } from '../../lib/store.js'
+import { imagesOf } from '../../lib/product.js'
+import { productPath } from '../../lib/seo.js'
+import { Thumb } from '../ui.jsx'
 
-/** Hình minh hoạ móc khóa: chữ "nổi" bằng chồng text-shadow, mô phỏng chữ đùn lên khỏi đế */
-function KeychainArt() {
-  const extrude = Array.from({ length: 8 }, (_, i) => `${i + 1}px ${i + 1}px 0 #c9ccd1`).join(',')
-  return (
-    <div className="relative mx-auto w-full max-w-md">
-      <div className="layers-dark relative flex h-44 -rotate-3 items-center rounded-[28px] bg-accent pl-20 shadow-[0_30px_60px_-20px_rgba(255,106,19,.55)]">
-        <span className="absolute left-5 top-1/2 h-9 w-9 -translate-y-1/2 rounded-full bg-ink-950 ring-4 ring-accent-soft" />
-        <span className="font-display text-6xl font-bold text-white" style={{ textShadow: extrude }}>AN</span>
-      </div>
-      {/* Thời khóa biểu module: lưới ô ghép */}
-      <div className="absolute -bottom-10 -right-2 grid rotate-6 grid-cols-4 gap-1 rounded-xl bg-ink-800 p-2 ring-1 ring-white/10">
-        {['bg-neon', 'bg-accent', 'bg-white', 'bg-neon', 'bg-white', 'bg-neon', 'bg-accent', 'bg-white'].map((c, i) => (
-          <i key={i} className={`layers-dark h-7 w-9 rounded-md ${c}`} />
-        ))}
-      </div>
-    </div>
-  )
-}
-
+/** Phần đầu trang chủ: lời giới thiệu ngắn + lưới ảnh sản phẩm thật (ưu tiên sản phẩm nổi bật có ảnh) */
 export default function Hero() {
+  const [products] = useStore('products'), [st] = useStore('settings')
+  const live = products.filter((p) => p.active)
+  const pics = [...live.filter((p) => p.hot), ...live.filter((p) => !p.hot)].filter((p) => imagesOf(p).length).slice(0, 4)
+  const show = pics.length >= 3 ? pics : live.slice(0, 4)
   return (
-    <section className="relative overflow-hidden">
-      <div className="layers absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-      <div className="absolute -left-32 top-10 h-72 w-72 rounded-full bg-accent/20 blur-3xl" />
-      <div className="relative mx-auto grid max-w-6xl items-center gap-16 px-5 py-20 md:grid-cols-2 md:py-28">
+    <section className="relative overflow-hidden border-b border-white/10">
+      <div className="layers absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
+      <div className="absolute -left-40 top-0 h-96 w-96 rounded-full bg-accent/15 blur-3xl" />
+      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 py-14 md:grid-cols-2 md:py-20">
         <div>
-          <h1 className="font-display text-4xl font-bold leading-tight text-white sm:text-5xl lg:text-6xl">
-            Ý tưởng của bạn, <span className="text-accent">in từng lớp</span> thành thật.
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300"><span className="h-1.5 w-1.5 rounded-full bg-accent" />In 3D tại xưởng · Nhựa PLA & PETG</p>
+          <h1 className="mt-5 font-display text-4xl font-bold leading-[1.1] text-white sm:text-5xl lg:text-[56px]">
+            Đồ dùng & quà tặng <span className="text-accent">in 3D</span> cho mỗi ngày.
           </h1>
-          <p className="mt-5 max-w-lg text-lg text-zinc-400">
-            Móc khóa khắc tên, thời khóa biểu ghép module, clicker giải stress, hoặc gửi file STL/OBJ để in theo ý bạn.
-            Nhựa PLA và PETG, in trên {SITE.printers.join(' và ')}.
-          </p>
+          <p className="mt-5 max-w-md text-lg leading-relaxed text-zinc-400">Thiết kế gọn gàng, nhiều màu để chọn, làm cẩn thận từng lớp tại xưởng {st.storeName || 'LayerLab 3D'}.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/custom" className="rounded-xl bg-accent px-6 py-3 font-semibold text-ink-950 transition hover:bg-accent-soft">Đặt in ngay</Link>
-            <Link to="/shop" className="rounded-xl border border-white/20 px-6 py-3 font-semibold text-white transition hover:border-neon hover:text-neon">Khám phá sản phẩm</Link>
+            <Link to="/shop" className="inline-flex items-center gap-2 rounded-xl bg-accent px-6 py-3 font-semibold text-onaccent transition hover:bg-accent-soft">Mua sắm ngay <ArrowRight size={18} /></Link>
+            <Link to="/tra-cuu" className="rounded-xl border border-white/15 px-6 py-3 font-semibold text-white transition hover:border-white/40">Tra cứu đơn hàng</Link>
           </div>
-          <dl className="mt-10 flex gap-8 text-sm">
-            {[['1–3 ngày', 'in xong đơn nhỏ'], ['PLA · PETG', 'nhiều màu'], ['Từ 39.000₫', 'móc khóa tên']].map(([a, b]) => (
-              <div key={a}><dt className="font-display text-lg font-bold text-white">{a}</dt><dd className="text-zinc-500">{b}</dd></div>
-            ))}
-          </dl>
         </div>
-        <KeychainArt />
+        {show.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            {show.map((p, i) => (
+              <Link key={p.id} to={productPath(p)} className={`group relative overflow-hidden rounded-2xl border border-white/10 bg-ink-800 ${i % 2 ? 'translate-y-6' : ''}`}>
+                <Thumb p={{ ...p, image: imagesOf(p)[0] }} className="aspect-square w-full transition duration-500 group-hover:scale-105" />
+                <span className="absolute inset-x-2 bottom-2 truncate rounded-lg bg-ink-950/75 px-2.5 py-1.5 text-xs font-medium text-white backdrop-blur">{p.name}</span>
+              </Link>))}
+          </div>)}
       </div>
     </section>
   )

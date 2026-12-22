@@ -10,9 +10,10 @@ import { logMoves, prodMove } from '../../lib/warehouse.js'
 import { downloadCSV } from '../../lib/export.js'
 import { DataTable, Field, Modal, Thumb, btn, btn2, inp, td } from '../../components/ui.jsx'
 
-const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', image: '', images: [], colorIds: [], grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
+const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', details: '', specs: [], varLabel: '', variants: [], image: '', images: [], colorIds: [], grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
 const MAX_IMAGES = 8
 const PAGE = 15
+const SPEC_HINT = ['Chất liệu', 'Kích thước', 'Trọng lượng', 'Bảo hành']
 
 export default function AdminProducts() {
   const [products, setProducts] = useStore('products'), [CATEGORIES] = useStore('categories'), [colors] = useStore('colors')
@@ -20,7 +21,7 @@ export default function AdminProducts() {
   const set = (k, v) => setEdit((c) => ({ ...c, [k]: v }))
   const imgs = edit ? (edit.images?.length ? edit.images : edit.image ? [edit.image] : []) : []
 
-  const open = (p) => { setErr(''); setEdit(p ? { ...EMPTY, ...p, images: p.images?.length ? p.images : p.image ? [p.image] : [], colorIds: p.colorIds || [] } : { ...EMPTY, category: CATEGORIES[0]?.id || '' }) }
+  const open = (p) => { setErr(''); setEdit(p ? { ...EMPTY, ...p, images: p.images?.length ? p.images : p.image ? [p.image] : [], colorIds: p.colorIds || [], variants: p.variants || [], specs: p.specs || [] } : { ...EMPTY, category: CATEGORIES[0]?.id || '' }) }
   /** Chọn nhiều ảnh: mỗi ảnh được thu nhỏ rồi tải lên Supabase Storage (bucket public-images) */
   const pick = async (e) => {
     const files = [...(e.target.files || [])]; e.target.value = ''
@@ -31,6 +32,10 @@ export default function AdminProducts() {
     setBusy(false)
   }
   const move = (i, d) => { const a = [...imgs], j = i + d; if (j < 0 || j >= a.length) return;[a[i], a[j]] = [a[j], a[i]]; set('images', a) }
+  // Phân loại hàng: mỗi loại có tên, giá, tồn kho, ảnh riêng (tùy chọn). Có phân loại → giá hiển thị = giá thấp nhất, tồn kho = tổng các loại
+  const setVar = (i, k, v) => set('variants', edit.variants.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
+  const addVar = () => set('variants', [...edit.variants, { id: uid('v'), name: '', price: edit.price, stock: edit.variants.length ? 0 : edit.stock, image: '' }])
+  const setSpec = (i, k, v) => set('specs', edit.specs.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
   const toggleColor = (id) => set('colorIds', edit.colorIds.includes(id) ? edit.colorIds.filter((x) => x !== id) : [...edit.colorIds, id])
 
   const save = (e) => {
@@ -38,7 +43,10 @@ export default function AdminProducts() {
     const base = slugify(edit.slug || edit.name) || 'san-pham'
     let slug = base, n = 2
     while (products.some((x) => x.id !== edit.id && x.slug === slug)) slug = `${base}-${n++}`   // slug không trùng
-    const p = { ...edit, slug, price: +edit.price, stock: +edit.stock, grams: +edit.grams || 0, images: imgs, image: imgs[0] || '' }
+    const variants = edit.variants.filter((v) => v.name.trim()).map((v) => ({ ...v, name: v.name.trim(), price: Math.max(0, +v.price || 0), stock: Math.max(0, Math.floor(+v.stock || 0)), image: imgs.includes(v.image) ? v.image : '' }))
+    const specs = edit.specs.filter((x) => x.k.trim() && x.v.trim()).map((x) => ({ k: x.k.trim(), v: x.v.trim() }))
+    const p = { ...edit, slug, price: +edit.price, stock: +edit.stock, grams: +edit.grams || 0, images: imgs, image: imgs[0] || '', variants, specs,
+      ...(variants.length && { price: Math.min(...variants.map((v) => v.price)), stock: variants.reduce((t, v) => t + v.stock, 0) }) }
     const old = p.id && products.find((x) => x.id === p.id)
     if (old && old.stock !== p.stock) logMoves([prodMove(p, p.stock - old.stock, 'Điều chỉnh', p.stock, { note: 'Sửa tồn kho trong trang Sản phẩm' })])
     const nid = uid('sp')
@@ -61,9 +69,9 @@ export default function AdminProducts() {
         {filtered.slice((cur - 1) * PAGE, cur * PAGE).map((p) => (
           <tr key={p.id}>
             <td className={td}><Thumb p={{ ...p, image: p.images?.[0] || p.image }} className="h-12 w-12 rounded-lg" /></td>
-            <td className={`${td} font-medium text-white`}>{p.name}{p.hot && <span className="ml-2 rounded bg-accent/20 px-1.5 text-xs text-accent">Hot</span>}<br /><small className="font-normal text-zinc-500">/shop/{p.slug || p.id}{p.images?.length > 1 && ` · ${p.images.length} ảnh`}</small></td>
+            <td className={`${td} font-medium text-white`}>{p.name}{p.hot && <span className="ml-2 rounded bg-accent/20 px-1.5 text-xs text-accent">Hot</span>}<br /><small className="font-normal text-zinc-500">/shop/{p.slug || p.id}{p.images?.length > 1 && ` · ${p.images.length} ảnh`}{p.variants?.length > 0 && ` · ${p.variants.length} phân loại`}</small></td>
             <td className={td}>{CATEGORIES.find((c) => c.id === p.category)?.label}</td>
-            <td className={td}>{formatVND(p.price)}</td>
+            <td className={td}>{p.variants?.length > 1 && 'Từ '}{formatVND(p.price)}</td>
             <td className={`${td} ${p.stock <= 5 ? 'text-amber-400' : ''}`}>{p.stock}</td>
             <td className={td}>{p.active ? 'Đang bán' : 'Ẩn'}</td>
             <td className={`${td} whitespace-nowrap text-right`}>
@@ -79,9 +87,37 @@ export default function AdminProducts() {
             <div className="sm:col-span-2"><Field label="Tên sản phẩm"><input required value={edit.name} onChange={(e) => set('name', e.target.value)} className={inp} /></Field></div>
             <Field label="Đường dẫn (slug) – để trống sẽ tự tạo từ tên"><input value={edit.slug} onChange={(e) => set('slug', e.target.value)} placeholder={slugify(edit.name)} className={inp} /></Field>
             <Field label="Danh mục"><select value={edit.category} onChange={(e) => set('category', e.target.value)} className={inp}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field>
-            <Field label="Giá (₫)"><input required type="number" min="0" step="1000" value={edit.price} onChange={(e) => set('price', e.target.value)} className={inp} /></Field>
-            <Field label="Tồn kho"><input required type="number" min="0" value={edit.stock} onChange={(e) => set('stock', e.target.value)} className={inp} /></Field>
-            <div className="sm:col-span-2"><Field label="Mô tả"><textarea rows={4} value={edit.desc} onChange={(e) => set('desc', e.target.value)} className={inp} /></Field></div>
+            {edit.variants.length ? <p className="rounded-lg bg-white/5 p-3 text-sm text-zinc-400 sm:col-span-2">Sản phẩm có phân loại: giá và tồn kho nhập ở từng loại bên dưới. Giá hiển thị ngoài cửa hàng = giá thấp nhất (<b className="text-white">{formatVND(Math.min(...edit.variants.map((v) => +v.price || 0)))}</b>), tồn kho = tổng các loại (<b className="text-white">{edit.variants.reduce((t, v) => t + (+v.stock || 0), 0)}</b>).</p>
+              : <><Field label="Giá (₫)"><input required type="number" min="0" step="1000" value={edit.price} onChange={(e) => set('price', e.target.value)} className={inp} /></Field>
+                <Field label="Tồn kho"><input required type="number" min="0" value={edit.stock} onChange={(e) => set('stock', e.target.value)} className={inp} /></Field></>}
+            <div className="sm:col-span-2"><Field label="Mô tả ngắn (hiện cạnh giá)"><textarea rows={2} value={edit.desc} onChange={(e) => set('desc', e.target.value)} className={inp} /></Field></div>
+            <div className="sm:col-span-2"><Field label="Mô tả chi tiết (phần “Mô tả sản phẩm” – xuống dòng để tách đoạn, dòng bắt đầu bằng “- ” thành gạch đầu dòng)"><textarea rows={6} value={edit.details} onChange={(e) => set('details', e.target.value)} placeholder={'Món quà nhỏ xinh cho bàn học...\n- In nhựa PLA an toàn\n- Bề mặt mịn, không bavia'} className={inp} /></Field></div>
+
+            <fieldset className="space-y-2 rounded-xl border border-white/10 p-4 sm:col-span-2">
+              <legend className="px-1 text-sm text-zinc-400">Phân loại hàng <i className="text-zinc-500">(tùy chọn – vd Cỡ nhỏ / Cỡ lớn, Bộ 1 / Bộ 3; mỗi loại giá và tồn kho riêng)</i></legend>
+              {edit.variants.length > 0 && <Field label="Tên nhóm phân loại (hiện cho khách)"><input value={edit.varLabel} onChange={(e) => set('varLabel', e.target.value)} placeholder="Phân loại" className={`${inp} sm:max-w-xs`} /></Field>}
+              {edit.variants.map((v, i) => (
+                <div key={v.id} className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_8rem_6rem_9rem_auto]">
+                  <input required value={v.name} onChange={(e) => setVar(i, 'name', e.target.value)} placeholder="Tên loại, vd Cỡ lớn" aria-label="Tên loại" className={`${inp} col-span-2 sm:col-span-1`} />
+                  <input required type="number" min="0" step="1000" value={v.price} onChange={(e) => setVar(i, 'price', e.target.value)} aria-label="Giá" title="Giá (₫)" className={inp} />
+                  <input required type="number" min="0" value={v.stock} onChange={(e) => setVar(i, 'stock', e.target.value)} aria-label="Tồn kho" title="Tồn kho" className={inp} />
+                  <select value={v.image || ''} onChange={(e) => setVar(i, 'image', e.target.value)} aria-label="Ảnh của loại" className={inp}><option value="">Ảnh: mặc định</option>{imgs.map((u, k) => <option key={u} value={u}>Ảnh {k + 1}</option>)}</select>
+                  <button type="button" onClick={() => set('variants', edit.variants.filter((_, j) => j !== i))} aria-label="Xóa loại" className="p-2 text-zinc-400 hover:text-red-400"><Trash2 size={16} /></button>
+                </div>))}
+              {edit.variants.length > 0 && <p className="text-xs text-zinc-500">Cột: tên loại · giá (₫) · tồn kho · ảnh hiện khi khách chọn loại này</p>}
+              <button type="button" onClick={addVar} className="flex items-center gap-1 text-sm text-accent"><Plus size={15} />Thêm phân loại</button>
+            </fieldset>
+
+            <fieldset className="space-y-2 rounded-xl border border-white/10 p-4 sm:col-span-2">
+              <legend className="px-1 text-sm text-zinc-400">Thông số sản phẩm <i className="text-zinc-500">(tùy chọn – hiện thành bảng trong trang sản phẩm)</i></legend>
+              {edit.specs.map((x, i) => (
+                <div key={i} className="flex gap-2">
+                  <input value={x.k} onChange={(e) => setSpec(i, 'k', e.target.value)} placeholder={SPEC_HINT[i % 4]} aria-label="Tên thông số" className={`${inp} w-40 shrink-0`} />
+                  <input value={x.v} onChange={(e) => setSpec(i, 'v', e.target.value)} placeholder="Giá trị" aria-label="Giá trị" className={inp} />
+                  <button type="button" onClick={() => set('specs', edit.specs.filter((_, j) => j !== i))} aria-label="Xóa thông số" className="p-2 text-zinc-400 hover:text-red-400"><Trash2 size={16} /></button>
+                </div>))}
+              <button type="button" onClick={() => set('specs', [...edit.specs, { k: SPEC_HINT[edit.specs.length] || '', v: '' }])} className="flex items-center gap-1 text-sm text-accent"><Plus size={15} />Thêm thông số</button>
+            </fieldset>
 
             <fieldset className="sm:col-span-2">
               <legend className="mb-2 text-sm text-zinc-400">Ảnh sản phẩm ({imgs.length}/{MAX_IMAGES}) – ảnh đầu tiên là ảnh đại diện</legend>
@@ -96,7 +132,7 @@ export default function AdminProducts() {
             </fieldset>
 
             <fieldset className="sm:col-span-2">
-              <legend className="mb-2 text-sm text-zinc-400">Màu / biến thể khách được chọn {edit.colorIds.length === 0 && <i className="text-zinc-500">(chưa chọn = mọi màu đang bật)</i>}</legend>
+              <legend className="mb-2 text-sm text-zinc-400">Màu sắc khách được chọn {edit.colorIds.length === 0 && <i className="text-zinc-500">(chưa chọn = mọi màu đang bật)</i>}</legend>
               <div className="flex flex-wrap gap-2">
                 {colors.filter((c) => c.active).sort((a, b) => (a.sort || 0) - (b.sort || 0)).map((c) => (
                   <label key={c.id} className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${edit.colorIds.includes(c.id) ? 'border-accent bg-accent/10 text-white' : 'border-white/10 text-zinc-400'}`}>

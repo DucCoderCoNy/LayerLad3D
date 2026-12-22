@@ -1,27 +1,25 @@
-import { Calculator, Package, Upload } from 'lucide-react'
+import { Headphones, Palette, Truck, Wallet } from 'lucide-react'
+import { formatVND } from '../../data/products.js'
+import { useStore } from '../../lib/store.js'
 
-const STEPS = [
-  { icon: Upload, title: 'Gửi yêu cầu hoặc file', text: 'Tải file STL/OBJ, chọn vật liệu, màu và độ đặc. Chưa có file? Mô tả ý tưởng, bên mình hỗ trợ thiết kế.' },
-  { icon: Calculator, title: 'Nhận báo giá', text: 'Giá tính theo gram nhựa, thời gian in và phí chỉnh file. Bạn xác nhận rồi mới in, trong vòng vài giờ.' },
-  { icon: Package, title: 'In xong, nhận hàng', text: 'Hậu xử lý gọn gàng, đóng gói cẩn thận, giao tận nơi hoặc nhận tại cửa hàng.' },
-]
-
+/** Dải lợi ích khi mua hàng (thay cho "3 bước đặt in" cũ) */
 export default function Process() {
+  const [st] = useStore('settings')
+  const items = [
+    [Truck, 'Giao hàng toàn quốc', st.freeShipOver ? `Miễn phí ship đơn từ ${formatVND(st.freeShipOver)}` : 'Đóng gói cẩn thận, giao tận nơi'],
+    [Wallet, 'Thanh toán dễ dàng', 'COD khi nhận hàng hoặc chuyển khoản QR'],
+    [Palette, 'Nhiều màu để chọn', 'Nhựa PLA, PETG bền đẹp, màu tươi'],
+    [Headphones, 'Hỗ trợ nhanh', 'Tư vấn qua Zalo và điện thoại'],
+  ]
   return (
-    <section className="border-y border-white/10 bg-ink-900">
-      <div className="mx-auto max-w-6xl px-5 py-16">
-        <h2 className="font-display text-3xl font-bold text-white">Đặt in chỉ với 3 bước</h2>
-        <ol className="mt-10 grid gap-6 md:grid-cols-3">
-          {STEPS.map(({ icon: Icon, title, text }, i) => (
-            <li key={title} className="relative rounded-2xl border border-white/10 bg-ink-800 p-6">
-              <span className="absolute right-5 top-4 font-display text-5xl font-bold text-white/5">{i + 1}</span>
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-neon/15 text-neon"><Icon size={24} /></span>
-              <h3 className="mt-4 text-lg font-semibold text-white">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{text}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
+    <section className="mx-auto max-w-6xl px-5">
+      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 lg:grid-cols-4">
+        {items.map(([I, t, d]) => (
+          <li key={t} className="flex items-start gap-3 bg-ink-900 p-5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><I size={20} /></span>
+            <div><p className="text-sm font-semibold text-white">{t}</p><p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{d}</p></div>
+          </li>))}
+      </ul>
     </section>
   )
 }

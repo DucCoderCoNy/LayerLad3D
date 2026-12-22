@@ -48,7 +48,7 @@ export default function AdminChannelOrders() {
     downloadCSV('don-ngoai-web.csv', [['Mã', 'Ngày đặt', 'Kênh', 'Mã trên kênh', 'Khách', 'SĐT', 'Món', 'Tổng', 'Đã thu', 'Còn nợ', 'Phí sàn', 'Ship thực trả', 'Trạng thái', 'Ngày ghi nhận doanh thu (ngày đơn)'],
       ...list.map((o) => [o.id, new Date(o.createdAt).toLocaleDateString('vi-VN'), o.source, o.platformId || '', o.customer.name, o.customer.phone || '', (o.items || []).map((i) => `${i.name} x${i.qty}`).join('; '), o.total, paidOf(o), dueOf(o), o.platformFee || 0, o.shipCost || 0, ORDER_STATUS[o.status]?.[0], o.status === 'cancelled' ? '' : new Date(o.createdAt).toLocaleDateString('vi-VN')])])
   }
-  const chip = (on) => `rounded-full px-3 py-1.5 text-xs ${on ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
+  const chip = (on) => `rounded-full px-3 py-1.5 text-xs ${on ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
 
   return (
     <div className="space-y-5">

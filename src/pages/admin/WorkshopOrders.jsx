@@ -106,7 +106,7 @@ export default function WorkshopOrders() {
 
   const I = (k, l, type = 'text', x = {}) => <Field key={k} label={l}><input type={type} value={f[k] ?? ''} onChange={(e) => set(k, e.target.value)} className={inp} {...x} /></Field>
   const Sel = (k, l, opts) => <Field key={k} label={l}><select value={f[k]} onChange={(e) => set(k, e.target.value)} className={inp}>{opts.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o}>{o}</option>))}</select></Field>
-  const chip = (on, s) => `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ${on ? `font-semibold ${s ? stStyle(s).chipOn : 'bg-accent text-ink-950'}` : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
+  const chip = (on, s) => `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ${on ? `font-semibold ${s ? stStyle(s).chipOn : 'bg-accent text-onaccent'}` : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`
   const d = detail && orders.find((x) => x.id === detail), dsch = d && sched.get(d.id)
 
   return (

@@ -92,12 +92,12 @@ export function OrderDone() {
       <CheckCircle2 className="mx-auto text-neon" size={56} />
       <h1 className="mt-4 font-display text-3xl font-bold text-white">Đặt hàng thành công</h1>
       <p className="mt-2 text-zinc-400">Mã đơn <b className="text-white">{o.id}</b>. Bên mình sẽ gọi xác nhận trong thời gian sớm nhất.</p>
-      <p className="mt-1 text-sm text-zinc-500">Tra cứu tình trạng đơn tại <Link to={`/tra-cuu?id=${o.id}`} className="text-accent">Tra cứu đơn</Link> bằng mã đơn và số điện thoại.</p>
+      <p className="mt-1 text-sm text-zinc-500">Tra cứu tình trạng đơn tại <Link to="/tra-cuu" className="text-accent">Tra cứu đơn</Link> bằng số điện thoại đặt hàng.</p>
       {(o.items || []).some((i) => i.cfg?.estimate) && <p className="mx-auto mt-3 max-w-md rounded-lg bg-amber-500/10 p-3 text-xs text-amber-200">Giá món in theo yêu cầu là ước tính; LayerLab 3D sẽ xác nhận lại sau khi kiểm tra file.</p>}
       <div className="mt-6 text-left"><ShipBox o={o} /></div>
       {o.customer.payment === 'bank' && (
         <div className="mt-8 rounded-2xl border border-white/10 bg-ink-800 p-6">
-          <img src={qrUrl(st, o.total, o.id)} alt="QR chuyển khoản" className="mx-auto w-64 rounded-xl bg-white p-2" />
+          <img src={qrUrl(st, o.total, o.id)} alt="QR chuyển khoản" className="mx-auto w-64 rounded-xl bg-paper p-2" />
           <p className="mt-4 text-sm text-zinc-400">Quét QR để chuyển <b className="text-accent">{formatVND(o.total)}</b></p>
           <p className="text-sm text-zinc-500">{st.bankHolder} · STK {st.bankAccount}<br />Nội dung: <b className="text-white">{o.id}</b></p>
         </div>

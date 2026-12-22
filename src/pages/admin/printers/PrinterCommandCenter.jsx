@@ -87,7 +87,7 @@ export default function PrinterCommandCenter() {
         <div className="flex items-center gap-2">
           <div className="relative">
             <button type="button" onClick={() => setBell((v) => !v)} aria-label="Cảnh báo" className="relative rounded-xl border border-white/15 p-2.5 text-zinc-300 hover:text-white"><Bell size={18} />
-              {alerts.length > 0 && <span className={`absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-white ${alerts.some((a) => a.level === 'high') ? 'bg-red-500' : 'bg-amber-500'}`}>{alerts.length}</span>}</button>
+              {alerts.length > 0 && <span className={`absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-paper ${alerts.some((a) => a.level === 'high') ? 'bg-red-500' : 'bg-amber-500'}`}>{alerts.length}</span>}</button>
             {bell && <div className="absolute right-0 top-12 z-30 w-80 rounded-xl border border-white/10 bg-ink-900 p-3 shadow-2xl">
               <p className="mb-2 text-xs font-semibold text-zinc-300">Cần chú ý</p>
               {alerts.length ? <ul className="space-y-2 text-xs">{alerts.map((a, i) => <li key={i}><Link to={a.to} className={`${LV[a.level]} hover:underline`}>{a.level === 'high' ? '⚠ ' : '• '}{a.text}</Link></li>)}</ul> : <p className="text-xs text-zinc-500">Không có gì cần chú ý.</p>}</div>}
@@ -110,7 +110,7 @@ export default function PrinterCommandCenter() {
           {/* Thanh công cụ */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-xl border border-white/10 p-1">{[['rack', 'Kệ máy', LayoutGrid], ['3d', 'Kệ 3D', Boxes], ['ws3d', 'Xưởng 3D', Factory], ['list', 'Danh sách', List]].map(([k, l, I]) => (
-              <button key={k} type="button" onClick={() => pickView(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm ${view === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-400 hover:text-white'}`}><I size={15} />{l}</button>))}</div>
+              <button key={k} type="button" onClick={() => pickView(k)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm ${view === k ? 'bg-accent font-semibold text-onaccent' : 'text-zinc-400 hover:text-white'}`}><I size={15} />{l}</button>))}</div>
             {view === 'rack' && <button type="button" onClick={() => { setArrange((v) => !v); setPicked(null) }} className={arrange ? `${btn} py-2` : `${btn2} py-2`}>{arrange ? 'Xong sắp xếp' : 'Sắp xếp kệ'}</button>}
             {view !== 'list' && rack.countFrom !== 'bottom' && placed.length > 0 && <button type="button" onClick={toBottomUp} className={`${btn2} flex items-center gap-1.5 py-2`}><ArrowDownUp size={15} />Đổi sang tầng 1 = sát đất</button>}
             {view === 'rack' && !placed.length && fleet.length > 0 && <button type="button" onClick={autoPlace} className={`${btn2} flex items-center gap-1.5 py-2`}><Wand2 size={15} />Xếp theo vị trí đã báo (Kobra X, i7 → tầng 2 · A1 Mini → tầng 3)</button>}

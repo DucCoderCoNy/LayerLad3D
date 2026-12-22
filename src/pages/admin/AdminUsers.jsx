@@ -67,7 +67,7 @@ function Users({ list, me, orders, patch, onDel }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {[['all', `Tất cả (${list.length})`], ['staff', `Thành viên (${cnt('staff')})`], ['admin', `Admin (${cnt('admin')})`], ['customer', `Khách (${cnt('customer')})`]].map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`rounded-full px-3 py-1.5 text-sm ${tab === k ? 'bg-accent font-semibold text-ink-950' : 'bg-white/5 text-zinc-300 hover:bg-white/10'}`}>{l}</button>))}
+          <button key={k} onClick={() => setTab(k)} className={`rounded-full px-3 py-1.5 text-sm ${tab === k ? 'bg-accent font-semibold text-onaccent' : 'bg-white/5 text-zinc-300 hover:bg-white/10'}`}>{l}</button>))}
         <div className="ml-auto w-64"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên, email, SĐT…" className={inp} /></div>
       </div>
       <DataTable heads={['Tên', 'Email', 'SĐT', 'Đơn', 'Vai trò', 'Quyền', 'Trạng thái', '']} empty="Không có ai trong bộ lọc.">

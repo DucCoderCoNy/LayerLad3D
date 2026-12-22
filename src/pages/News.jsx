@@ -11,7 +11,7 @@ const date = (t) => new Date(t).toLocaleDateString('vi-VN')
 export function PostCard({ p }) {
   return (
     <Link to={postPath(p)} className="group overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:border-accent/60">
-      <div className="layers-dark aspect-[16/9] bg-gradient-to-br from-accent to-amber-400">{p.cover && <img src={p.cover} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
+      <div className="relative aspect-[16/9] bg-gradient-to-br from-accent to-amber-400"><i className="layers-dark absolute inset-0" />{p.cover && <img src={p.cover} alt="" loading="lazy" className="relative h-full w-full object-cover" />}</div>
       <div className="p-4"><span className="text-xs text-accent">{catLabel(p.category)} · {date(p.createdAt)}</span>
         <h3 className="mt-1 font-semibold text-white group-hover:text-accent">{p.title}</h3><p className="mt-1 line-clamp-2 text-sm text-zinc-400">{p.excerpt}</p></div>
     </Link>
@@ -26,7 +26,7 @@ export default function News() {
     <div className="mx-auto max-w-6xl px-5 py-12">
       <h1 className="font-display text-4xl font-bold text-white">Tin tức & kiến thức</h1>
       <div className="mt-6 flex flex-wrap gap-2">{[{ id: 'all', label: 'Tất cả' }, ...POST_CATS].map((c) => (
-        <button key={c.id} onClick={() => setCat(c.id)} className={`rounded-full px-4 py-2 text-sm ${cat === c.id ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{c.label}</button>))}</div>
+        <button key={c.id} onClick={() => setCat(c.id)} className={`rounded-full px-4 py-2 text-sm ${cat === c.id ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{c.label}</button>))}</div>
       <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{list.map((p) => <PostCard key={p.id} p={p} />)}</div>
       {loaded && list.length === 0 && <p className="py-20 text-center text-zinc-500">Chưa có bài viết.</p>}
     </div>

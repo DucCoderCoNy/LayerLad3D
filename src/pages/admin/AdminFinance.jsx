@@ -84,7 +84,7 @@ export default function AdminFinance() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3"><h1 className="mr-auto font-display text-3xl font-bold text-white">Tổng quan tài chính</h1>
         <Link to="/admin/cash" className={btn2}>Sổ thu chi</Link><Link to="/admin/report" className={btn2}>Báo cáo tháng</Link>{tab === 'overview' && <button onClick={exportCsv} className={btn2}>Xuất báo cáo (CSV)</button>}</div>
-      <div className="flex flex-wrap gap-2">{TABS.map(([k, l]) => <button key={k} onClick={() => setSp(k === 'overview' ? {} : { tab: k })} className={`rounded-full px-4 py-1.5 text-sm ${tab === k ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{TABS.map(([k, l]) => <button key={k} onClick={() => setSp(k === 'overview' ? {} : { tab: k })} className={`rounded-full px-4 py-1.5 text-sm ${tab === k ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}</div>
       {tab === 'cash' && <CashFlowTab ledger={ledger} st={st} recurring={recurring} wc={wc} orders={orders} wsetRaw={wsetRaw} setWset={setWset} />}
       {tab === 'profit' && <ProfitTab data={data} />}
       {tab === 'grow' && <GrowthTab G={G} wsetRaw={wsetRaw} setWset={setWset} />}

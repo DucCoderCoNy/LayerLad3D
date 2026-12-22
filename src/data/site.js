@@ -1,7 +1,7 @@
 // Thông tin cửa hàng – sửa 1 chỗ, cập nhật toàn site
 export const SITE = {
   name: 'LayerLab 3D',
-  tagline: 'In 3D FDM theo yêu cầu',
+  tagline: 'Đồ dùng & quà tặng in 3D',
   phone: '0900 000 000',
   email: 'hello@layerlab3d.vn',
   zalo: 'https://zalo.me/0900000000',
@@ -11,8 +11,6 @@ export const SITE = {
 export const NAV = [
   { to: '/', label: 'Trang chủ' },
   { to: '/shop', label: 'Cửa hàng' },
-  { to: '/custom', label: 'In theo file' },
-  { to: '/thiet-ke', label: 'Tự thiết kế' },
   { to: '/tin-tuc', label: 'Tin tức' },
   { to: '/thu-vien', label: 'Thư viện' },
   { to: '/tra-cuu', label: 'Tra cứu đơn' },

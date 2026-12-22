@@ -30,7 +30,7 @@ function PendingJob({ j, spools, wo }) {
           {u.why && <span className="w-full text-[11px] text-zinc-500">{u.why}</span>}
         </div>))}</div>
       <div className="mt-3 flex gap-2">
-        <button type="button" disabled={!ok} onClick={() => { const g = applyJob(j, picks); if (g) alert(`Đã trừ ${g}g nhựa khỏi kho.`) }} className="flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-ink-950 disabled:opacity-40"><Check size={14} />Trừ kho</button>
+        <button type="button" disabled={!ok} onClick={() => { const g = applyJob(j, picks); if (g) alert(`Đã trừ ${g}g nhựa khỏi kho.`) }} className="flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-onaccent disabled:opacity-40"><Check size={14} />Trừ kho</button>
         <button type="button" onClick={() => confirm('Bỏ qua lần in này, không trừ kho?') && skipJob(j)} className="flex items-center gap-1 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-zinc-300 hover:text-white"><X size={14} />Bỏ qua</button>
       </div>
     </div>
@@ -46,7 +46,7 @@ export default function PrintJobsPanel() {
   return (
     <div className={`rounded-2xl border p-4 ${pending.length ? 'border-amber-500/40 bg-amber-500/5' : 'border-white/10 bg-ink-800/60'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-white"><Droplets size={16} className="text-accent" />Nhựa đã dùng theo máy{pending.length > 0 && <span className="rounded-full bg-amber-500 px-2 text-xs text-ink-950">{pending.length} chờ xác nhận</span>}</p>
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-white"><Droplets size={16} className="text-accent" />Nhựa đã dùng theo máy{pending.length > 0 && <span className="rounded-full bg-amber-500 px-2 text-xs text-onaccent">{pending.length} chờ xác nhận</span>}</p>
         <div className="flex items-center gap-2">
           <button type="button" onClick={toggle} className={`rounded-full px-3 py-1 text-xs font-semibold ${on ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-400'}`}>{on ? '● Tự trừ kho: BẬT' : '○ Tự trừ kho: TẮT'}</button>
           {recent.length > 0 && <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 text-xs text-zinc-400 hover:text-white">Lịch sử{open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>}

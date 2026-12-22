@@ -1,43 +1,51 @@
 import { Link } from 'react-router-dom'
-import { NAV, SITE } from '../data/site.js'
+import { Mail, MessageCircle, Phone } from 'lucide-react'
+import { SITE } from '../data/site.js'
 import { POLICIES } from '../data/pages.js'
 import { Logo } from './Header.jsx'
 import { useStore } from '../lib/store.js'
 
 export default function Footer() {
-  const [st] = useStore('settings')
+  const [st] = useStore('settings'), [cats] = useStore('categories'), [products] = useStore('products')
+  const shopCats = cats.filter((c) => products.some((p) => p.active && p.category === c.id)).slice(0, 5)
+  const h = 'mb-4 text-sm font-semibold uppercase tracking-wider text-white', a = 'transition hover:text-accent'
   return (
-    <footer className="mt-24 border-t border-white/10 bg-ink-900">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-4">
+    <footer className="mt-20 border-t border-white/10 bg-ink-900">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
         <div>
           <Logo />
-          <p className="mt-3 max-w-xs text-sm text-zinc-400">
-            {SITE.tagline} bằng nhựa PLA và PETG trên máy {SITE.printers.join(' và ')}.
-          </p>
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-zinc-400">{SITE.tagline} – làm cẩn thận từng lớp tại xưởng, giao hàng toàn quốc.</p>
         </div>
         <div>
-          <h4 className="mb-3 font-semibold text-white">Khám phá</h4>
-          <ul className="space-y-2 text-sm text-zinc-400">
-            {NAV.map((n) => <li key={n.to}><Link to={n.to} className="hover:text-accent">{n.label}</Link></li>)}
+          <h4 className={h}>Mua sắm</h4>
+          <ul className="space-y-2.5 text-sm text-zinc-400">
+            <li><Link to="/shop" className={a}>Tất cả sản phẩm</Link></li>
+            {shopCats.map((c) => <li key={c.id}><Link to={`/shop?cat=${c.id}`} className={a}>{c.label}</Link></li>)}
           </ul>
         </div>
         <div>
-          <h4 className="mb-3 font-semibold text-white">Hỗ trợ</h4>
-          <ul className="space-y-2 text-sm text-zinc-400">
-            <li><Link to="/tra-cuu" className="hover:text-accent">Tra cứu đơn hàng</Link></li><li><Link to="/faq" className="hover:text-accent">Câu hỏi thường gặp</Link></li>
-            {POLICIES.map((p) => <li key={p.slug}><Link to={`/chinh-sach/${p.slug}`} className="hover:text-accent">{p.title}</Link></li>)}
+          <h4 className={h}>Hỗ trợ</h4>
+          <ul className="space-y-2.5 text-sm text-zinc-400">
+            <li><Link to="/tra-cuu" className={a}>Tra cứu đơn hàng</Link></li>
+            <li><Link to="/faq" className={a}>Câu hỏi thường gặp</Link></li>
+            {POLICIES.map((p) => <li key={p.slug}><Link to={`/chinh-sach/${p.slug}`} className={a}>{p.title}</Link></li>)}
           </ul>
         </div>
         <div>
-          <h4 className="mb-3 font-semibold text-white">Liên hệ</h4>
-          <ul className="space-y-2 text-sm text-zinc-400">
-            <li>{st.phone}</li><li>{st.email}</li>
-            <li><a className="hover:text-accent" href={st.zalo || SITE.zalo} target="_blank" rel="noreferrer">Nhắn Zalo</a></li>
+          <h4 className={h}>Liên hệ</h4>
+          <ul className="space-y-3 text-sm text-zinc-400">
+            {st.phone && <li><a href={`tel:${st.phone.replace(/[^\d+]/g, '')}`} className={`flex items-center gap-2.5 ${a}`}><Phone size={16} className="text-accent" />{st.phone}</a></li>}
+            {st.email && <li><a href={`mailto:${st.email}`} className={`flex items-center gap-2.5 ${a}`}><Mail size={16} className="text-accent" />{st.email}</a></li>}
+            <li><a href={st.zalo || SITE.zalo} target="_blank" rel="noreferrer" className={`flex items-center gap-2.5 ${a}`}><MessageCircle size={16} className="text-accent" />Nhắn tin Zalo</a></li>
+            <li><Link to="/lien-he" className={a}>Gửi lời nhắn cho shop →</Link></li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/10 py-4 text-center text-xs text-zinc-500">
-        © {new Date().getFullYear()} {st.storeName}. Mọi quyền được bảo lưu.
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-5 text-xs text-zinc-500">
+          <span>© {new Date().getFullYear()} {st.storeName}. Mọi quyền được bảo lưu.</span>
+          <span className="flex gap-4"><Link to="/tin-tuc" className={a}>Tin tức</Link><Link to="/thu-vien" className={a}>Thư viện</Link></span>
+        </div>
       </div>
     </footer>
   )

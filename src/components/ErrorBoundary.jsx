@@ -13,7 +13,7 @@ export default class ErrorBoundary extends Component {
           <h1 className="font-display text-3xl font-bold text-white">Có lỗi xảy ra</h1>
           <p className="mt-3 text-zinc-400">Trang gặp sự cố ngoài ý muốn. Giỏ hàng của bạn vẫn được giữ. Hãy tải lại trang; nếu vẫn lỗi, nhắn Zalo cho xưởng để được hỗ trợ.</p>
           <div className="mt-6 flex justify-center gap-3">
-            <button onClick={() => location.reload()} className="rounded-xl bg-accent px-5 py-2.5 font-semibold text-ink-950">Tải lại trang</button>
+            <button onClick={() => location.reload()} className="rounded-xl bg-accent px-5 py-2.5 font-semibold text-onaccent">Tải lại trang</button>
             <a href="/" className="rounded-xl bg-white/10 px-5 py-2.5 font-semibold text-white">Về trang chủ</a>
           </div>
         </div>

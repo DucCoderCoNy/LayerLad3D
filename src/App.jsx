@@ -1,14 +1,10 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import Home from './pages/Home.jsx'
 import Shop from './pages/Shop.jsx'
 import ProductDetail from './pages/ProductDetail.jsx'
 import Checkout, { OrderDone } from './pages/Checkout.jsx'
-import Custom from './pages/Custom.jsx'
-import Keychain from './pages/Keychain.jsx'
-import Timetable from './pages/Timetable.jsx'
-import Design from './pages/Design.jsx'
 import Track from './pages/Track.jsx'
 import News, { Post } from './pages/News.jsx'
 import Gallery from './pages/Gallery.jsx'
@@ -62,10 +58,8 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path="shop" element={<Shop />} />
           <Route path="shop/:id" element={<ProductDetail />} />
-          <Route path="thiet-ke" element={<Design />} />
-          <Route path="thiet-ke/moc-khoa" element={<Keychain />} />
-          <Route path="thiet-ke/thoi-khoa-bieu" element={<Timetable />} />
-          <Route path="custom" element={<Custom />} />
+          {/* Trang "In theo file" và "Tự thiết kế" đã bỏ – link cũ chuyển về Cửa hàng */}
+          {['custom', 'thiet-ke', 'thiet-ke/*'].map((x) => <Route key={x} path={x} element={<Navigate to="/shop" replace />} />)}
           <Route path="checkout" element={<Checkout />} />
           <Route path="order/:id" element={<OrderDone />} />
           <Route path="tra-cuu" element={<Track />} />

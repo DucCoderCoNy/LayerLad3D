@@ -53,14 +53,14 @@ export default function StockQuick() {
       {s.kind === 'filament' && <>
         <section className="space-y-2 rounded-2xl border border-white/10 bg-ink-800 p-4">
           <p className="flex items-center gap-1.5 font-semibold text-white"><Scale size={18} />Cân lại cuộn</p>
-          <div className="flex overflow-hidden rounded-xl border border-white/10 text-sm">{[[true, `Cân cả cuộn (trừ vỏ ${tare}g)`], [false, 'Nhập gram nhựa']].map(([k, l]) => <button key={l} type="button" onClick={() => setGross(k)} className={`flex-1 px-2 py-2 ${gross === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-300'}`}>{l}</button>)}</div>
+          <div className="flex overflow-hidden rounded-xl border border-white/10 text-sm">{[[true, `Cân cả cuộn (trừ vỏ ${tare}g)`], [false, 'Nhập gram nhựa']].map(([k, l]) => <button key={l} type="button" onClick={() => setGross(k)} className={`flex-1 px-2 py-2 ${gross === k ? 'bg-accent font-semibold text-onaccent' : 'text-zinc-300'}`}>{l}</button>)}</div>
           <input type="number" inputMode="decimal" min="0" value={w} onChange={(e) => setW(e.target.value)} placeholder={gross ? 'Số cân được (g)' : 'Gram nhựa còn'} className={inpL} />
           {w !== '' && (() => { const net = Math.max(0, gross ? Number(w) - tare : Number(w)), d = Math.round(net - s.qty); return <p className="text-sm text-zinc-400">Nhựa còn <b className="text-white">{fmtG(net)}</b> · hệ thống đang ghi {fmtG(s.qty)} → {d === 0 ? 'khớp' : <b className={Math.abs(d) > 50 ? 'text-amber-300' : 'text-zinc-200'}>{d > 0 ? '+' : ''}{d} g{Math.abs(d) > 50 && ' (lệch nhiều)'}</b>}</p> })()}
-          <button type="button" disabled={w === ''} onClick={() => { setQty(Math.max(0, gross ? Number(w) - tare : Number(w)), 'Kiểm kho', 'Cân lại cuộn'); setW('') }} className={`${big} w-full bg-accent text-ink-950 disabled:opacity-40`}>Lưu số cân</button>
+          <button type="button" disabled={w === ''} onClick={() => { setQty(Math.max(0, gross ? Number(w) - tare : Number(w)), 'Kiểm kho', 'Cân lại cuộn'); setW('') }} className={`${big} w-full bg-accent text-onaccent disabled:opacity-40`}>Lưu số cân</button>
         </section>
         <section className="space-y-2 rounded-2xl border border-white/10 bg-ink-800 p-4">
           <p className="flex items-center gap-1.5 font-semibold text-white"><Printer size={18} />Lắp vào máy</p>
-          <div className="grid grid-cols-2 gap-2">{printers.filter((p) => p.active !== false).map((p) => <button key={p.id} type="button" onClick={() => mount(p.id)} className={`${big} ${on?.id === p.id ? 'bg-accent text-ink-950' : 'bg-white/10 text-white'}`}>{p.name}</button>)}</div>
+          <div className="grid grid-cols-2 gap-2">{printers.filter((p) => p.active !== false).map((p) => <button key={p.id} type="button" onClick={() => mount(p.id)} className={`${big} ${on?.id === p.id ? 'bg-accent text-onaccent' : 'bg-white/10 text-white'}`}>{p.name}</button>)}</div>
           {on && <button type="button" onClick={unmount} className="w-full py-2 text-sm text-zinc-400 underline">Gỡ khỏi {on.name}</button>}
           <p className="text-xs text-zinc-500">Máy nối LAN in xong sẽ tự trừ đúng cuộn đang lắp.</p>
         </section>
@@ -71,7 +71,7 @@ export default function StockQuick() {
         <p className="font-semibold text-white">Số lượng</p>
         <div className="flex items-center gap-2"><button type="button" onClick={() => setN(String(Math.max(1, (Number(n) || 1) - 1)))} className="rounded-xl bg-white/10 p-3 text-white" aria-label="Bớt"><Minus /></button><input type="number" inputMode="numeric" min="1" value={n} onChange={(e) => setN(e.target.value)} className={`${inpL} text-center`} aria-label="Số lượng" /><button type="button" onClick={() => setN(String((Number(n) || 0) + 1))} className="rounded-xl bg-white/10 p-3 text-white" aria-label="Thêm"><Plus /></button></div>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" disabled={s.qty <= 0} onClick={() => take(-1)} className={`${big} bg-accent text-ink-950 disabled:opacity-40`}><Minus size={18} />Lấy dùng</button>
+          <button type="button" disabled={s.qty <= 0} onClick={() => take(-1)} className={`${big} bg-accent text-onaccent disabled:opacity-40`}><Minus size={18} />Lấy dùng</button>
           <button type="button" onClick={() => take(1)} className={`${big} bg-white/10 text-white`}><Plus size={18} />Nhập thêm</button>
         </div>
         <p className="text-xs text-zinc-500">"Nhập thêm" ở đây chỉ cộng số lượng. Muốn ghi tiền mua vào Thu chi thì nhập ở trang Kho.</p>

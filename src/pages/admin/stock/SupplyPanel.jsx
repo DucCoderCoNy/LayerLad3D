@@ -17,13 +17,13 @@ export default function SupplyPanel({ sup, Actions, onAdd }) {
     <section aria-label="Vật tư" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 px-1">
         <h2 className="mr-2 font-display text-lg font-bold text-white">Tủ vật tư</h2>
-        <div className="flex overflow-hidden rounded-lg border border-white/10 text-sm" role="group" aria-label="Loại vật tư">{Object.entries(SUP_CAT).map(([k, l]) => <button key={k} type="button" onClick={() => { setTab(k); setGrp('all') }} className={`px-3 py-1.5 ${tab === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-300 hover:bg-white/10'}`}>{l} ({sup.filter((s) => catOf(s) === k).length})</button>)}</div>
+        <div className="flex overflow-hidden rounded-lg border border-white/10 text-sm" role="group" aria-label="Loại vật tư">{Object.entries(SUP_CAT).map(([k, l]) => <button key={k} type="button" onClick={() => { setTab(k); setGrp('all') }} className={`px-3 py-1.5 ${tab === k ? 'bg-accent font-semibold text-onaccent' : 'text-zinc-300 hover:bg-white/10'}`}>{l} ({sup.filter((s) => catOf(s) === k).length})</button>)}</div>
         {tab === 'pack' && <button type="button" onClick={() => setRules(true)} className={`${btn2} flex items-center gap-1 py-1.5`}><PackageCheck size={15} />Quy tắc đóng gói</button>}
         <div className="ml-auto w-52"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên / nhóm / vị trí…" aria-label="Tìm vật tư" className={inp} /></div>
         <button type="button" onClick={() => onAdd(tab)} className={`${btn2} flex items-center gap-1 py-1.5`}><Plus size={15} />Thêm</button>
       </div>
       <p className="px-1 text-xs text-zinc-500">{tab === 'pack' ? 'Hộp, túi zip, băng keo, tem, thiệp… Tự trừ khi đơn chuyển sang "Đang giao" theo Quy tắc đóng gói (hủy đơn / quay lại thì hoàn lại).' : 'Keo dán bàn, cồn, giấy nhám, đầu phun, ốc, nam châm… Bấm "Lấy 1" khi lấy dùng, hoặc quét tem QR trên hộp. Đầu phun / linh kiện thay khi bảo dưỡng máy thì chọn ngay trong phần ghi bảo dưỡng.'}</p>
-      {groups.length > 0 && <div className="flex flex-wrap gap-2 px-1">{[['all', 'Tất cả'], ...groups.map((g) => [g, g])].map(([k, l]) => <button key={k} type="button" onClick={() => setGrp(k)} className={`rounded-full px-3 py-1 text-xs ${grp === k ? 'bg-neon/90 font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}</div>}
+      {groups.length > 0 && <div className="flex flex-wrap gap-2 px-1">{[['all', 'Tất cả'], ...groups.map((g) => [g, g])].map(([k, l]) => <button key={k} type="button" onClick={() => setGrp(k)} className={`rounded-full px-3 py-1 text-xs ${grp === k ? 'bg-neon/90 font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}</div>}
       {msg && <p className="rounded-lg bg-emerald-500/15 px-3 py-2 text-sm text-emerald-300">{msg}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {shown.map((s) => { const pct = Math.min(1, s.qty / (s.min > 0 ? s.min * 3 : Math.max(s.qty, 1))); return (

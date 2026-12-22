@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 
 const SITE_NAME = 'LayerLab 3D'
-const DEFAULT_TITLE = 'LayerLab 3D – In 3D theo yêu cầu, móc khóa & thời khóa biểu module'
-const DEFAULT_DESC = 'LayerLab 3D: in 3D FDM theo yêu cầu, móc khóa tên cá nhân hóa, thời khóa biểu module. Báo giá ngay, giao toàn quốc.'
+const DEFAULT_TITLE = 'LayerLab 3D – Đồ dùng & quà tặng in 3D'
+const DEFAULT_DESC = 'LayerLab 3D: đồ dùng và quà tặng in 3D từ nhựa PLA, PETG. Nhiều mẫu, nhiều màu, giao toàn quốc.'
 
 const setMeta = (attr, key, content) => {
   if (content == null) return

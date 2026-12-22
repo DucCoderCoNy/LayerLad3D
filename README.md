@@ -7,9 +7,9 @@ npm run build
 ```
 
 ## Tính năng
-**Khách:** cửa hàng + danh mục (phân trang, URL có slug, nhiều ảnh, chọn màu), giỏ hàng, thanh toán COD / VietQR, phí ship theo khu vực, **tùy biến móc khóa** (xem trước), **thời khóa biểu module**, **In theo yêu cầu**: tải STL/3MF (tự đọc thể tích, kích thước, ước tính gram + giờ in + giá; chọn PLA/PETG/ABS, màu, layer height, infill, số lượng; thêm vào giỏ cùng sản phẩm khác; file lưu vào Supabase Storage gắn với đơn), **tra cứu đơn** (mã đơn + SĐT), tin tức, thư viện ảnh + đánh giá, FAQ, chính sách, liên hệ, nút Zalo/Messenger/gọi nổi.
+**Khách:** giao diện **sáng / tối** (nút mặt trời/mặt trăng ở đầu trang, mặc định theo cài đặt máy khách, nhớ lựa chọn; trang Admin cũng có nút này), trang chủ (ảnh sản phẩm nổi bật, danh mục, lợi ích khi mua), cửa hàng + danh mục (tìm, lọc, sắp xếp, phân trang, URL có slug), **trang sản phẩm**: nhiều ảnh mô tả (bấm chuyển ảnh), **phân loại hàng** (vd Cỡ nhỏ / Cỡ lớn – mỗi loại giá, tồn kho, ảnh riêng; loại hết hàng bị gạch), chọn màu, số lượng, Thêm vào giỏ / Mua ngay, **Mô tả sản phẩm** + bảng **Thông số** (sửa trong Admin → Sản phẩm), giỏ hàng, thanh toán COD / VietQR, phí ship theo khu vực, **tra cứu đơn bằng số điện thoại đặt hàng** (hiện 20 đơn gần nhất; tên, SĐT, địa chỉ bị che bớt), tin tức, thư viện ảnh + đánh giá, FAQ, chính sách, liên hệ, nút Zalo/Messenger/gọi nổi. (Đã bỏ trang In theo file và Tự thiết kế; link cũ tự chuyển về Cửa hàng.)
 
-**Admin (`/admin`):** **Tổng quan** (doanh thu, chi phí, lợi nhuận, số đơn, đơn đang xử lý, lọc theo ngày/tháng/khoảng tùy chọn), sản phẩm (nhiều ảnh, slug, màu theo sản phẩm, lượng nhựa/sp), danh mục, **màu nhựa** (thêm/sửa/xóa), đơn hàng (Mới → Đã xác nhận → Đang chuẩn bị → Đang in → Hoàn thiện → Đang giao → Hoàn thành; **trạng thái thanh toán tách riêng**; lọc theo ngày; tải file STL/3MF khách gửi; mã vận đơn; hủy đơn tự hoàn kho; **hoàn thành đơn tự trừ nhựa**; in phiếu giao/PDF; xuất Excel), **khách hàng** (lịch sử, tổng đã mua, ghi chú), **máy in** + **hàng đợi theo máy** + **lịch in dạng tháng**, kho nhựa (loại/màu/gram, cảnh báo sắp hết), thu chi, giá vốn, báo cáo tháng, bài viết, thư viện & đánh giá, người dùng, cài đặt (có hệ số giá in theo vật liệu/layer).
+**Admin (`/admin`):** **Tổng quan** (doanh thu, chi phí, lợi nhuận, số đơn, đơn đang xử lý, lọc theo ngày/tháng/khoảng tùy chọn), sản phẩm (nhiều ảnh, slug, màu theo sản phẩm, **phân loại hàng giá + tồn kho riêng**, mô tả ngắn + mô tả chi tiết + thông số, lượng nhựa/sp), danh mục, **màu nhựa** (thêm/sửa/xóa), đơn hàng (Mới → Đã xác nhận → Đang chuẩn bị → Đang in → Hoàn thiện → Đang giao → Hoàn thành; **trạng thái thanh toán tách riêng**; lọc theo ngày; tải file STL/3MF khách gửi; mã vận đơn; hủy đơn tự hoàn kho; **hoàn thành đơn tự trừ nhựa**; in phiếu giao/PDF; xuất Excel), **khách hàng** (lịch sử, tổng đã mua, ghi chú), **máy in** + **hàng đợi theo máy** + **lịch in dạng tháng**, kho nhựa (loại/màu/gram, cảnh báo sắp hết), thu chi, giá vốn, báo cáo tháng, bài viết, thư viện & đánh giá, người dùng, cài đặt (có hệ số giá in theo vật liệu/layer).
 
 ## Chế độ 1 máy (demo)
 Không có file `.env` -> dữ liệu lưu trong trình duyệt. Admin mặc định: `admin@layerlab3d.vn` / `admin123`.
@@ -93,13 +93,14 @@ Chế độ local lưu ảnh ngay trong trình duyệt nên luôn chạy; bản 
 
 ## Giới hạn cần biết (ghi rõ để khỏi hiểu nhầm)
 - **Giá in theo yêu cầu chỉ là ước tính**: thể tích đọc từ file, thời gian in dựa trên công thức, không phải slicer. Server tính lại giá từ gram/giờ khách gửi nhưng *không tự kiểm chứng được gram/giờ*, nên admin phải kiểm tra file trước khi in (đơn đã ghi "giá ước tính").
-- Khách chưa đăng nhập vẫn tải được file STL/3MF (tối đa 50MB, chỉ đuôi .stl/.3mf, đường dẫn đúng dạng) để đặt hàng; file bỏ dở trong giỏ không tự xóa. Dùng hàm admin `list_orphan_uploads(7)` để xem file mồ côi và xóa trong Supabase Storage.
+- Phân loại hàng và tra cứu bằng số điện thoại cần chạy `supabase/migrations/010_variants_track_phone.sql` trên Supabase; máy chủ tính giá theo đúng loại khách chọn và từ chối món tùy biến cũ (móc khóa, thời khóa biểu, in theo file).
+- Ai biết số điện thoại của khách thì tra được đơn của số đó, nên tên, số điện thoại và địa chỉ luôn bị che bớt.
 - Trừ nhựa tự động cần mỗi cuộn trong Kho nhựa có **loại nhựa + màu**, và sản phẩm thường cần khai báo "nhựa/1 sản phẩm"; không khớp cuộn nào thì hệ thống báo thiếu chứ không tự trừ bậy.
 - Thanh toán MoMo/VNPay và ship GHN/GHTK: đã chừa chỗ trong `src/lib/payments.js` (hướng dẫn tích hợp ở đầu file) nhưng **chưa nối**.
 
 ## Việc cần làm trước khi mở bán
 - Sửa nội dung **chính sách** và **FAQ** trong `src/data/pages.js` cho đúng thực tế (đang là nội dung mẫu).
-- Điền Zalo/Messenger/địa chỉ, giá móc khóa/thời khóa biểu, phí ship theo khu vực ở Admin -> Cài đặt.
+- Điền Zalo/Messenger/địa chỉ, phí ship theo khu vực ở Admin -> Cài đặt.
 - Bài viết mẫu ở Tin tức: đọc lại, chỉnh theo khả năng máy của xưởng (đặc biệt phần ABS).
 
 ## Đưa lên mạng

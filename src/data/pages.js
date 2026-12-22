@@ -39,11 +39,8 @@ Khi nhận hàng nên quay video mở hộp để thuận tiện xử lý nếu 
 
 export const FAQ = [
   ['Mất bao lâu để nhận được hàng?', 'Sản phẩm có sẵn gửi trong 1–2 ngày. Hàng tùy biến thường 2–5 ngày tùy số lượng và độ phức tạp; thời gian cụ thể được báo khi xác nhận đơn.'],
-  ['Tôi chưa có file 3D thì sao?', 'Bạn vẫn gửi yêu cầu được: tích chọn "cần hỗ trợ thiết kế" và mô tả món đồ (kèm kích thước, ảnh tham khảo). Xưởng sẽ báo giá thiết kế.'],
-  ['Giá in theo yêu cầu được tính thế nào?', 'Dựa trên lượng nhựa (gram) và thời gian in, cộng phí thiết kế nếu có. Trang báo giá cho giá ước tính; giá chính thức được chốt sau khi xưởng kiểm tra file.'],
   ['PLA, PETG, ABS khác nhau thế nào?', 'PLA dễ in và nhiều màu; PETG dai và chịu nhiệt tốt hơn; ABS chịu nhiệt cao nhưng khó in. Xem thêm ở mục Tin tức.'],
-  ['Móc khóa in tiếng Việt có dấu được không?', 'Được. Bạn nhập tên có dấu trong trang tùy biến móc khóa, xưởng sẽ in đúng chữ bạn nhập.'],
   ['Thanh toán bằng cách nào?', 'COD (trả khi nhận hàng) hoặc chuyển khoản qua mã QR hiển thị sau khi đặt đơn. Nội dung chuyển khoản là mã đơn.'],
-  ['Làm sao kiểm tra tình trạng đơn?', 'Vào trang Tra cứu đơn, nhập mã đơn và số điện thoại đã đặt hàng.'],
+  ['Làm sao kiểm tra tình trạng đơn?', 'Vào trang Tra cứu đơn và nhập số điện thoại bạn dùng khi đặt hàng để xem các đơn gần đây.'],
   ['Đặt số lượng lớn (lớp, CLB, quà tặng) có giảm giá không?', 'Có, nhắn Zalo hoặc gửi yêu cầu báo giá kèm số lượng để được giá tốt hơn.'],
 ]

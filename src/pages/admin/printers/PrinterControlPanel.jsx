@@ -37,10 +37,10 @@ export default function PrinterControlPanel({ f, onSetState, onStartNext, onFini
         <p className="text-xs text-zinc-500">"Tạm dừng" và "Lỗi" luôn hiện lên kệ kể cả khi máy đang có đơn in. Chọn "Sẵn sàng" để bỏ.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {run ? <>
-            <button type="button" onClick={() => onFinish(run.o)} className="rounded-lg bg-emerald-500 px-3 py-2.5 text-sm font-semibold text-ink-950">✓ In xong: {run.o.name.slice(0, 24)}</button>
+            <button type="button" onClick={() => onFinish(run.o)} className="rounded-lg bg-emerald-500 px-3 py-2.5 text-sm font-semibold text-onaccent">✓ In xong: {run.o.name.slice(0, 24)}</button>
             <button type="button" onClick={() => onWaste({ order: run.o.id, printer: p.id })} className="rounded-lg border border-red-500/40 px-3 py-2.5 text-sm text-red-300">Báo in lỗi</button>
           </> : <>
-            <button type="button" disabled={!queue.length || state === 'error' || state === 'offline'} onClick={() => onStartNext(queue[0].o)} className="rounded-lg bg-accent px-3 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-40">{queue.length ? `▶ Bắt đầu in: ${queue[0].o.name.slice(0, 22)}` : 'Không có đơn chờ in'}</button>
+            <button type="button" disabled={!queue.length || state === 'error' || state === 'offline'} onClick={() => onStartNext(queue[0].o)} className="rounded-lg bg-accent px-3 py-2.5 text-sm font-semibold text-onaccent disabled:opacity-40">{queue.length ? `▶ Bắt đầu in: ${queue[0].o.name.slice(0, 22)}` : 'Không có đơn chờ in'}</button>
             <button type="button" onClick={() => onWaste({ printer: p.id })} className="rounded-lg border border-white/15 px-3 py-2.5 text-sm text-zinc-300">Báo in lỗi / in thử hỏng</button>
           </>}
         </div>

@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { useTitle } from '../lib/seo.js'
 import { useLoaded, useStore } from '../lib/store.js'
+import { minPrice } from '../lib/product.js'
 import ProductCard from '../components/ProductCard.jsx'
-import { inp } from '../components/ui.jsx'
 
 const PAGE = 12
+const SORTS = [['', 'Nổi bật'], ['asc', 'Giá thấp → cao'], ['desc', 'Giá cao → thấp'], ['name', 'Tên A → Z']]
 
 /** Cửa hàng: lọc danh mục, tìm kiếm, sắp xếp, phân trang. Trạng thái nằm trên URL (?cat=&q=&sort=&page=) nên chia sẻ/quay lại được. */
 export default function Shop() {
@@ -14,42 +15,53 @@ export default function Shop() {
   const [sp, setSp] = useSearchParams()
   const cat = sp.get('cat') || 'all', q = sp.get('q') || '', sort = sp.get('sort') || '', page = Math.max(1, +sp.get('page') || 1)
   const activeCat = cats.find((c) => c.id === cat)
-  useTitle(activeCat ? activeCat.label : 'Cửa hàng', 'Móc khóa, thời khóa biểu module, clicker và đồ dùng in 3D.')
+  useTitle(activeCat ? activeCat.label : 'Cửa hàng', 'Đồ dùng, quà tặng in 3D nhiều mẫu, nhiều màu tại LayerLab 3D.')
   const loaded = useLoaded()
   const upd = (k, v) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); if (k !== 'page') n.delete('page'); setSp(n, { replace: true }) }
 
+  const active = useMemo(() => products.filter((p) => p.active), [products])
   const list = useMemo(() => {
     const ql = q.trim().toLowerCase()
-    let l = products.filter((p) => p.active && (cat === 'all' || p.category === cat) && (!ql || p.name.toLowerCase().includes(ql)))
-    if (sort) l = [...l].sort((a, b) => (sort === 'asc' ? a.price - b.price : b.price - a.price))
+    let l = active.filter((p) => (cat === 'all' || p.category === cat) && (!ql || p.name.toLowerCase().includes(ql)))
+    if (sort === 'asc' || sort === 'desc') l = [...l].sort((a, b) => (sort === 'asc' ? 1 : -1) * (minPrice(a) - minPrice(b)))
+    else if (sort === 'name') l = [...l].sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+    else l = [...l].sort((a, b) => (b.stock > 0) - (a.stock > 0) || !!b.hot - !!a.hot) // còn hàng + bán chạy lên trước
     return l
-  }, [products, cat, q, sort])
+  }, [active, cat, q, sort])
   const pages = Math.max(1, Math.ceil(list.length / PAGE)), cur = Math.min(page, pages), shown = list.slice((cur - 1) * PAGE, cur * PAGE)
-  const CATEGORIES = [{ id: 'all', label: 'Tất cả' }, ...cats]
+  const count = (id) => active.filter((p) => id === 'all' || p.category === id).length
+  const tabs = [{ id: 'all', label: 'Tất cả' }, ...cats.filter((c) => count(c.id) > 0)]
+  const chip = (on) => `whitespace-nowrap rounded-full border px-4 py-2 text-sm transition ${on ? 'border-accent bg-accent font-semibold text-onaccent' : 'border-white/10 text-zinc-300 hover:border-white/30 hover:text-white'}`
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12">
-      <h1 className="font-display text-4xl font-bold text-white">{activeCat ? activeCat.label : 'Cửa hàng'}</h1>
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        {CATEGORIES.map((c) => (
-          <button key={c.id} onClick={() => upd('cat', c.id === 'all' ? '' : c.id)}
-            className={`rounded-full px-4 py-2 text-sm transition ${cat === c.id ? 'bg-accent font-semibold text-ink-950' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{c.label}</button>
-        ))}
-        <div className="relative ml-auto w-full sm:w-64">
-          <Search size={16} className="absolute left-3 top-3 text-zinc-500" />
-          <input value={q} onChange={(e) => upd('q', e.target.value)} placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm" className={`${inp} pl-9`} />
+    <div className="mx-auto max-w-6xl px-5 py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-white md:text-4xl">{activeCat ? activeCat.label : 'Cửa hàng'}</h1>
+          <p className="mt-1 text-sm text-zinc-500">{loaded ? `${list.length} sản phẩm` : '\u00a0'}{q && <> cho “<b className="text-zinc-300">{q}</b>”</>}</p>
         </div>
-        <select value={sort} onChange={(e) => upd('sort', e.target.value)} aria-label="Sắp xếp" className={`${inp} w-auto`}>
-          <option value="">Mặc định</option><option value="asc">Giá tăng dần</option><option value="desc">Giá giảm dần</option>
-        </select>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <div className="relative flex-1 sm:w-64">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+            <input value={q} onChange={(e) => upd('q', e.target.value)} placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm" className="h-10 w-full rounded-xl border border-white/10 bg-ink-900 pl-9 pr-9 text-sm text-white outline-none focus:border-accent" />
+            {q && <button onClick={() => upd('q', '')} aria-label="Xóa từ khóa" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-white"><X size={15} /></button>}
+          </div>
+          <select value={sort} onChange={(e) => upd('sort', e.target.value)} aria-label="Sắp xếp" className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-sm text-white outline-none focus:border-accent">
+            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </div>
       </div>
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+      <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1">
+        {tabs.map((c) => <button key={c.id} onClick={() => upd('cat', c.id === 'all' ? '' : c.id)} className={chip(cat === c.id)}>{c.label} <span className="opacity-60">{count(c.id)}</span></button>)}
+      </div>
+      <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">{shown.map((p) => <ProductCard key={p.id} p={p} />)}</div>
       {!loaded && <p className="py-20 text-center text-zinc-500">Đang tải sản phẩm…</p>}
-      {loaded && list.length === 0 && <p className="py-20 text-center text-zinc-500">Không tìm thấy sản phẩm phù hợp.</p>}
+      {loaded && list.length === 0 && <div className="py-20 text-center text-zinc-500"><p>Không tìm thấy sản phẩm phù hợp.</p>{(q || cat !== 'all') && <button onClick={() => setSp({}, { replace: true })} className="mt-3 text-sm text-accent hover:underline">Xem tất cả sản phẩm</button>}</div>}
       {pages > 1 && (
-        <nav className="mt-10 flex items-center justify-center gap-2" aria-label="Phân trang">
-          <button disabled={cur <= 1} onClick={() => upd('page', cur - 1)} className="rounded-lg bg-white/10 px-3 py-2 text-sm disabled:opacity-40">‹ Trước</button>
-          <span className="px-3 text-sm text-zinc-400">Trang {cur}/{pages}</span>
-          <button disabled={cur >= pages} onClick={() => upd('page', cur + 1)} className="rounded-lg bg-white/10 px-3 py-2 text-sm disabled:opacity-40">Sau ›</button>
+        <nav className="mt-10 flex items-center justify-center gap-1.5" aria-label="Phân trang">
+          <button disabled={cur <= 1} onClick={() => upd('page', cur - 1)} className="h-10 rounded-xl border border-white/10 px-3 text-sm text-zinc-300 hover:text-white disabled:opacity-40">‹ Trước</button>
+          {Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - cur) <= 1).map((n, i, a) => <span key={n} className="flex items-center gap-1.5">{i > 0 && n - a[i - 1] > 1 && <span className="text-zinc-600">…</span>}
+            <button onClick={() => upd('page', n)} aria-current={n === cur ? 'page' : undefined} className={`h-10 min-w-10 rounded-xl px-3 text-sm ${n === cur ? 'bg-accent font-semibold text-onaccent' : 'border border-white/10 text-zinc-300 hover:text-white'}`}>{n}</button></span>)}
+          <button disabled={cur >= pages} onClick={() => upd('page', cur + 1)} className="h-10 rounded-xl border border-white/10 px-3 text-sm text-zinc-300 hover:text-white disabled:opacity-40">Sau ›</button>
         </nav>)}
     </div>
   )

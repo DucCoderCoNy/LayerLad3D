@@ -1,0 +1,66 @@
+# Cầu nối máy in – LayerLab 3D
+
+Đây là chương trình nhỏ chạy trên **máy tính ở xưởng** (máy này phải dùng chung wifi/mạng với các máy in).
+
+Cách hoạt động:
+
+1. Chương trình đọc số liệu của từng máy in qua mạng nội bộ (LAN).
+2. Rồi gửi số liệu đó lên web.
+3. Trang **/admin → Xưởng in → Máy in** hiện **số thật**: trạng thái, % tiến độ, thời gian còn lại, lớp đang in, nhiệt độ đầu phun/bàn, quạt, nhựa đang lắp.
+
+> Cầu nối **chỉ đọc** số liệu, **không gửi lệnh** nào tới máy in. Máy in vẫn in bình thường kể cả khi cầu nối tắt.
+
+## Máy hỗ trợ
+
+| Loại máy | Cần nhập trên web | Ghi chú |
+|---|---|---|
+| Bambu Lab (A1, A1 Mini, P1, X1) | IP + **Access Code** | Access Code và IP xem trên màn hình máy: Cài đặt → WLAN |
+| Anycubic (Kobra X, Kobra 3, S1) | IP | Phải **bật LAN Mode** trên máy: Cài đặt → Mạng |
+| Creality (SparkX i7, K1, K2…) | IP | |
+| Máy chạy Klipper (Mainsail / Fluidd) | IP | |
+
+Chỉ cần nhập IP là cầu nối **tự nhận ra loại máy**.
+
+## Cài đặt (làm 1 lần, khoảng 5 phút)
+
+1. **Cài Node.js** trên máy tính xưởng: vào https://nodejs.org, tải bản **LTS**, cài như phần mềm bình thường (cứ bấm Next).
+2. **Chép cả thư mục `cau-noi-may-in`** sang máy tính xưởng, đặt ở chỗ cố định, ví dụ `C:\LayerLab3D\cau-noi-may-in`. Nếu máy tính xưởng cũng là máy đang có code web thì không cần chép.
+3. **Bấm đúp `cai-dat.bat`**. Chương trình sẽ hỏi 4 thứ:
+   - **Địa chỉ Supabase** và **khoá anon**: lấy ở Vercel → Project → Settings → Environment Variables. Đó là 2 dòng `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY`.
+   - **Email và mật khẩu** của tài khoản **admin** (tài khoản bạn dùng để đăng nhập /admin).
+   - Hỏi có cho **tự chạy khi bật máy tính** không: gõ `c` (có).
+4. **Bấm đúp `chay-an.vbs`** để chạy ngay. Chương trình chạy ẩn, không hiện cửa sổ.
+
+Thông tin đăng nhập được lưu trong file `config.json`, **chỉ nằm trên máy tính xưởng**. File này không đưa lên GitHub.
+
+## Thêm máy in
+
+Trên web: **Máy in → bấm vào máy → "Sửa thông số / ảnh máy" → mục "Kết nối LAN"**, nhập IP (và Access Code nếu là máy Bambu), rồi bấm **Lưu**.
+
+Khoảng 30 giây sau, cầu nối tự thấy máy mới, không cần làm gì trên máy tính xưởng.
+
+Mẹo: vào trang cài đặt modem/router, **đặt IP cố định** cho từng máy in. Nếu không, IP có thể đổi sau khi tắt bật modem.
+
+## Các file
+
+| File | Dùng để |
+|---|---|
+| `cai-dat.bat` | Cài đặt / sửa thông tin đăng nhập / bật–tắt tự chạy |
+| `chay-an.vbs` | Chạy cầu nối ẩn (dùng hằng ngày) |
+| `chay-cau-noi.bat` | Chạy có cửa sổ để xem nhật ký (đóng cửa sổ = tắt cầu nối) |
+| `dung-cau-noi.bat` | Tắt cầu nối đang chạy ẩn |
+| `thu-may.bat` | Thử kết nối 1 máy in theo IP (không cần web): xem cầu nối đọc được gì |
+| `nhat-ky.txt` | Nhật ký hoạt động |
+| `debug/` | Số liệu gốc của từng máy (gửi cho người hỗ trợ khi có máy đọc sai) |
+
+Xem nhanh trạng thái trên máy tính xưởng: mở trình duyệt vào **http://localhost:47913**
+
+## Khi có trục trặc
+
+- **Web ghi "Cầu nối ở xưởng đang tắt"**: máy tính xưởng đang tắt, hoặc cầu nối chưa chạy. Bấm đúp `chay-an.vbs`.
+- **"Không liên lạc được với máy"**: máy in đang tắt, sai IP, hoặc máy tính xưởng không cùng mạng với máy in.
+- **Bambu: "sai mã truy cập"**: Access Code đổi mỗi khi bấm làm mới trên máy, nên nhập lại mã mới. Nếu mã đúng mà vẫn bị từ chối, trên máy hãy bật **LAN Only Mode** và **Developer Mode** (Cài đặt → WLAN). Một số firmware Bambu mới chỉ cho phần mềm ngoài kết nối khi bật 2 chế độ này.
+- **Anycubic: "chế độ Cloud"**: bật **LAN Mode** trên màn hình máy.
+- **Số liệu hiện sai hoặc thiếu** (thường gặp ở dòng máy mới): gửi file trong thư mục `debug/` để chỉnh bộ đọc.
+
+Giao thức của Anycubic LAN và Creality là do cộng đồng tự tìm hiểu, không phải tài liệu chính thức của hãng. Cập nhật firmware máy in có thể làm thay đổi cách đọc.

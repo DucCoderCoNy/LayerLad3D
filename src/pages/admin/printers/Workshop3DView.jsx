@@ -25,7 +25,7 @@ function WsPrinter({ f, colors, rack, selected, hovered, onHover, onSelect }) {
   const s = STATE[f.state], model = modelFor(f.p), printing = f.state === 'printing', pct = f.prog?.pct || 0, pos = posOf(f.p, rack), glow = selected || hovered
   return (
     <group onClick={(e) => { e.stopPropagation(); onSelect(f.p.id) }} onPointerOver={(e) => { e.stopPropagation(); onHover(f.p.id); document.body.style.cursor = 'pointer' }} onPointerOut={() => { onHover(null); document.body.style.cursor = '' }}>
-      {model ? <PrinterModel id={model.id} state={f.state} pct={pct} hex={s.hex} spool={spoolHex(f.run?.o, colors)} size={PSIZE} /> : <>
+      {model ? <PrinterModel id={model.id} state={f.state} pct={pct} hex={s.hex} spool={spoolHex(f.run?.o, colors)} live={f.conn.t} size={PSIZE} /> : <>
         <mesh position={[0, 0.1, 0]}><boxGeometry args={[1.5, 0.2, 1.2]} /><meshStandardMaterial color="#e5e7eb" roughness={0.4} /></mesh>
         {[-0.68, 0.68].map((x) => <mesh key={x} position={[x, 0.75, -0.3]}><boxGeometry args={[0.12, 1.3, 0.12]} /><meshStandardMaterial color="#cbd5e1" metalness={0.5} roughness={0.3} /></mesh>)}
         <mesh position={[0, 1.4, -0.3]}><boxGeometry args={[1.48, 0.1, 0.14]} /><meshStandardMaterial color="#cbd5e1" metalness={0.5} roughness={0.3} /></mesh>

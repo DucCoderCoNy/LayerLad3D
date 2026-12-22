@@ -14,6 +14,7 @@ const PrinterModel3D = lazy(() => import('./PrinterModel3D.jsx')) // chỉ tải
 import PrinterCamera from './PrinterCamera.jsx'
 import PrinterControlPanel from './PrinterControlPanel.jsx'
 import PrinterTelemetry from './PrinterTelemetry.jsx'
+import { LiveJob, LiveTemps, isBusy } from './PrinterLive.jsx'
 
 const TABS = [['overview', 'Tổng quan'], ['camera', 'Camera'], ['control', 'Điều khiển'], ['telemetry', 'Thông số'], ['history', 'Lịch sử'], ['maint', 'Bảo dưỡng']]
 const box = 'rounded-xl border border-white/10 bg-ink-900 p-3'
@@ -40,7 +41,7 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
             <h2 className="truncate font-display text-xl font-bold text-white">{p.name}</h2>
             <p className="truncate text-xs text-zinc-500">{[p.brand, p.model].filter(Boolean).join(' · ') || 'Chưa ghi hãng / model'}{pos && ` · Tầng ${levelLabel(pos.row, rack)}, ô ${pos.slot + 1}`}</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]"><span className={`rounded-full px-2 py-0.5 font-medium ${s.chip}`}>● {s.label}</span>
-              <span className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-zinc-400" title={conn.note}>{conn.online ? <Wifi size={11} /> : <WifiOff size={11} />}{conn.label} · LAN chưa kết nối</span></div>
+              <span className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-zinc-400" title={conn.note}>{conn.online ? <Wifi size={11} className="text-emerald-400" /> : <WifiOff size={11} />}{conn.label} · {conn.online ? 'đã kết nối' : conn.mode === 'lan' ? 'chưa có số liệu' : 'chưa nhập IP'}</span></div>
           </div>
           <button type="button" onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><X size={20} /></button>
         </header>
@@ -49,13 +50,21 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
           {tab === 'overview' && <>
-            <Photo p={p} state={state} spool={spoolHex(run?.o, colors)} pct={prog?.pct} onChange={actions.setImage} />
+            <Photo p={p} state={state} spool={spoolHex(run?.o, colors)} pct={prog?.pct} live={conn.t} onChange={actions.setImage} />
+            {conn.t && <div className={`${box} space-y-1.5 border-emerald-500/30 text-xs`}>
+              <p className="flex justify-between gap-2 text-[11px] font-semibold text-emerald-300"><span>● Số liệu thật từ máy</span><span className="font-normal text-zinc-500">{new Date(conn.t.at).toLocaleTimeString('vi-VN')}</span></p>
+              {isBusy(conn.t) ? <LiveJob t={conn.t} name={run?.o.name} big /> : <p className="text-zinc-400">Máy báo: {conn.t.st === 'finished' ? 'in xong, đang rảnh' : conn.t.st === 'error' ? 'lỗi' : 'đang rảnh'}</p>}
+              {conn.t.code && <p className="text-red-300">⚠ {conn.t.code}</p>}
+              <LiveTemps t={conn.t} className="text-zinc-300" />
+            </div>}
+            {!conn.t && conn.mode === 'lan' && <p className={`${box} text-xs text-amber-200`}>Đã nhập IP {p.ip} nhưng chưa có số liệu: {conn.note}</p>}
             {run ? <div className={`${box} space-y-2`}>
               <div className="flex justify-between gap-2"><b className="text-white">▶ {run.o.name}</b><Link to={`/admin/workshop?open=${run.o.id}`} className="shrink-0 text-xs text-accent">Mở đơn</Link></div>
               <p className="text-xs text-zinc-400">{run.o.cust}{run.o.colors && ` · ${run.o.colors}`} · {run.o.g}g · {run.o.h} giờ</p>
-              <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className={`h-full ${prog.over ? 'bg-red-400' : 'bg-accent'}`} style={{ width: `${Math.round(prog.pct * 100)}%` }} /></div>
+              {!prog.live && <><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className={`h-full ${prog.over ? 'bg-red-400' : 'bg-accent'}`} style={{ width: `${Math.round(prog.pct * 100)}%` }} /></div>
               <p className={`text-xs ${prog.over ? 'text-red-300' : 'text-zinc-400'}`}>{Math.round(prog.pct * 100)}% · bắt đầu {fmtDT(run.s)} · {prog.over ? 'đã quá giờ dự kiến – kiểm tra máy hoặc bấm "In xong"' : `dự kiến xong ${fmtDT(run.e)} (còn khoảng ${fmtLeft(prog.left)})`}</p>
-              <p className="text-[11px] text-zinc-600">Ước tính theo lịch (giờ bấm “Đang in” + số giờ in của đơn), không phải số đọc từ máy.</p>
+              <p className="text-[11px] text-zinc-600">Ước tính theo lịch (giờ bấm “Đang in” + số giờ in của đơn), không phải số đọc từ máy.</p></>}
+              {prog.live && <p className="text-xs text-zinc-400">Bắt đầu {fmtDT(run.s)} · tiến độ thật xem ở khung phía trên</p>}
             </div> : <p className={`${box} text-zinc-400`}>Không có đơn đang in.</p>}
             <div className={box}><p className="mb-2 text-xs font-semibold text-zinc-300">Hàng đợi ({queue.length})</p>
               {queue.length ? <ul className="space-y-1 text-xs">{queue.slice(0, 5).map((x) => <li key={x.o.id} className="flex justify-between gap-2"><span className="truncate text-zinc-300">{x.o.name} · {x.o.cust}</span><span className={`shrink-0 ${x.late ? 'text-red-300' : 'text-zinc-500'}`}>{fmtDT(x.s)}{x.late && ' · trễ hạn'}</span></li>)}</ul> : <p className="text-xs text-zinc-500">Trống</p>}</div>
@@ -65,7 +74,7 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
           </>}
           {tab === 'camera' && <PrinterCamera f={f} />}
           {tab === 'control' && <PrinterControlPanel f={f} onSetState={actions.setState} onStartNext={actions.startNext} onFinish={actions.finish} onWaste={actions.waste} />}
-          {tab === 'telemetry' && <PrinterTelemetry f={f} />}
+          {tab === 'telemetry' && <PrinterTelemetry f={f} onEdit={() => actions.openProfile('spec')} />}
           {tab === 'history' && <History history={history} waste={waste} />}
           {tab === 'maint' && <>
             <div className={`${box} space-y-2`}>
@@ -88,7 +97,7 @@ export default function PrinterDetailPanel({ f, rack, colors, modalOpen, onClose
 }
 
 /** Ảnh máy: đổi ảnh (JPG/PNG/WebP, tự thu nhỏ) hoặc xoá ảnh để quay về hình vẽ. Ảnh này dùng cho thẻ máy, kệ và panel. */
-function Photo({ p, state, spool, pct, onChange }) {
+function Photo({ p, state, spool, pct, live, onChange }) {
   const model = modelFor(p), [show3d, setShow3d] = useState(true), [busy, setBusy] = useState(false), [err, setErr] = useState('')
   const pick = async (e) => {
     const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
@@ -103,12 +112,12 @@ function Photo({ p, state, spool, pct, onChange }) {
         <button key={l} type="button" onClick={() => setShow3d(v)} className={`rounded-lg px-3 py-1 ${show3d === v ? 'bg-white/10 font-semibold text-white' : 'text-zinc-500 hover:text-white'}`}>{l}</button>))}</div>}
       {model && show3d ? <div className="h-72 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-b from-zinc-700/40 to-ink-950">
         <Suspense fallback={<p className="grid h-full place-items-center text-xs text-zinc-500">Đang tải mô hình 3D…</p>}>
-          <PrinterModel3D id={model.id} state={state} pct={pct || 0} hex={STATE[state].hex} spool={spool} /></Suspense></div>
+          <PrinterModel3D id={model.id} state={state} pct={pct || 0} hex={STATE[state].hex} spool={spool} live={live} /></Suspense></div>
       : <div className="relative mx-auto h-44 w-60">
         <PrinterArt image={p.image} state={state} spool={spool} pct={pct} />
         {busy && <div className="absolute inset-0 grid place-items-center rounded-xl bg-ink-950/70 text-xs text-zinc-300">Đang tải ảnh…</div>}
       </div>}
-      {model && show3d && <p className="text-center text-[11px] text-zinc-600">Mô hình {model.label} · chuyển động theo trạng thái, tiến độ là ước tính</p>}
+      {model && show3d && <p className="text-center text-[11px] text-zinc-600">Mô hình {model.label} · chuyển động theo trạng thái, {live ? 'tiến độ và nhiệt độ là số thật từ máy' : 'tiến độ là ước tính'}</p>}
       <div className="flex justify-center gap-2">
         <label className={`${btn2} flex cursor-pointer items-center gap-1.5 py-1.5 text-xs ${busy ? 'pointer-events-none opacity-50' : ''}`}><ImagePlus size={14} />{p.image ? 'Đổi ảnh' : 'Thêm ảnh máy'}
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pick} className="hidden" disabled={busy} /></label>

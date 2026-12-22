@@ -1,9 +1,9 @@
 // Trung tâm điều hành máy in: tính trạng thái từng máy, vị trí trên kệ, tiến độ – dùng chung cho Kệ (mặt trước), Kệ 3D, Danh sách và panel chi tiết.
-// QUAN TRỌNG: chưa có kết nối LAN với máy thật. "Đang in", tiến độ, thời gian còn lại đều TÍNH THEO LỊCH (giờ bấm "Đang in" + số giờ in của đơn),
-// không phải số đọc từ máy. Nhiệt độ, camera, điều khiển hiện "Chưa kết nối" – xem printerAdapters.js.
+// Máy CHƯA nhập IP (hoặc cầu nối ở xưởng không chạy): "Đang in", tiến độ, thời gian còn lại TÍNH THEO LỊCH (giờ bấm "Đang in" + số giờ in của đơn).
+// Máy ĐÃ kết nối LAN qua cầu nối: trạng thái, tiến độ, nhiệt độ lấy SỐ THẬT từ máy (conn.t) – xem printerAdapters.js.
 import { isDone, num, plan, printerOf } from './workshop.js'
 import { maintStatus, printerHours, progress } from './workshopTools.js'
-import { adapterFor } from './printerAdapters.js'
+import { connOf } from './printerAdapters.js'
 
 /** Trạng thái hiển thị. Thứ tự key = thứ tự ô KPI */
 export const STATE = {
@@ -18,8 +18,13 @@ export const STATE = {
 export const MANUAL_STATES = ['idle', 'paused', 'error', 'maintenance', 'offline']
 
 /** Trạng thái hiện tại: Tạm dừng / Lỗi do bạn chọn tay luôn được ưu tiên; có đơn "Đang in" thì là Đang in; máy ngừng dùng = Tắt */
-export function stateOf(p, run) {
+export function stateOf(p, run, t) {
   if (!p.active) return 'offline'
+  if (t) { // có số liệu thật: máy báo gì hiện nấy (riêng "Bảo trì" bạn chọn tay thì giữ khi máy rảnh)
+    if (t.st === 'printing' || t.st === 'preparing') return 'printing'
+    if (t.st === 'paused' || t.st === 'error') return t.st
+    return p.status === 'maintenance' ? 'maintenance' : 'idle'
+  }
   if (p.status === 'paused' || p.status === 'error') return p.status
   if (run) return 'printing'
   return STATE[p.status] && p.status !== 'printing' ? p.status : 'idle'
@@ -48,15 +53,17 @@ export function suggestPlacement(printers, rack) {
 
 /* ---------- Đội máy ---------- */
 /** Mọi thông tin của từng máy cho trung tâm điều hành. now truyền vào để cả trang dùng chung 1 mốc thời gian */
-export function fleetOf({ printers = [], wo = [], wlog = [], S = {}, now = Date.now() }) {
+export function fleetOf({ printers = [], wo = [], wlog = [], ptel = [], S = {}, now = Date.now() }) {
   return printers.map((p) => {
     const mine = wo.filter((o) => printerOf(o, printers) === p.id), pl = plan(mine, S)
     const run = pl.find((x) => x.run) || null, queue = pl.filter((x) => !x.run)
-    const state = stateOf(p, run), hours = printerHours(p, wo, wlog, printers, now), maint = maintStatus(p, hours, now)
-    const prog = run ? progress(run.o, now) : null
+    const conn = connOf(p, ptel, now), t = conn.t
+    const state = stateOf(p, run, t), hours = printerHours(p, wo, wlog, printers, now), maint = maintStatus(p, hours, now)
+    const busy = t && ['printing', 'preparing', 'paused'].includes(t.st)
+    const prog = busy ? { pct: (t.pct || 0) / 100, left: t.left != null ? t.left * 6e4 : null, over: false, live: true } : run ? progress(run.o, now) : null
     const history = mine.filter(isDone).sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0) || (b.date || '').localeCompare(a.date || ''))
     const waste = wlog.filter((w) => w.printer === p.id).sort((a, b) => b.t - a.t)
-    return { p, run, queue, state, hours, maint, prog, history, waste, conn: adapterFor(p).status(p) }
+    return { p, run, queue, state, hours, maint, prog, history, waste, conn }
   })
 }
 

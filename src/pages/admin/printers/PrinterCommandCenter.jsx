@@ -4,6 +4,7 @@ import { ArrowDownUp, Bell, Boxes, Droplets, Factory, LayoutGrid, List, Plus, Th
 import { useStore } from '../../../lib/store.js'
 import { fmtDT } from '../../../lib/workshop.js'
 import { attention } from '../../../lib/workshopTools.js'
+import { bridgeOf } from '../../../lib/printerAdapters.js'
 import { STATE, countStates, fleetOf, levelLabel, posOf, powerEstimate, rackOf, rowOfLevel, suggestPlacement } from '../../../lib/printerFleet.js'
 import { DataTable, btn, btn2, inp, td } from '../../../components/ui.jsx'
 import { useWset } from '../wui.jsx'
@@ -20,13 +21,14 @@ const LV = { high: 'text-red-300', mid: 'text-amber-300', low: 'text-zinc-400' }
 const box = 'rounded-2xl border border-white/10 bg-ink-800/60 p-4'
 
 /** TRUNG TÂM ĐIỀU HÀNH MÁY IN: kệ máy (mặt trước), ô KPI, khu IoT, danh sách, panel chi tiết 6 tab.
- *  Chưa có kết nối LAN: trạng thái tính từ đơn xưởng + trạng thái bạn chọn tay; số đo phần cứng hiện "Chưa kết nối". */
+ *  Máy đã nhập IP + cầu nối ở xưởng đang chạy → số thật từ máy (bộ sưu tập ptel). Máy chưa nhập IP: trạng thái từ đơn xưởng + bạn chọn tay. */
 export default function PrinterCommandCenter() {
-  const [printers, setPrinters] = useStore('printers'), [wo, setWo] = useStore('wo'), [wlog] = useStore('wlog'), [stock] = useStore('ws'), [colors] = useStore('colors'), [wsetRaw, setWset] = useStore('wset'), S = useWset()
+  const [printers, setPrinters] = useStore('printers'), [wo, setWo] = useStore('wo'), [wlog] = useStore('wlog'), [stock] = useStore('ws'), [colors] = useStore('colors'), [wsetRaw, setWset] = useStore('wset'), [ptel] = useStore('ptel'), S = useWset()
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
-  const rack = rackOf(wsetRaw), fleet = useMemo(() => fleetOf({ printers, wo, wlog, S, now }), [printers, wo, wlog, S.buf, now]) // eslint-disable-line
+  const rack = rackOf(wsetRaw), fleet = useMemo(() => fleetOf({ printers, wo, wlog, ptel, S, now }), [printers, wo, wlog, ptel, S.buf, now]) // eslint-disable-line
   const counts = countStates(fleet), power = powerEstimate(fleet)
+  const bridge = bridgeOf(ptel, now), lanN = fleet.filter((f) => f.conn.mode === 'lan').length, liveN = fleet.filter((f) => f.conn.online).length
   const alerts = useMemo(() => attention({ orders: wo, printers, wlog, stock, wset: S }, now), [wo, printers, wlog, stock, now]) // eslint-disable-line
 
   const [view, setView] = useState(() => localStorage.getItem('ll3d:ui:printerView') || 'rack')
@@ -75,7 +77,10 @@ export default function PrinterCommandCenter() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="font-display text-3xl font-bold text-white">Trung tâm máy in</h1>
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500"><WifiOff size={13} />Chế độ thủ công – chưa kết nối LAN với máy. Trạng thái lấy từ đơn xưởng và do bạn cập nhật · cập nhật lúc {new Date(now).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</p></div>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">{lanN ? <>{bridge.alive ? <Wifi size={13} className="text-emerald-400" /> : <WifiOff size={13} className="text-amber-400" />}
+            {bridge.alive ? <span className="text-emerald-300">Cầu nối ở xưởng đang chạy ({bridge.host}) · {liveN}/{lanN} máy đang gửi số liệu thật</span> : <span className="text-amber-300">Cầu nối ở xưởng đang tắt{bridge.at ? ` – tin cuối ${new Date(bridge.at).toLocaleString('vi-VN')}` : ' – chưa chạy lần nào'}. Số liệu thật tạm dừng</span>}
+            {lanN < fleet.length && <span>· {fleet.length - lanN} máy chưa nhập IP (thủ công)</span>}</>
+            : <><WifiOff size={13} />Chế độ thủ công – chưa máy nào nhập IP. Mở máy → “Sửa thông số” → mục “Kết nối LAN” để nhập IP.</>}</p></div>
         <div className="flex items-center gap-2">
           <div className="relative">
             <button type="button" onClick={() => setBell((v) => !v)} aria-label="Cảnh báo" className="relative rounded-xl border border-white/15 p-2.5 text-zinc-300 hover:text-white"><Bell size={18} />
@@ -153,7 +158,7 @@ export default function PrinterCommandCenter() {
             <p className="mt-1 text-xs text-zinc-500">{power.on ? `Cộng công suất ghi trong hồ sơ của ${power.on} máy đang in${power.missing ? ` (${power.missing} máy chưa khai công suất)` : ''}.` : 'Không có máy nào đang in.'} Không phải số đo thật.</p></div>
           {[[Thermometer, 'Nhiệt độ phòng'], [Droplets, 'Độ ẩm phòng'], [Wifi, 'Cảm biến ESP32']].map(([I, l]) => (
             <div key={l} className={`${box} flex items-center gap-3`}><I size={18} className="text-zinc-500" /><div className="flex-1"><p className="text-xs text-zinc-400">{l}</p><b className="text-zinc-500">—</b></div><span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-zinc-500">Chưa kết nối</span></div>))}
-          <p className="px-1 text-[11px] leading-relaxed text-zinc-600 sm:col-span-full">Camera, nhiệt độ đầu phun/bàn nhiệt, điều khiển từ xa và cảm biến phòng cần một “cầu nối” chạy ở xưởng (máy tính hoặc ESP32 trong mạng LAN). Phần này sẽ làm ở đợt sau – giao diện đã sẵn chỗ.</p>
+          <p className="px-1 text-[11px] leading-relaxed text-zinc-600 sm:col-span-full">Nhiệt độ đầu phun/bàn, tiến độ thật: nhập IP máy + chạy “cầu nối” trên máy tính ở xưởng (thư mục cau-noi-may-in, xem HUONG-DAN.md). Camera, điều khiển từ xa và cảm biến phòng làm ở đợt sau.</p>
         </aside>
       </div>
 

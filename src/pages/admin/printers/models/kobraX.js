@@ -98,7 +98,7 @@ export function buildKobraX() {
   })
 
   const draw = (st, pct, info) => {
-    drawStatusScreen(mini, { st, pct, hex: info.hex, brand: 'KOBRA X' })
+    drawStatusScreen(mini, { st, pct, hex: info.hex, live: info.live, brand: 'KOBRA X' })
     const a = ace.ctx, spHex = '#' + spools[0].mat.color.getHexString()
     a.fillStyle = '#090b10'; a.fillRect(0, 0, 256, 384)
     const gr = a.createLinearGradient(0, 0, 0, 140); gr.addColorStop(0, spHex + '55'); gr.addColorStop(1, 'rgba(9,11,16,0)'); a.fillStyle = gr; a.fillRect(0, 0, 256, 140)

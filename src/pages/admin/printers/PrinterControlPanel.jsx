@@ -25,7 +25,7 @@ export default function PrinterControlPanel({ f, onSetState, onStartNext, onFini
             <div className="flex gap-2"><input disabled placeholder="Đầu phun °C" className="w-full rounded-lg border border-white/10 bg-ink-800 px-2 py-1.5" /><input disabled placeholder="Bàn °C" className="w-full rounded-lg border border-white/10 bg-ink-800 px-2 py-1.5" /></div>
           </div>
         </div>
-        {!can && <p className="text-xs text-zinc-500">Các nút trên sẽ hoạt động khi có cầu nối LAN cho dòng máy này. Hiện không gửi bất kỳ lệnh nào tới máy.</p>}
+        {!can && <p className="text-xs text-zinc-500">Cầu nối LAN hiện CHỈ ĐỌC số liệu (nhiệt độ, tiến độ…), chưa gửi lệnh điều khiển tới máy để đảm bảo an toàn. Hiện không gửi bất kỳ lệnh nào tới máy.</p>}
       </section>
 
       <section className="space-y-2">

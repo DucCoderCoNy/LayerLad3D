@@ -7,11 +7,12 @@ import { uploadImage } from '../../lib/upload.js'
 import { isDone, num, printerOf, today } from '../../lib/workshop.js'
 import { maintStatus, printerHours } from '../../lib/workshopTools.js'
 import { Field, Modal, btn, btn2, inp } from '../../components/ui.jsx'
+import { adapterFor } from '../../lib/printerAdapters.js'
 
 export const PRINTER_STATUS = { idle: ['Sẵn sàng', 'text-emerald-300'], printing: ['Đang in', 'text-accent'], paused: ['Tạm dừng', 'text-sky-300'], error: ['Lỗi', 'text-red-300'], maintenance: ['Bảo trì', 'text-amber-300'], offline: ['Tắt / hỏng', 'text-zinc-500'] }
 export const MAT_LIST = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PA (Nylon)', 'PC']
 export const MAINT_TYPES = ['Định kỳ', 'Vệ sinh', 'Thay linh kiện', 'Sửa chữa', 'Hiệu chuẩn / cân bàn', 'Nâng cấp', 'Khác']
-export const EMPTY_PRINTER = { name: '', brand: '', model: '', serial: '', location: '', image: '', status: 'idle', active: true, buildX: '', buildY: '', buildZ: '', nozzle: '0.4', maxNozzle: '', maxBed: '', maxSpeed: '', power: '', firmware: '', enclosed: false, materials: ['PLA', 'PETG'], purchaseDate: '', purchasePrice: '', purchaseFrom: '', warrantyUntil: '', maintEvery: 100, maintEveryDays: 0, extra: [], note: '' }
+export const EMPTY_PRINTER = { name: '', brand: '', model: '', serial: '', ip: '', lanCode: '', location: '', image: '', status: 'idle', active: true, buildX: '', buildY: '', buildZ: '', nozzle: '0.4', maxNozzle: '', maxBed: '', maxSpeed: '', power: '', firmware: '', enclosed: false, materials: ['PLA', 'PETG'], purchaseDate: '', purchasePrice: '', purchaseFrom: '', warrantyUntil: '', maintEvery: 100, maintEveryDays: 0, extra: [], note: '' }
 const SPEC_KEYS = Object.keys(EMPTY_PRINTER)
 const dmy = (d) => (d ? d.split('-').reverse().join('/') : '—')
 
@@ -23,9 +24,12 @@ export default function PrinterProfile({ printerId, onClose, initialTab = 'spec'
   const [d, setD] = useState(() => ({ ...EMPTY_PRINTER, ...(saved || {}) })), [tab, setTab] = useState(printerId ? initialTab : 'spec'), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ok, setOk] = useState('')
   const set = (k, v) => { setOk(''); setD((c) => ({ ...c, [k]: v })) }
   const hours = cur ? printerHours(cur, wo, wlog, printers) : 0, ms = cur ? maintStatus(cur, hours) : null
+  const isBambu = adapterFor(d).code
 
   const save = () => {
     if (!d.name.trim()) return setErr('Nhập tên máy')
+    if (d.ip && !/^[\w.-]+$/.test(d.ip)) return setErr('IP không hợp lệ – chỉ gồm số và dấu chấm, VD 192.168.1.50')
+    if (d.ip && printers.some((p) => p.id !== id && p.ip === d.ip)) return setErr(`IP ${d.ip} đang được dùng cho máy khác`)
     setErr('')
     const spec = Object.fromEntries(SPEC_KEYS.map((k) => [k, d[k]]))
     spec.name = d.name.trim(); spec.extra = (d.extra || []).filter((x) => x.k.trim())
@@ -102,6 +106,18 @@ export default function PrinterProfile({ printerId, onClose, initialTab = 'spec'
             <Field label="Vị trí đặt máy"><input value={d.location} onChange={(e) => set('location', e.target.value)} placeholder="Phòng xưởng, kệ 2…" className={inp} /></Field>
             <label className="flex items-center gap-2 self-end pb-2 text-zinc-300"><input type="checkbox" checked={d.active} onChange={(e) => set('active', e.target.checked)} className="accent-orange-500" />Đang sử dụng</label>
           </div>
+
+          <fieldset className="rounded-xl border border-emerald-500/30 p-4"><legend className="px-2 text-emerald-300">Kết nối LAN (đọc số liệu thật từ máy)</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Địa chỉ IP của máy (VD: 192.168.1.50)"><input value={d.ip || ''} onChange={(e) => set('ip', e.target.value.trim())} placeholder="Để trống = chế độ thủ công" inputMode="decimal" className={inp} /></Field>
+              {(isBambu || d.lanCode) && <Field label="Access Code (chỉ máy Bambu Lab)"><input value={d.lanCode || ''} onChange={(e) => set('lanCode', e.target.value.trim())} placeholder="8 ký tự trên màn hình máy" autoComplete="off" className={inp} /></Field>}
+            </div>
+            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-zinc-500">
+              <li>Chỉ cần nhập IP, chương trình <b>cầu nối ở xưởng</b> tự nhận ra loại máy (Bambu Lab, Anycubic, Creality, Klipper) và gửi số liệu lên đây sau vài giây.</li>
+              <li>IP xem trên màn hình máy: Cài đặt → Mạng / WLAN.{isBambu ? ' Máy Bambu cần thêm Access Code (cùng màn hình đó).' : /anycubic|kobra/i.test(`${d.brand} ${d.model} ${d.name}`) ? ' Máy Anycubic: bật LAN Mode trên máy trước.' : ''}</li>
+              <li>Nên đặt IP cố định cho máy in trong cài đặt modem/router để IP không đổi.</li>
+            </ul>
+          </fieldset>
 
           <fieldset className="rounded-xl border border-white/10 p-4"><legend className="px-2 text-zinc-300">Thông số kỹ thuật</legend>
             <div className="grid gap-3 sm:grid-cols-3">

@@ -98,7 +98,7 @@ export function buildA1Mini() {
   add(th, new THREE.TubeGeometry(cable, 32, 0.042, 8, false), new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.72 }))
 
   const kit = makeKit({ root, clip, bed, fig, ring, glow, glowMat, headX: th, headY: [xg], bedTop: 1.01, figH: 1.38, leds: [ledMat],
-    draw: (st, pct, info) => drawStatusScreen(screen, { st, pct, hex: info.hex, brand: 'A1 mini' }),
+    draw: (st, pct, info) => drawStatusScreen(screen, { st, pct, hex: info.hex, live: info.live, brand: 'A1 mini' }),
     m: { cx: -0.62, amp: 0.46, lift: 0.9, parkX: -2.18, parkLift: 1.45, maxY: 3.45, idleY: 3.3, bedAmp: 0.18 } })
   kit.setStatus('idle')
   return kit

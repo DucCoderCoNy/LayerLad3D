@@ -1,17 +1,39 @@
-// "Bộ chuyển đổi" kết nối cho từng dòng máy in – CHUẨN BỊ cho tích hợp LAN / camera / ESP32 về sau.
-// Hiện CHƯA có cầu nối nào: mọi máy ở chế độ Thủ công, mọi khả năng (camera, điều khiển, thông số) = chưa hỗ trợ.
-// Không giả lập kết nối. Khi có cầu nối (chương trình chạy ở xưởng đọc máy rồi gửi lên Supabase), chỉ cần:
-//   1) bật khả năng (caps) cho đúng dòng máy, 2) cho status() đọc dữ liệu thật (vd bảng printer_telemetry), 3) gửi lệnh qua cầu nối.
-// Giao diện (thẻ máy, panel Camera / Điều khiển / Thông số) đã đọc theo caps + status nên không phải làm lại.
+// Kết nối LAN với máy in thật qua "cầu nối" chạy ở xưởng (thư mục cau-noi-may-in/).
+// Cầu nối đọc máy rồi ghi số liệu vào bộ sưu tập `ptel` (mỗi máy 1 bản ghi, id = id máy; bản ghi '_bridge' = tín hiệu cầu nối còn sống).
+// Web CHỈ ĐỌC: máy không nhập IP → chế độ Thủ công như cũ. Không có số liệu mới → hiện "—", không giả lập.
+// Camera và điều khiển từ xa: CHƯA làm (caps = false).
 
 const NONE = { camera: false, control: false, telemetry: false }
-const manual = () => ({ mode: 'manual', online: false, label: 'Thủ công', note: 'Chưa có cầu nối LAN – trạng thái do bạn cập nhật' })
+const manual = () => ({ mode: 'manual', online: false, label: 'Thủ công', note: 'Chưa nhập IP – trạng thái do bạn cập nhật', t: null })
 
 /** Mỗi dòng máy một bộ chuyển đổi. match: nhận diện theo hãng / model / tên máy */
 export const ADAPTERS = [
-  { id: 'bambu', label: 'Bambu Lab', match: /bambu|\ba1\b|a1 mini|p1s|p1p|x1/i, caps: NONE, status: manual, how: 'Bambu Lab có chế độ kết nối LAN riêng – cần cầu nối tại xưởng để đọc trạng thái và camera.' },
-  { id: 'anycubic', label: 'Anycubic', match: /anycubic|kobra/i, caps: NONE, status: manual, how: 'Cần tìm hiểu cách kết nối của dòng máy này (firmware gốc hoặc Klipper) rồi viết cầu nối tương ứng.' },
-  { id: 'sparkx', label: 'SparkX', match: /sparkx|\bi7\b/i, caps: NONE, status: manual, how: 'Cần tìm hiểu cách kết nối của dòng máy này rồi viết cầu nối tương ứng.' },
-  { id: 'generic', label: 'Máy khác', match: /.*/, caps: NONE, status: manual, how: 'Chưa có bộ kết nối cho dòng máy này.' },
+  { id: 'bambu', label: 'Bambu Lab', match: /bambu|\ba1\b|a1 mini|p1s|p1p|x1/i, caps: NONE, code: true, how: 'Nhập IP + Access Code (trên màn hình máy: Cài đặt → WLAN). Số serial cầu nối tự đọc.' },
+  { id: 'anycubic', label: 'Anycubic', match: /anycubic|kobra/i, caps: NONE, how: 'Bật LAN Mode trên máy (Cài đặt → Mạng) rồi nhập IP.' },
+  { id: 'sparkx', label: 'Creality / SparkX', match: /sparkx|\bi7\b|creality|\bk1\b|\bk2\b/i, caps: NONE, how: 'Nhập IP của máy (Cài đặt → Mạng trên màn hình máy).' },
+  { id: 'generic', label: 'Máy khác', match: /.*/, caps: NONE, how: 'Nhập IP: cầu nối tự dò máy Klipper (Mainsail/Fluidd), Bambu Lab, Anycubic, Creality.' },
 ]
 export const adapterFor = (p = {}) => ADAPTERS.find((a) => a.match.test(`${p.brand || ''} ${p.model || ''} ${p.name || ''}`)) || ADAPTERS[ADAPTERS.length - 1]
+
+/** Tên loại máy do cầu nối nhận ra */
+export const KIND = { bambu: 'Bambu LAN', anycubic: 'Anycubic LAN', creality: 'Creality LAN', moonraker: 'Klipper' }
+/** Trạng thái máy báo về → chữ tiếng Việt */
+export const MST = { printing: 'Đang in', preparing: 'Đang chuẩn bị', paused: 'Tạm dừng', finished: 'In xong', idle: 'Rảnh', error: 'Lỗi' }
+
+const STALE = 120000 // quá 2 phút không có tin = coi như mất kết nối
+export const BRIDGE_ID = '_bridge'
+/** Cầu nối ở xưởng còn chạy không */
+export function bridgeOf(ptel = [], now = Date.now()) {
+  const b = ptel.find((x) => x.id === BRIDGE_ID)
+  return { alive: !!b && now - b.at < STALE, at: b?.at || 0, host: b?.host || '', v: b?.v || '' }
+}
+
+/** Trạng thái kết nối của 1 máy. t = số liệu thật (chỉ có khi đang kết nối và còn mới) */
+export function connOf(p, ptel = [], now = Date.now()) {
+  if (!String(p.ip || '').trim()) return manual()
+  const br = bridgeOf(ptel, now), r = ptel.find((x) => x.id === p.id)
+  if (!br.alive) return { mode: 'lan', online: false, label: 'Cầu nối tắt', note: br.at ? `Cầu nối ở xưởng không chạy – tin cuối lúc ${new Date(br.at).toLocaleString('vi-VN')}` : 'Cầu nối ở xưởng chưa chạy lần nào (xem thư mục cau-noi-may-in)', t: null, last: r || null }
+  if (!r) return { mode: 'lan', online: false, label: 'Đang dò…', note: 'Cầu nối đang dò máy này', t: null }
+  const fresh = now - r.at < STALE, on = fresh && r.online
+  return { mode: 'lan', online: on, label: KIND[r.kind] || 'LAN', note: on ? `Số liệu thật từ máy · ${new Date(r.at).toLocaleTimeString('vi-VN')}` : r.err || 'Mất kết nối với máy', t: on ? r : null, last: r }
+}

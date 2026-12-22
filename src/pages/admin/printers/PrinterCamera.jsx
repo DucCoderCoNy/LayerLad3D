@@ -19,7 +19,7 @@ export default function PrinterCamera({ f }) {
         <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
           <li>Web chạy trên Internet nên không mở thẳng được camera trong mạng nội bộ xưởng.</li>
           <li>Cần một <b>cầu nối tại xưởng</b> (máy tính nhỏ / mạch ESP32-CAM) chuyển hình camera lên mạng một cách an toàn.</li>
-          <li>Dòng máy: <b>{a.label}</b>. {a.how}</li>
+          <li>Cầu nối LAN hiện mới đọc số liệu (tab Thông số). Xem camera sẽ làm ở đợt sau.</li>
         </ul>
       </div>
     </div>

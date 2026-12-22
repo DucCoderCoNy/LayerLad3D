@@ -1,0 +1,101 @@
+// CẦU NỐI MÁY IN – chạy trên máy tính ở xưởng (cùng wifi với máy in).
+// Việc làm: đọc danh sách máy in (có ô IP) từ web → tự dò loại máy → đọc số liệu → gửi lên Supabase (bộ sưu tập "ptel").
+// Web chỉ ĐỌC số liệu, cầu nối KHÔNG gửi lệnh điều khiển nào tới máy in.
+// Chạy thử 1 máy không cần Supabase:  node cau-noi.js --thu 192.168.1.50 [AccessCode]
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { createClient } from '@supabase/supabase-js'
+import { detect } from './lib/detect.js'
+import { DIR, dumpRaw, log, sleep, viErr } from './lib/util.js'
+
+const VERSION = '1.0.0', PORT = 47913, BRIDGE_ID = '_bridge'
+process.on('uncaughtException', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
+process.on('unhandledRejection', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
+
+/* ---------- Chế độ chạy thử 1 máy ---------- */
+const ai = process.argv.indexOf('--thu')
+if (ai > 0) {
+  const ip = process.argv[ai + 1], code = process.argv[ai + 2] || ''
+  if (!ip) { console.log('Cách dùng: node cau-noi.js --thu <IP máy in> [Access Code nếu là Bambu]'); process.exit(1) }
+  const p = { id: 'thu', name: `thu-${ip}`, lanCode: code }
+  console.log(`Đang dò máy ở ${ip}…`)
+  try {
+    const d = await detect(p, ip); console.log(`→ Nhận ra loại: ${d.kind}. Đang kết nối, chờ 25 giây…`); await d.start()
+    for (let i = 0; i < 5; i++) { await sleep(5000); console.log(JSON.stringify(d.snapshot())) }
+    dumpRaw(p.name, d.raw || d.parts || d.s || {}, true); d.stop()
+    console.log(`\nXong. Số liệu gốc lưu ở: ${path.join(DIR, 'debug')}`)
+  } catch (e) { console.log('✗', viErr(e)) }
+  process.exit(0)
+}
+
+/* ---------- Chạy thật ---------- */
+const CFG = path.join(DIR, 'config.json')
+if (!fs.existsSync(CFG)) { log('Chưa cài đặt. Hãy bấm đúp file "cai-dat.bat" trước.'); await sleep(8000); process.exit(1) }
+const cfg = JSON.parse(fs.readFileSync(CFG, 'utf8'))
+const supa = createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: true } })
+const entries = new Map() // id máy → { key, p, d, err, t, busy, sig, sent }
+
+// Chỉ cho chạy 1 cầu nối trên máy này + trang xem nhanh http://localhost:47913
+const server = http.createServer((_, res) => {
+  const rows = [...entries.values()].map((e) => { const s = snap(e); return `<tr><td>${e.p.name}</td><td>${e.p.ip}</td><td>${s.kind || '—'}</td><td>${s.online ? '✅ ' + (s.st || '') : '❌ ' + (s.err || '')}</td><td>${s.nz ?? '—'}° / ${s.bed ?? '—'}°</td><td>${s.pct ?? '—'}%</td></tr>` }).join('')
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+  res.end(`<meta http-equiv="refresh" content="5"><body style="font-family:sans-serif;background:#111;color:#eee;padding:20px"><h2>Cầu nối máy in LayerLab 3D v${VERSION}</h2><table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>Máy</th><th>IP</th><th>Loại</th><th>Trạng thái</th><th>Đầu phun / Bàn</th><th>Tiến độ</th></tr>${rows || '<tr><td colspan="6">Chưa có máy nào được nhập IP trên web</td></tr>'}</table></body>`)
+})
+server.on('error', (e) => { if (e.code === 'EADDRINUSE') { log('Cầu nối đã đang chạy trên máy này rồi – không mở thêm.'); process.exit(0) } })
+server.listen(PORT, '127.0.0.1')
+
+async function login() {
+  const { data, error } = await supa.auth.signInWithPassword({ email: cfg.email, password: cfg.password })
+  if (error) throw new Error(`Đăng nhập web thất bại: ${error.message}`)
+  log(`Đã đăng nhập web bằng ${cfg.email}`); return data
+}
+
+const snap = (e) => (e.d ? e.d.snapshot() : { kind: null, online: false, err: e.err || 'Đang dò loại máy…' })
+
+async function start(e) {
+  e.busy = true; e.t = Date.now()
+  try { e.d = await detect(e.p, e.p.ip); log(`[${e.p.name}] Nhận ra loại máy: ${e.d.kind}`); await e.d.start() } catch (er) { e.d = null; e.err = viErr(er); log(`[${e.p.name}]`, e.err) }
+  e.busy = false; e.t = Date.now()
+}
+const stopEntry = (e) => { try { e.d?.stop() } catch {} e.d = null }
+
+/** Đọc danh sách máy trên web, thêm / bớt / kết nối lại */
+async function sync() {
+  const { data, error } = await supa.from('records').select('id,data').eq('collection', 'printers')
+  if (error) { log('Không đọc được danh sách máy in:', error.message); if (/jwt|token/i.test(error.message)) await login().catch((e) => log(e.message)); return }
+  const want = new Map()
+  for (const { data: p } of data) { const ip = String(p.ip || '').trim(); if (ip && p.active !== false) want.set(p.id, { ...p, ip }) }
+  for (const [id, e] of entries) if (!want.has(id)) { stopEntry(e); entries.delete(id); await supa.from('records').delete().eq('collection', 'ptel').eq('id', id); log(`[${e.p.name}] Bỏ theo dõi (đã xoá IP hoặc ngừng dùng)`) }
+  for (const [id, p] of want) {
+    const key = [p.ip, p.lanCode || '', p.serial || ''].join('|'), e = entries.get(id)
+    if (!e || e.key !== key) { if (e) stopEntry(e); const n = { key, p, d: null, err: '', t: 0 }; entries.set(id, n); start(n); continue }
+    e.p = p
+    const s = snap(e), dead = !e.busy && !s.online && (!e.d || !e.d.client) && Date.now() - e.t > 60000
+    if (dead) { stopEntry(e); start(e) } // dò lại mỗi phút khi máy tắt / chưa kết nối được
+  }
+}
+
+/** Gửi số liệu khi có thay đổi (hoặc 60 giây 1 lần để web biết cầu nối còn sống) */
+let lastBeat = 0
+async function publish() {
+  const now = Date.now()
+  for (const [id, e] of entries) {
+    const s = snap(e), sig = JSON.stringify(s)
+    if (sig === e.sig && now - (e.sent || 0) < 60000) continue
+    const { error } = await supa.from('records').upsert({ collection: 'ptel', id, data: { id, ip: e.p.ip, ...s, at: now }, owner: null })
+    if (error) { log('Gửi số liệu lỗi:', error.message); if (/jwt|token/i.test(error.message)) await login().catch((x) => log(x.message)); return }
+    e.sig = sig; e.sent = now
+  }
+  if (now - lastBeat > 30000) {
+    const { error } = await supa.from('records').upsert({ collection: 'ptel', id: BRIDGE_ID, data: { id: BRIDGE_ID, at: now, v: VERSION, host: os.hostname(), n: entries.size }, owner: null })
+    if (!error) lastBeat = now; else log('Gửi tín hiệu sống lỗi:', error.message)
+  }
+}
+
+log(`Cầu nối máy in LayerLab 3D v${VERSION} khởi động. Xem nhanh: http://localhost:${PORT}`)
+for (;;) { try { await login(); break } catch (e) { log(e.message, '– thử lại sau 60 giây'); await sleep(60000) } }
+await sync().catch((e) => log('Lỗi đọc máy in:', e))
+setInterval(() => sync().catch((e) => log('Lỗi đọc máy in:', e)), 30000)
+setInterval(() => publish().catch((e) => log('Lỗi gửi số liệu:', e)), 8000)

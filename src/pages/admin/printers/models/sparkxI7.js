@@ -111,7 +111,7 @@ export function buildSparkxI7() {
   }
   const kit = makeKit({ root, clip, bed, fig, ring, glow, glowMat, headX: th, headY: [xg], bedTop: 0.88, figH: 1.44, leds: [ledMat],
     spool: { group: sp, mat: coilMat, base: 0x68d028 },
-    draw: (st, pct, info) => { hex = info.hex || hex; drawStatusScreen(screen, { st, pct, hex: info.hex, brand: 'SPARKX i7', brandColor: '#68d028' }); paintRgb(0, st) },
+    draw: (st, pct, info) => { hex = info.hex || hex; drawStatusScreen(screen, { st, pct, hex: info.hex, live: info.live, brand: 'SPARKX i7', brandColor: '#68d028' }); paintRgb(0, st) },
     frame: (t, st) => { if (st !== 'printing' && st !== 'paused' && st !== 'error') return false; if (t - last > 0.05) { last = t; paintRgb(t, st) } return true },
     m: { cx: 0, amp: 0.48, lift: 0.82, parkX: 1.38, parkLift: 1.35, maxY: 3.45, idleY: 3.3, bedAmp: 0.18 } })
   kit.setStatus('idle')

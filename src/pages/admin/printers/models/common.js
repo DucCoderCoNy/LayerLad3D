@@ -22,17 +22,17 @@ export const paintTex = (w, h, draw) => { const k = canvasTex(w, h); draw(k.ctx,
 /** Hàm thêm khối nhanh: add(cha, hình, vật liệu, [x,y,z], [xoay x,y,z], [scale]) */
 export const add = (parent, geo, mat, p, r, s) => { const x = new THREE.Mesh(geo, mat); if (p) x.position.set(...p); if (r) x.rotation.set(...r); if (s) x.scale.set(...s); parent.add(x); return x }
 
-/** Màn hình cảm ứng chính: trạng thái thật + % ước tính, nhiệt độ "—" */
-export function drawStatusScreen(k, { st, pct, hex, brand, brandColor = '#94a3b8' }) {
+/** Màn hình cảm ứng chính: trạng thái + % (ước tính theo lịch, hoặc số thật khi có live = số liệu từ cầu nối LAN), nhiệt độ thật hoặc "—" */
+export function drawStatusScreen(k, { st, pct, hex, brand, brandColor = '#94a3b8', live }) {
   const x = k.ctx, w = k.c.width, h = k.c.height, col = hex || '#10b981', p = Math.round(pct * 100), work = isWork(st)
   x.fillStyle = '#090d16'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,0.06)'; x.fillRect(0, 0, w, 56)
   x.fillStyle = col; x.beginPath(); x.arc(34, 28, 9, 0, Math.PI * 2); x.fill()
   x.font = `800 27px ${FONT}`; x.textAlign = 'left'; x.fillText(ST_TEXT[st] || '', 54, 38)
   x.fillStyle = brandColor; x.font = `800 24px ${FONT}`; x.textAlign = 'right'; x.fillText(brand, w - 26, 37)
-  x.fillStyle = '#ffffff'; x.font = `800 ${work ? 84 : 56}px ${FONT}`; x.textAlign = 'left'; x.fillText(work ? `~${p}%` : '—', 28, 150)
-  x.fillStyle = '#94a3b8'; x.font = `700 22px ${FONT}`; x.textAlign = 'right'; x.fillText('Vòi: —', w - 26, 112); x.fillText('Bàn: —', w - 26, 146)
+  x.fillStyle = '#ffffff'; x.font = `800 ${work ? 84 : 56}px ${FONT}`; x.textAlign = 'left'; x.fillText(work ? `${live ? '' : '~'}${p}%` : '—', 28, 150)
+  x.fillStyle = '#94a3b8'; x.font = `700 22px ${FONT}`; x.textAlign = 'right'; x.fillText(`Vòi: ${live?.nz ?? '—'}${live?.nz != null ? '°' : ''}`, w - 26, 112); x.fillText(`Bàn: ${live?.bed ?? '—'}${live?.bed != null ? '°' : ''}`, w - 26, 146)
   x.fillStyle = '#1e293b'; x.fillRect(28, h - 108, w - 56, 26); if (work) { x.fillStyle = col; x.fillRect(28, h - 108, (w - 56) * pct, 26) }
-  x.fillStyle = '#64748b'; x.font = `600 20px ${FONT}`; x.textAlign = 'left'; x.fillText(work ? 'Tiến độ ước tính · chưa kết nối máy' : 'Chưa kết nối máy', 28, h - 40)
+  x.fillStyle = '#64748b'; x.font = `600 20px ${FONT}`; x.textAlign = 'left'; x.fillText(live ? 'Số liệu thật từ máy (LAN)' : work ? 'Tiến độ ước tính · chưa kết nối máy' : 'Chưa kết nối máy', 28, h - 40)
   k.t.needsUpdate = true
 }
 

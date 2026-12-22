@@ -17,7 +17,7 @@ function Printer({ f, colors, selected, hovered, onHover, onSelect, rack }) {
   const glow = selected || hovered, body = f.state === 'offline' ? '#3f3f46' : '#1f1f23', pos = posOf(f.p, rack)
   return (
     <group onClick={(e) => { e.stopPropagation(); onSelect(f.p.id) }} onPointerOver={(e) => { e.stopPropagation(); onHover(f.p.id); document.body.style.cursor = 'pointer' }} onPointerOut={() => { onHover(null); document.body.style.cursor = '' }}>
-      {model ? <PrinterModel id={model.id} state={f.state} pct={pct} hex={s.hex} spool={hexSpool} size={[0.96, 0.84, 0.7]} /> : <>
+      {model ? <PrinterModel id={model.id} state={f.state} pct={pct} hex={s.hex} spool={hexSpool} live={f.conn.t} size={[0.96, 0.84, 0.7]} /> : <>
       <mesh position={[0, 0.04, 0]}><boxGeometry args={[0.62, 0.08, 0.5]} /><meshStandardMaterial color={body} roughness={0.6} /></mesh>
       <mesh position={[0, 0.1, 0.02]}><boxGeometry args={[0.42, 0.02, 0.4]} /><meshStandardMaterial color="#52525b" metalness={0.4} roughness={0.4} /></mesh>
       {(printing || f.state === 'paused') && <mesh position={[0, 0.11 + 0.1 * Math.max(pct, 0.08) / 2, 0.02]}><boxGeometry args={[0.1, 0.1 * Math.max(pct, 0.08), 0.1]} /><meshStandardMaterial color={spool} /></mesh>}

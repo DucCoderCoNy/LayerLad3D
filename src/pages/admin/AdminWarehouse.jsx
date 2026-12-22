@@ -18,13 +18,13 @@ export default function AdminWarehouse() {
   const [ws] = useStore('ws'), [products, setProducts] = useStore('products'), [, setStock] = useStore('ws'), [moves] = useStore('wmove'), [suppliers, setSup] = useStore('suppliers'), [colors] = useStore('colors'), [st, setSt] = useStore('settings')
   const [prod, setProd] = useState(null), [sup, setSupForm] = useState(null), [supOpen, setSupOpen] = useState(false), [sel, setSel] = useState(null), [msg, setMsg] = useState('')
   const rules = rulesOf(st), min = num(st.stockMinDefault) || 1000
-  const fil = ws.filter((s) => s.kind === 'filament'), supplies = ws.filter((s) => s.kind === 'supply')
+  const fil = ws.filter((s) => s.kind === 'filament'), supplies = ws.filter((s) => s.kind === 'supply'), tools = ws.filter((s) => s.kind === 'tool')
   const hexOf = (k) => colors.find((c) => c.name === k.split('|')[1])?.hex
 
   const need = useMemo(() => reorderList({ ws, moves, suppliers, min }), [ws, moves, suppliers, min])
   const chosen = sel || need.map((r) => r.key)
   const lowSup = supplies.filter((s) => s.min > 0 && s.qty <= s.min), lowProd = products.filter((p) => p.active && p.stock <= rules.lowStock)
-  const stats = { spools: fil.filter((s) => s.qty > 0).length, grams: fil.reduce((t, s) => t + s.qty, 0), value: fil.reduce((t, s) => t + (s.qty * s.price) / 1000, 0), supVal: supplies.reduce((t, s) => t + s.qty * s.price, 0), prodVal: products.reduce((t, p) => t + p.stock * p.price, 0) }
+  const stats = { spools: fil.filter((s) => s.qty > 0).length, grams: fil.reduce((t, s) => t + s.qty, 0), value: fil.reduce((t, s) => t + (s.qty * s.price) / 1000, 0), supVal: supplies.reduce((t, s) => t + s.qty * s.price, 0), prodVal: products.reduce((t, p) => t + p.stock * p.price, 0), toolVal: tools.reduce((t, x) => t + (Number(x.qty) || 1) * (Number(x.price) || 0), 0), toolBad: tools.filter((x) => ['fix', 'broken'].includes(x.cond)).length }
   const buyCost = need.filter((r) => chosen.includes(r.key)).reduce((t, r) => t + r.cost, 0)
   const copy = (t, ok) => copyText(t).then((done) => setMsg(done ? ok : 'Không copy được. Hãy bôi đen nội dung và copy thủ công.'))
 
@@ -63,8 +63,8 @@ export default function AdminWarehouse() {
       </div>
       {msg && <p className="rounded-lg bg-accent/10 p-3 text-sm text-accent">{msg}</p>}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {[['Cuộn nhựa còn', `${stats.spools} cuộn`, `${fmtG(stats.grams)}`, ''], ['Giá trị nhựa', $(stats.value), 'theo giá nhập', ''], ['Giá trị vật tư', $(stats.supVal), `${supplies.length} loại`, ''], ['Thành phẩm tồn', $(stats.prodVal), 'theo giá bán', ''], ['Cần mua / bổ sung', need.length + lowSup.length + lowProd.length, `${need.length} nhựa · ${lowSup.length} vật tư · ${lowProd.length} thành phẩm`, need.length + lowSup.length + lowProd.length ? 'text-amber-300' : '']].map(([l, v, sub, c]) => (
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+        {[['Cuộn nhựa còn', `${stats.spools} cuộn`, `${fmtG(stats.grams)}`, ''], ['Giá trị nhựa', $(stats.value), 'theo giá nhập', ''], ['Giá trị vật tư', $(stats.supVal), `${supplies.length} loại`, ''], ['Thành phẩm tồn', $(stats.prodVal), 'theo giá bán', ''], ['Dụng cụ & thiết bị', $(stats.toolVal), `${tools.length} món${stats.toolBad ? ` · ${stats.toolBad} cần sửa/hỏng` : ''}`, stats.toolBad ? 'text-amber-300' : ''], ['Cần mua / bổ sung', need.length + lowSup.length + lowProd.length, `${need.length} nhựa · ${lowSup.length} vật tư · ${lowProd.length} thành phẩm`, need.length + lowSup.length + lowProd.length ? 'text-amber-300' : '']].map(([l, v, sub, c]) => (
           <div key={l} className="rounded-xl border border-white/10 bg-ink-800 p-4"><p className="text-sm text-zinc-400">{l}</p><p className={`mt-1 font-display text-2xl font-bold ${c || 'text-white'}`}>{v}</p><p className="text-[11px] text-zinc-500">{sub}</p></div>))}
       </div>
 

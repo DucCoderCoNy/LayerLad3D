@@ -70,11 +70,12 @@ function summaryHtml(tickets, shop) {
   </section>`
 }
 
-/** Mở cửa sổ xem trước + in. Chọn khổ giấy ngay trên cửa sổ (nhớ cho lần sau) */
-function openPrint(title, body) {
+/** Mở cửa sổ xem trước + in. Chọn khổ giấy ngay trên cửa sổ (nhớ cho lần sau). Dùng chung cho tem QR kho (sizes, key, css riêng) */
+export function openPrint(title, body, { sizes = SIZES, key = 'll3d:ui:ticketSize', css = '' } = {}) {
   const w = window.open('', '_blank'); if (!w) return alert('Trình duyệt đang chặn cửa sổ in. Hãy cho phép popup rồi thử lại.')
-  let size = 't76'; try { size = localStorage.getItem('ll3d:ui:ticketSize') || 't76' } catch { /* bỏ qua */ }
-  if (!SIZES[size]) size = 't76'
+  const first = Object.keys(sizes)[0]
+  let size = first; try { size = localStorage.getItem(key) || first } catch { /* bỏ qua */ }
+  if (!sizes[size]) size = first
   w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(title)}</title><style id="pg"></style><style>
     *{box-sizing:border-box} body{margin:0;background:#e5e7eb;font-family:system-ui,Arial,sans-serif;color:#000}
     .bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;background:#111827;color:#fff;font-size:13px}
@@ -89,13 +90,14 @@ function openPrint(title, body) {
     .box{flex:0 0 auto;width:4.6mm;height:4.6mm;border:.5mm solid #000;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:1em;margin-top:.2mm}
     .note{margin:1.5mm 0 0;font-style:italic;font-size:.9em} .sm{margin:1mm 0 0;font-size:.85em} .ft{margin-top:2mm;font-size:.9em;line-height:1.7}
     @media print{body{background:#fff}.bar{display:none}.wrap{display:block;padding:0}.t{box-shadow:none;width:auto;min-height:0;padding:0;page-break-after:always}.t:last-child{page-break-after:auto}}
+    ${css}
   </style></head><body>
-  <div class="bar"><b>${esc(title)}</b><label>Khổ giấy <select id="sz">${Object.entries(SIZES).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button id="go">🖨 In</button>
+  <div class="bar"><b>${esc(title)}</b><label>Khổ giấy <select id="sz">${Object.entries(sizes).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button id="go">🖨 In</button>
     <small>Trong hộp thoại in: chọn máy in nhiệt, “Khổ giấy” đúng cỡ (vd 76 × 130 mm), “Lề”: Không có / Mặc định, “Tỷ lệ”: Mặc định. Muốn lưu PDF thì chọn “Lưu dưới dạng PDF”.</small></div>
   <div class="wrap">${body}</div>
   <script>
-    var S=${JSON.stringify(SIZES)};
-    function setSize(k){var s=S[k];document.getElementById('pg').textContent='@page{size:'+s[1]+'mm '+s[2]+'mm;margin:2.5mm} :root{--w:'+s[1]+'mm;--h:'+s[2]+'mm;--fs:'+(s[1]>90?'13px':'11.5px')+'}';try{localStorage.setItem('ll3d:ui:ticketSize',k)}catch(e){}}
+    var S=${JSON.stringify(sizes)};
+    function setSize(k){var s=S[k];document.body.classList.toggle('tall',s[2]>60);document.getElementById('pg').textContent='@page{size:'+s[1]+'mm '+s[2]+'mm;margin:2.5mm} :root{--w:'+s[1]+'mm;--h:'+s[2]+'mm;--fs:'+(s[1]>90?'13px':s[1]<=55?'8px':'11.5px')+'}';try{localStorage.setItem(${JSON.stringify(key)},k)}catch(e){}}
     var sel=document.getElementById('sz');sel.value=${JSON.stringify(size)};setSize(sel.value);sel.onchange=function(){setSize(sel.value)};document.getElementById('go').onclick=function(){window.print()};
   <\/script></body></html>`)
   w.document.close()

@@ -2,11 +2,13 @@
 //  - Hủy: cộng lại tồn kho thành phẩm; khôi phục đơn đã hủy: trừ lại.
 //  - Hoàn thành: trừ nhựa (1 lần). Riêng đơn đã chuyển sang xưởng (o.woId) thì xưởng trừ nhựa theo số gram thực tế, ở đây không trừ để khỏi trừ 2 lần.
 //  - Rời khỏi Hoàn thành / bị hủy: hoàn lại nhựa đã trừ.
+//  - Sang Đang giao (hoặc Hoàn thành): trừ đồ đóng gói theo quy tắc đóng gói (1 lần). Quay lại trước đó / bị hủy: hoàn lại.
 import { ORDER_STATUS, payStatusOf } from '../components/ui.jsx'
 import { getStore, write } from './store.js'
 import { deductForOrder, restoreForOrder, usageOf } from './filament.js'
 import { logMoves, prodMove } from './warehouse.js'
 import { autoFilOn } from './printJobs.js'
+import { PACKED_ST, deductPack, packFor, restorePack } from './supplies.js'
 
 const qtyOf = (o, id) => (o.items || []).filter((i) => i.id === id).reduce((n, i) => n + (Number(i.qty) || 0), 0)
 /** Thêm 1 dòng vào lịch sử đơn */
@@ -29,6 +31,12 @@ export function statusPatch(o, status, label = 'đơn', why = '') {
   if (status !== 'cancelled' && o.restocked) { moveProducts(o, -1, 'Xuất cho đơn web', `Khôi phục ${label} đã hủy`); d.restocked = false }
   if (o.deducted && status !== 'done') { restoreForOrder(o); d.deducted = false; d.deductLog = [] }
   const msg = []
+  if (o.packed && !PACKED_ST.includes(status)) { restorePack(o); d.packed = false; d.packLog = []; msg.push('Đã hoàn lại đồ đóng gói vào kho.') }
+  if (PACKED_ST.includes(status) && !o.packed && packFor(o).length) {
+    const r = deductPack(o, label); d.packed = r.log.length > 0; d.packLog = r.log
+    if (r.log.length) msg.push(`Đã trừ đồ đóng gói: ${r.log.map((l) => `${l.name} ×${l.qty}`).join(', ')}.`)
+    if (r.missing.length) msg.push(`Kho thiếu: ${r.missing.join('; ')}.`)
+  }
   if (status === 'done' && !o.deducted) {
     if (o.woId) msg.push('Đơn này đã chuyển sang xưởng nên nhựa được trừ ở xưởng (theo số gram thực tế khi in xong).')
     else if (autoFilOn() && getStore('printers').some((p) => p.ip)) msg.push('Nhựa được trừ tự động theo máy in (máy nối LAN in xong là tự trừ) nên không trừ thêm khi hoàn thành đơn.')

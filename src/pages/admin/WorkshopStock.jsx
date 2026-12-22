@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, PackagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, MapPin, PackagePlus, Pencil, Plus, QrCode, Trash2, Wrench } from 'lucide-react'
 import { formatVND as $ } from '../../data/products.js'
 import { useStore } from '../../lib/store.js'
 import { num, stockCost, today, uid } from '../../lib/workshop.js'
@@ -9,6 +9,11 @@ import { downloadCSV } from '../../lib/export.js'
 import { profileFor, summaryText } from '../../lib/printProfiles.js'
 import { logMoves, stockMove } from '../../lib/warehouse.js'
 import { Kpi } from './wui.jsx'
+import { SUP_CAT, TOOL_COND } from '../../lib/supplies.js'
+import { printLabels } from '../../lib/labels.js'
+import SupplyPanel from './stock/SupplyPanel.jsx'
+import ToolPanel from './stock/ToolPanel.jsx'
+import LabelPicker from './stock/LabelPicker.jsx'
 
 const MATS = ['PLA', 'PETG', 'ABS']
 const fmtG = (g) => (g >= 1000 ? `${(g / 1000).toFixed(2).replace(/\.?0+$/, '')} kg` : `${Math.round(g)} g`)
@@ -20,12 +25,12 @@ const NOCOLOR = '(Chưa chọn màu)'
 /** Kho nhựa dạng giá để cuộn (mỗi loại nhựa một kệ, cuộn hiện đúng màu + lượng còn lại) và tủ vật tư. */
 export default function WorkshopStock() {
   const [stock, setStock] = useStore('ws'), [, setCash] = useStore('wc'), [colors] = useStore('colors'), [profiles] = useStore('printprofiles')
-  const [f, setF] = useState(null), [re, setRe] = useState(null), [q, setQ] = useState(''), [mat, setMat] = useState('all'), [onlyLow, setOnlyLow] = useState(false), [brand, setBrand] = useState('all'), [view, setView] = useState('shelf')
+  const [f, setF] = useState(null), [re, setRe] = useState(null), [labels, setLabels] = useState(false), [q, setQ] = useState(''), [mat, setMat] = useState('all'), [onlyLow, setOnlyLow] = useState(false), [brand, setBrand] = useState('all'), [view, setView] = useState('shelf')
   const set = (k, v) => setF((c) => ({ ...c, [k]: v }))
   const hexOf = (name) => colors.find((c) => c.name === name)?.hex
-  const spend = (kind, amount, note) => amount > 0 && setCash((c) => [...c, { id: uid('c'), date: today(), type: 'out', cat: kind === 'filament' ? 'Mua nhựa' : 'Vật tư', amount, note }])
+  const spend = (kind, amount, note) => amount > 0 && setCash((c) => [...c, { id: uid('c'), date: today(), type: 'out', cat: kind === 'filament' ? 'Mua nhựa' : kind === 'tool' ? 'Thiết bị / linh kiện' : 'Vật tư', amount, note }])
 
-  const fil = stock.filter((s) => s.kind === 'filament'), sup = stock.filter((s) => s.kind === 'supply')
+  const fil = stock.filter((s) => s.kind === 'filament'), sup = stock.filter((s) => s.kind === 'supply'), tools = stock.filter((s) => s.kind === 'tool')
   // Danh sách hãng lấy từ chính các cuộn đã nhập (không cần cấu hình riêng)
   const brands = useMemo(() => [...new Set(fil.map((s) => (s.brand || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [stock])
   const brandStat = (b) => { const l = fil.filter((s) => (s.brand || '').trim() === b); return { n: l.length, g: l.reduce((t, s) => t + s.qty, 0), low: l.filter(isLow).length } }
@@ -37,14 +42,22 @@ export default function WorkshopStock() {
   const shelves = [...MATS, ''].map((m) => ({ m, items: shown.filter((s) => (s.material || '') === m).sort((a, b) => (order(a) < 0 ? 99 : order(a)) - (order(b) < 0 ? 99 : order(b)) || a.name.localeCompare(b.name)) }))
 
   const blankFil = (material = 'PLA') => ({ n: 1, kind: 'filament', name: '', qty: 1000, cap: 1000, unit: 'g', price: 175000, min: 200, material, brand: brand !== 'all' && brand !== '__none' ? brand : '', color: colors.find((c) => c.active)?.name || '', rec: true })
+  const blankSup = (cat = 'use') => ({ kind: 'supply', cat, name: '', qty: 10, unit: 'cái', price: 5000, min: 3, group: '', loc: '', rec: true })
+  const blankTool = () => ({ kind: 'tool', name: '', qty: 1, unit: 'cái', price: 0, min: 0, group: '', loc: '', buyDate: today(), warranty: '', cond: 'ok', note: '', rec: true })
+  const markLabeled = (ids) => setStock((c) => c.map((x) => (ids.includes(x.id) ? { ...x, labeled: true } : x)))
+  const groupsOf = (kind) => [...new Set(stock.filter((x) => x.kind === kind).map((x) => x.group || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
   const save = () => {
     const auto = f.kind === 'filament' ? [f.brand, f.material, f.color].map((x) => (x || '').trim()).filter(Boolean).join(' ') : ''
     const v = { kind: f.kind, name: f.name.trim() || auto || '(chưa đặt tên)', qty: num(f.qty), unit: f.kind === 'filament' ? 'g' : f.unit || 'cái', price: num(f.price), min: num(f.min),
-      material: f.kind === 'filament' ? f.material || '' : '', color: f.kind === 'filament' ? f.color || '' : '', cap: f.kind === 'filament' ? num(f.cap) || 1000 : 0, brand: f.kind === 'filament' ? (f.brand || '').trim() : '' }
+      material: f.kind === 'filament' ? f.material || '' : '', color: f.kind === 'filament' ? f.color || '' : '', cap: f.kind === 'filament' ? num(f.cap) || 1000 : 0, brand: f.kind === 'filament' ? (f.brand || '').trim() : '',
+      loc: (f.loc || '').trim(), ...(f.kind !== 'filament' && { group: (f.group || '').trim() }), ...(f.kind === 'supply' && { cat: f.cat === 'pack' ? 'pack' : 'use' }),
+      ...(f.kind === 'tool' && { qty: Math.max(1, num(f.qty)), min: 0, buyDate: f.buyDate || '', warranty: f.warranty || '', cond: f.cond || 'ok', note: (f.note || '').trim() }) }
+    if (f.kind === 'tool' && !f.name.trim()) return alert('Nhập tên dụng cụ')
     if (f.id) { const old = stock.find((s) => s.id === f.id); if (old && old.qty !== v.qty) logMoves([stockMove({ ...old, ...v }, v.qty - old.qty, 'Điều chỉnh', v.qty, { note: 'Sửa số lượng trong kho' })]); setStock((c) => c.map((s) => (s.id === f.id ? { ...s, ...v } : s))) }
     else { // thêm mới: nhập 1 lần nhiều cuộn giống nhau (mỗi cuộn là một dòng riêng)
-      const n = f.kind === 'filament' ? Math.min(50, Math.max(1, Math.round(num(f.n)))) : 1, made = Array.from({ length: n }, () => ({ id: uid('s'), ...v }))
-      setStock((c) => [...c, ...made]); logMoves(made.map((s) => stockMove(s, s.qty, 'Nhập kho', s.qty, { note: 'Thêm mới vào kho' }))); if (f.rec && v.qty > 0) spend(v.kind, Math.round(stockCost(v, v.qty) * n), n > 1 ? `${v.name} ×${n}` : v.name) }
+      const n = f.kind === 'filament' ? Math.min(50, Math.max(1, Math.round(num(f.n)))) : 1, made = Array.from({ length: n }, () => ({ id: uid(f.kind === 'tool' ? 't' : 's'), at: Date.now(), ...v }))
+      setStock((c) => [...c, ...made]); logMoves(made.map((s) => stockMove(s, s.qty, 'Nhập kho', s.qty, { note: 'Thêm mới vào kho' }))); if (f.rec && v.qty > 0) spend(v.kind, v.kind === 'tool' ? v.qty * v.price : Math.round(stockCost(v, v.qty) * n), n > 1 ? `${v.name} ×${n}` : v.name)
+      if (f.qr) { printLabels(made); markLabeled(made.map((x) => x.id)) } }
     setF(null)
   }
   const doRestock = () => {
@@ -65,7 +78,8 @@ export default function WorkshopStock() {
 
   const Actions = ({ s }) => (
     <div className="mt-2 flex justify-center gap-1">
-      <button onClick={() => openRestock(s)} title="Nhập thêm" aria-label={`Nhập thêm ${s.name}`} className="rounded-md bg-white/5 p-1.5 text-neon hover:bg-white/10"><PackagePlus size={15} /></button>
+      {s.kind !== 'tool' && <button onClick={() => openRestock(s)} title="Nhập thêm" aria-label={`Nhập thêm ${s.name}`} className="rounded-md bg-white/5 p-1.5 text-neon hover:bg-white/10"><PackagePlus size={15} /></button>}
+      <button onClick={() => { printLabels([s]); markLabeled([s.id]) }} title={s.labeled ? 'In lại tem QR' : 'In tem QR'} aria-label={`In tem QR ${s.name}`} className={`rounded-md bg-white/5 p-1.5 hover:bg-white/10 ${s.labeled ? 'text-zinc-500' : 'text-sky-300'}`}><QrCode size={15} /></button>
       <button onClick={() => setF({ ...s, cap: s.cap || capOf(s) })} title="Sửa" aria-label={`Sửa ${s.name}`} className="rounded-md bg-white/5 p-1.5 text-accent hover:bg-white/10"><Pencil size={15} /></button>
       <button onClick={() => del(s)} title="Xóa" aria-label={`Xóa ${s.name}`} className="rounded-md bg-white/5 p-1.5 text-zinc-400 hover:bg-white/10 hover:text-red-400"><Trash2 size={15} /></button>
     </div>
@@ -78,8 +92,10 @@ export default function WorkshopStock() {
         <h1 className="mr-auto font-display text-3xl font-bold text-white">Kho nhựa & vật tư</h1>
         <div className="flex overflow-hidden rounded-lg border border-white/10 text-sm" role="group" aria-label="Chế độ xem">{[['shelf', 'Giá để cuộn'], ['table', 'Bảng tổng hợp']].map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`px-3 py-2 ${view === k ? 'bg-accent font-semibold text-ink-950' : 'text-zinc-300 hover:bg-white/10'}`}>{l}</button>)}</div>
         <button onClick={() => downloadCSV('kho-nhua.csv', [['Hãng', 'Loại nhựa', 'Màu', 'Tên cuộn', 'Còn lại (g)', 'Cuộn đầy (g)', 'Còn (%)', 'Tình trạng', 'Giá nhập (₫/kg)'], ...fil.map((x) => [x.brand || '', x.material || '', x.color || '', x.name, Math.round(x.qty), capOf(x), Math.round((x.qty / capOf(x)) * 100), x.qty <= 0 ? 'Rỗng' : sealed(x) ? 'Nguyên' : 'Đang dùng', x.price])])} className={btn2}>Xuất CSV</button>
+        <button onClick={() => setLabels(true)} className={`${btn2} flex items-center gap-1`}><QrCode size={16} />In tem QR</button>
         <button onClick={() => setF(blankFil())} className={`${btn} flex items-center gap-1`}><Plus size={16} />Thêm cuộn nhựa</button>
-        <button onClick={() => setF({ kind: 'supply', name: '', qty: 10, unit: 'cái', price: 5000, min: 3, rec: true })} className={`${btn2} flex items-center gap-1`}><Plus size={16} />Thêm vật tư</button>
+        <button onClick={() => setF(blankSup())} className={`${btn2} flex items-center gap-1`}><Plus size={16} />Thêm vật tư</button>
+        <button onClick={() => setF(blankTool())} className={`${btn2} flex items-center gap-1`}><Wrench size={16} />Thêm dụng cụ</button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -152,6 +168,7 @@ export default function WorkshopStock() {
                       <p className="mt-1 text-sm font-bold text-white">{fmtG(s.qty)} <span className="text-xs font-normal text-zinc-500">/ {fmtG(capOf(s))}</span></p>
                       <div className="mx-auto mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${s.qty <= 0 ? 'bg-red-500' : isLow(s) ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${Math.round(Math.min(1, pct) * 100)}%` }} /></div>
                       <p className="mt-1 text-[11px] text-zinc-500">{$(s.price)}/kg {tag(s)}{!tag(s) && (sealed(s) ? <b className="rounded bg-emerald-500/15 px-1.5 text-[10px] text-emerald-300">NGUYÊN</b> : <b className="rounded bg-sky-500/15 px-1.5 text-[10px] text-sky-300">ĐANG DÙNG</b>)}</p>
+                      {s.loc && <p className="mt-0.5 flex items-center justify-center gap-1 text-[11px] text-sky-300"><MapPin size={11} />{s.loc}</p>}
                       {(() => { const pf = profileFor(s, profiles); return pf && pf.nozzle != null ? <p className="mt-1 text-[11px] text-sky-300" title={summaryText(pf.profile)}>🌡 {pf.nozzle}°C{pf.bed != null && ` · bàn ${pf.bed}°C`}{pf.source === 'generic' && <span className="text-zinc-500"> (chung)</span>}</p> : null })()}
                       <Actions s={s} />
                     </div>
@@ -164,36 +181,39 @@ export default function WorkshopStock() {
         </section>))}
       {view === 'shelf' && fil.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-zinc-500">Chưa có cuộn nhựa nào. Bấm "Thêm cuộn nhựa" để bắt đầu.</p>}
 
-      <section aria-label="Vật tư">
-        <h2 className="mb-2 px-1 font-display text-lg font-bold text-white">Tủ vật tư <span className="text-xs font-normal text-zinc-500">(hộp, băng keo, sơn, giấy nhám, nozzle…)</span></h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {sup.map((s) => { const pct = Math.min(1, s.qty / (s.min > 0 ? s.min * 3 : Math.max(s.qty, 1))); return (
-            <div key={s.id} className={`rounded-xl border bg-ink-800 p-4 ${isLow(s) ? 'border-amber-500/40' : 'border-white/10'}`}>
-              <p className="truncate font-semibold text-white" title={s.name}>{s.name} {tag(s)}</p>
-              <p className="mt-1 font-display text-2xl font-bold text-white">{s.qty} <span className="text-sm font-normal text-zinc-500">{s.unit}</span></p>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${s.qty <= 0 ? 'bg-red-500' : isLow(s) ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${Math.round(pct * 100)}%` }} /></div>
-              <p className="mt-1 text-xs text-zinc-500">{$(s.price)}/{s.unit}{s.min > 0 && ` · cảnh báo ≤ ${s.min}`}</p>
-              <Actions s={s} />
-            </div>) })}
-          {sup.length === 0 && <p className="col-span-full rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-zinc-500">Chưa có vật tư nào.</p>}
-        </div>
-      </section>
+      <SupplyPanel sup={sup} Actions={Actions} onAdd={(cat) => setF(blankSup(cat))} />
+      <ToolPanel tools={tools} Actions={Actions} onAdd={() => setF(blankTool())} />
+      {labels && <LabelPicker stock={stock} onClose={(printed, ids) => { if (printed) markLabeled(ids); setLabels(false) }} />}
 
       {f && (
-        <Modal title={f.id ? 'Sửa mục kho' : f.kind === 'filament' ? 'Thêm cuộn nhựa' : 'Thêm vật tư'} onClose={() => setF(null)}>
+        <Modal title={f.id ? 'Sửa mục kho' : f.kind === 'filament' ? 'Thêm cuộn nhựa' : f.kind === 'tool' ? 'Thêm dụng cụ / thiết bị' : 'Thêm vật tư'} onClose={() => setF(null)}>
           {f.kind === 'filament' && <div className="mb-4 flex items-center gap-4 rounded-xl bg-ink-900 p-3"><Spool hex={hexOf(f.color)} unknown={!hexOf(f.color)} pct={num(f.qty) / Math.max(num(f.cap) || 1000, num(f.qty), 1)} size={72} /><p className="text-sm text-zinc-400">Xem trước cuộn: màu <b className="text-white">{f.color || 'chưa chọn'}</b>, còn <b className="text-white">{fmtG(num(f.qty))}</b>.</p></div>}
           <div className="grid gap-3 sm:grid-cols-2">
             {f.kind === 'filament' && <Field label="Loại nhựa"><select value={f.material || ''} onChange={(e) => set('material', e.target.value)} className={inp}><option value="">— chưa phân loại —</option>{MATS.map((m) => <option key={m}>{m}</option>)}</select></Field>}
             {f.kind === 'filament' && <Field label="Màu (quản lý ở mục Màu nhựa)"><select value={f.color || ''} onChange={(e) => set('color', e.target.value)} className={inp}><option value="">— chưa chọn —</option>{colors.map((c) => <option key={c.id}>{c.name}</option>)}</select></Field>}
             {f.kind === 'filament' && <div className="sm:col-span-2"><Field label="Hãng nhựa (chọn hãng đã dùng hoặc gõ hãng mới)"><input list="brand-list" value={f.brand || ''} onChange={(e) => set('brand', e.target.value)} placeholder="VD: eSUN, Bambu Lab, Polymaker…" maxLength={40} className={inp} /><datalist id="brand-list">{brands.map((b) => <option key={b} value={b} />)}</datalist></Field></div>}
             <div className="sm:col-span-2"><Field label={f.kind === 'filament' ? `Tên cuộn (để trống = "${[f.brand, f.material, f.color].filter(Boolean).join(' ') || 'eSUN PLA Đen'}")` : 'Tên vật tư'}><input value={f.name} onChange={(e) => set('name', e.target.value)} className={inp} placeholder={f.kind === 'filament' ? 'VD: PLA+ lô tháng 10' : 'VD: Hộp carton nhỏ'} /></Field></div>
+            {f.kind === 'supply' && <Field label="Loại vật tư"><select value={f.cat === 'pack' ? 'pack' : 'use'} onChange={(e) => set('cat', e.target.value)} className={inp}>{Object.entries(SUP_CAT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
+            {f.kind !== 'filament' && <Field label="Nhóm (chọn nhóm có sẵn hoặc gõ mới)"><input list="grp-list" value={f.group || ''} onChange={(e) => set('group', e.target.value)} placeholder={f.kind === 'tool' ? 'VD: Dụng cụ cắt, Thiết bị điện' : 'VD: Hộp, Keo, Linh kiện máy'} maxLength={40} className={inp} /><datalist id="grp-list">{groupsOf(f.kind).map((g) => <option key={g} value={g} />)}</datalist></Field>}
+            <Field label="Vị trí để đồ"><input list="loc-list" value={f.loc || ''} onChange={(e) => set('loc', e.target.value)} placeholder="VD: Kệ B – ngăn 2" maxLength={40} className={inp} /><datalist id="loc-list">{[...new Set(stock.map((x) => x.loc || '').filter(Boolean))].map((g) => <option key={g} value={g} />)}</datalist></Field>
+            {f.kind === 'tool' && <>
+              <Field label="Số lượng"><input type="number" min="1" value={f.qty} onChange={(e) => set('qty', e.target.value)} className={inp} /></Field>
+              <Field label="Giá mua (₫ / cái)"><input type="number" min="0" value={f.price} onChange={(e) => set('price', e.target.value)} className={inp} /></Field>
+              <Field label="Ngày mua"><input type="date" value={f.buyDate || ''} onChange={(e) => set('buyDate', e.target.value)} className={inp} /></Field>
+              <Field label="Bảo hành đến ngày (để trống nếu không có)"><input type="date" value={f.warranty || ''} onChange={(e) => set('warranty', e.target.value)} className={inp} /></Field>
+              <Field label="Tình trạng"><select value={f.cond || 'ok'} onChange={(e) => set('cond', e.target.value)} className={inp}>{Object.entries(TOOL_COND).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+              <div className="sm:col-span-2"><Field label="Ghi chú (nơi mua, số serial, ai đang giữ…)"><input value={f.note || ''} onChange={(e) => set('note', e.target.value)} className={inp} /></Field></div>
+            </>}
+            {f.kind !== 'tool' && <>
             <Field label={f.kind === 'filament' ? 'Khối lượng còn lại (g)' : 'Số lượng còn'}><input type="number" min="0" value={f.qty} onChange={(e) => set('qty', e.target.value)} className={inp} /></Field>
             {f.kind === 'filament' ? <Field label="Khối lượng cuộn khi đầy (g)"><input type="number" min="100" value={f.cap} onChange={(e) => set('cap', e.target.value)} className={inp} /></Field>
               : <Field label="Đơn vị"><input value={f.unit} onChange={(e) => set('unit', e.target.value)} className={inp} /></Field>}
             <Field label={f.kind === 'filament' ? 'Giá nhập (₫ / kg)' : 'Giá nhập (₫ / đơn vị)'}><input type="number" min="0" value={f.price} onChange={(e) => set('price', e.target.value)} className={inp} /></Field>
             <Field label={f.kind === 'filament' ? 'Cảnh báo khi còn ≤ (g)' : 'Cảnh báo khi còn ≤'}><input type="number" min="0" value={f.min} onChange={(e) => set('min', e.target.value)} className={inp} /></Field>
+            </>}
             {!f.id && f.kind === 'filament' && <Field label="Số cuộn giống nhau cần thêm"><input type="number" min="1" max="50" value={f.n} onChange={(e) => set('n', e.target.value)} className={inp} /></Field>}
-            {!f.id && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.rec} onChange={(e) => set('rec', e.target.checked)} className="accent-orange-500" />Ghi khoản chi mua vào Thu chi ({$(Math.round(stockCost({ kind: f.kind, price: num(f.price) }, num(f.qty)) * (f.kind === 'filament' ? Math.max(1, num(f.n)) : 1)))})</label>}
+            {!f.id && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={f.rec} onChange={(e) => set('rec', e.target.checked)} className="accent-orange-500" />Ghi khoản chi mua vào Thu chi{f.kind === 'tool' ? ' (Thiết bị / linh kiện)' : ''} ({$(f.kind === 'tool' ? num(f.qty) * num(f.price) : Math.round(stockCost({ kind: f.kind, price: num(f.price) }, num(f.qty)) * (f.kind === 'filament' ? Math.max(1, num(f.n)) : 1)))})</label>}
+            {!f.id && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={!!f.qr} onChange={(e) => set('qr', e.target.checked)} className="accent-orange-500" />In tem QR sau khi lưu</label>}
           </div>
           <div className="mt-4 flex gap-2"><button onClick={save} className={btn}>Lưu</button><button onClick={() => setF(null)} className={btn2}>Đóng</button></div>
         </Modal>)}

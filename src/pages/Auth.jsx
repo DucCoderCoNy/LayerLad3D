@@ -7,11 +7,13 @@ export default function Auth() {
   const { user, login, register } = useAuth()
   const nav = useNavigate()
   const [reg, setReg] = useState(false), [f, setF] = useState({ name: '', email: '', pw: '', phone: '' }), [err, setErr] = useState('')
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/account'} replace />
+  // ?next=/admin/... : quét tem QR khi chưa đăng nhập → đăng nhập xong quay lại đúng trang (chỉ nhận đường dẫn trong /admin)
+  const next = new URLSearchParams(window.location.search).get('next') || '', okNext = /^\/admin(\/[\w\-/%.]*)?$/.test(next)
+  if (user) return <Navigate to={user.role === 'admin' ? (okNext ? next : '/admin') : '/account'} replace />
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const submit = async (e) => {
     e.preventDefault()
-    try { reg ? await register(f.name, f.email, f.pw, f.phone) : await login(f.email, f.pw); nav('/account') } catch (x) { setErr(x.message) }
+    try { reg ? await register(f.name, f.email, f.pw, f.phone) : await login(f.email, f.pw); nav(okNext && !reg ? next : '/account') } catch (x) { setErr(x.message) }
   }
   return (
     <form onSubmit={submit} className="mx-auto max-w-sm space-y-4 px-5 py-20">

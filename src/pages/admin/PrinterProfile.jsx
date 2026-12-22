@@ -8,6 +8,7 @@ import { isDone, num, printerOf, today } from '../../lib/workshop.js'
 import { maintStatus, printerHours } from '../../lib/workshopTools.js'
 import { Field, Modal, btn, btn2, inp } from '../../components/ui.jsx'
 import { adapterFor, ipError } from '../../lib/printerAdapters.js'
+import { takeSupply } from '../../lib/supplies.js'
 
 export const PRINTER_STATUS = { idle: ['Sẵn sàng', 'text-emerald-300'], printing: ['Đang in', 'text-accent'], paused: ['Tạm dừng', 'text-sky-300'], error: ['Lỗi', 'text-red-300'], maintenance: ['Bảo trì', 'text-amber-300'], offline: ['Tắt / hỏng', 'text-zinc-500'] }
 export const MAT_LIST = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PA (Nylon)', 'PC']
@@ -18,7 +19,7 @@ const dmy = (d) => (d ? d.split('-').reverse().join('/') : '—')
 
 /** Hồ sơ máy in (3 tab): Thông số & mua sắm · Bảo dưỡng / sửa chữa · Lịch sử in. Dữ liệu lưu cùng bản ghi máy in, không cần cấu hình thêm. */
 export default function PrinterProfile({ printerId, onClose, initialTab = 'spec', openHours = false, preset = null }) {
-  const [printers, setPrinters] = useStore('printers'), [wo] = useStore('wo'), [wlog] = useStore('wlog'), [, setCash] = useStore('wc')
+  const [printers, setPrinters] = useStore('printers'), [wo] = useStore('wo'), [wlog] = useStore('wlog'), [, setCash] = useStore('wc'), [stockAll] = useStore('ws')
   const saved = printers.find((p) => p.id === printerId)
   const [id, setId] = useState(printerId), cur = printers.find((p) => p.id === id) || saved
   const [d, setD] = useState(() => ({ ...EMPTY_PRINTER, ...(saved || {}), ...(preset || {}) })), [tab, setTab] = useState(printerId ? initialTab : 'spec'), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ok, setOk] = useState('')
@@ -47,12 +48,15 @@ export default function PrinterProfile({ printerId, onClose, initialTab = 'spec'
   }
 
   /* ---- Bảo dưỡng ---- */
-  const blankM = () => ({ date: today(), type: MAINT_TYPES[0], title: '', detail: '', parts: '', cost: '', by: '', atHours: '', nextDate: '', rec: true }) // atHours trống = lấy tổng giờ hiện tại lúc bấm ghi
+  const blankM = () => ({ date: today(), type: MAINT_TYPES[0], title: '', detail: '', parts: '', cost: '', by: '', atHours: '', nextDate: '', rec: true, sup: '', supN: 1 }) // atHours trống = lấy tổng giờ hiện tại lúc bấm ghi
   const [m, setM] = useState(blankM)
   const addMaint = () => {
     if (!m.title.trim()) return setErr('Nhập tiêu đề bảo dưỡng')
     setErr('')
+    const sp = m.sup && stockAll.find((x) => x.id === m.sup), supN = Math.max(1, Math.round(num(m.supN) || 1))
+    if (sp && sp.qty < supN) return setErr(`Kho chỉ còn ${sp.qty} ${sp.unit || 'cái'} "${sp.name}"`)
     const e = { id: uid('mt'), t: new Date(m.date + 'T12:00:00').getTime() || Date.now(), date: m.date, type: m.type, title: m.title.trim(), detail: m.detail.trim(), parts: m.parts.trim(), cost: num(m.cost), by: m.by.trim(), atHours: m.atHours === '' ? Math.round(hours * 10) / 10 : num(m.atHours), nextDate: m.nextDate }
+    if (sp) { takeSupply(sp.id, -supN, `Bảo dưỡng ${cur.name}: ${e.title}`, 'Dùng cho xưởng', e.id); e.used = [{ id: sp.id, name: sp.name, qty: supN, unit: sp.unit || 'cái' }]; if (!e.parts) e.parts = `${sp.name} ×${supN}` }
     setPrinters((c) => c.map((p) => (p.id === id ? { ...p, skipMaintHours: 0, maint: [...(p.maint || []), e].slice(-200) } : p)))
     if (m.rec && e.cost > 0) setCash((c) => [...c, { id: uid('c'), date: e.date, type: 'out', cat: 'Bảo trì máy', amount: e.cost, note: `${cur.name}: ${e.title}` }])
     setM(blankM()); setOk('Đã ghi lịch sử bảo dưỡng.')
@@ -188,8 +192,10 @@ export default function PrinterProfile({ printerId, onClose, initialTab = 'spec'
               <Field label="Số giờ máy đã in lúc này (trống = hiện tại)"><input type="number" min="0" step="0.1" value={m.atHours} placeholder={`${hours.toFixed(1)}`} onChange={(e) => setM({ ...m, atHours: e.target.value })} className={inp} /></Field>
               <div className="sm:col-span-3"><Field label="Tiêu đề"><input value={m.title} onChange={(e) => setM({ ...m, title: e.target.value })} placeholder="VD: Thay đầu phun, bôi trơn trục Z" className={inp} /></Field></div>
               <div className="sm:col-span-3"><Field label="Chi tiết đã làm"><textarea rows={2} value={m.detail} onChange={(e) => setM({ ...m, detail: e.target.value })} className={inp} /></Field></div>
+              <div className="sm:col-span-3 grid gap-3 sm:grid-cols-[1fr_120px]"><Field label="Lấy linh kiện / vật tư từ kho (kho tự trừ – vd đầu phun)"><select value={m.sup} onChange={(e) => setM({ ...m, sup: e.target.value })} className={inp}><option value="">— không lấy từ kho —</option>{stockAll.filter((x) => x.kind === 'supply').map((x) => <option key={x.id} value={x.id}>{x.group ? `${x.group} · ` : ''}{x.name} (còn {x.qty} {x.unit || 'cái'})</option>)}</select></Field>
+                <Field label="Số lượng"><input type="number" min="1" value={m.supN} onChange={(e) => setM({ ...m, supN: e.target.value })} className={inp} /></Field></div>
               <Field label="Linh kiện đã thay"><input value={m.parts} onChange={(e) => setM({ ...m, parts: e.target.value })} className={inp} /></Field>
-              <Field label="Chi phí (₫)"><input type="number" min="0" step="1000" value={m.cost} onChange={(e) => setM({ ...m, cost: e.target.value })} className={inp} /></Field>
+              <Field label={m.sup ? "Chi phí thêm (₫) – đồ lấy từ kho đã tính lúc mua" : "Chi phí (₫)"}><input type="number" min="0" step="1000" value={m.cost} onChange={(e) => setM({ ...m, cost: e.target.value })} className={inp} /></Field>
               <Field label="Người thực hiện"><input value={m.by} onChange={(e) => setM({ ...m, by: e.target.value })} className={inp} /></Field>
               <Field label="Hẹn bảo dưỡng lần sau"><input type="date" value={m.nextDate} onChange={(e) => setM({ ...m, nextDate: e.target.value })} className={inp} /></Field>
               <label className="flex items-center gap-2 self-end pb-2 text-zinc-300 sm:col-span-2"><input type="checkbox" checked={m.rec} onChange={(e) => setM({ ...m, rec: e.target.checked })} className="accent-orange-500" />Ghi chi phí vào Thu chi (loại "Bảo trì máy")</label>

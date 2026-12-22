@@ -33,6 +33,7 @@ const AdminSettings = L(() => import('./pages/admin/AdminSettings.jsx'))
 const WorkshopOrders = L(() => import('./pages/admin/WorkshopOrders.jsx'))
 const WorkshopQueue = L(() => import('./pages/admin/WorkshopQueue.jsx'))
 const WorkshopStock = L(() => import('./pages/admin/WorkshopStock.jsx'))
+const StockQuick = L(() => import('./pages/admin/StockQuick.jsx'))
 const WorkshopCash = L(() => import('./pages/admin/WorkshopCash.jsx'))
 const AdminCosting = L(() => import('./pages/admin/AdminCosting.jsx'))
 const AdminInsights = L(() => import('./pages/admin/AdminInsights.jsx'))
@@ -104,6 +105,7 @@ export default function App() {
           <Route path="customers" element={<AdminCustomers />} />
           <Route path="nhanh" element={<QuickView />} />
           <Route path="stock" element={<WorkshopStock />} />
+          <Route path="q/:id" element={<StockQuick />} />
           <Route path="cash" element={<WorkshopCash />} />
           <Route path="costing" element={<AdminCosting />} />
           <Route path="settings" element={<AdminSettings />} />

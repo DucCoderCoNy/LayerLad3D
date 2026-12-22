@@ -2,15 +2,15 @@
 // Mỗi lần số lượng trong kho đổi (nhập, xuất cho đơn, in lỗi, kiểm kho, sản xuất thành phẩm…) đều ghi 1 dòng để truy vết.
 import { getStore, uid, write } from './store.js'
 
-export const REASONS = ['Nhập kho', 'Xuất cho đơn xưởng', 'Xuất cho đơn web', 'In lỗi', 'Sản xuất thành phẩm', 'Kiểm kho', 'Điều chỉnh', 'Hoàn lại', 'Xóa khỏi kho']
-export const KIND_LABEL = { filament: 'Nhựa', supply: 'Vật tư', product: 'Thành phẩm' }
-export const OUT_REASONS = ['Xuất cho đơn xưởng', 'Xuất cho đơn web', 'In lỗi']
+export const REASONS = ['Nhập kho', 'Xuất cho đơn xưởng', 'Xuất cho đơn web', 'In lỗi', 'Đóng gói đơn', 'Dùng cho xưởng', 'Sản xuất thành phẩm', 'Kiểm kho', 'Điều chỉnh', 'Hoàn lại', 'Xóa khỏi kho']
+export const KIND_LABEL = { filament: 'Nhựa', supply: 'Vật tư', tool: 'Dụng cụ', product: 'Thành phẩm' }
+export const OUT_REASONS = ['Xuất cho đơn xưởng', 'Xuất cho đơn web', 'In lỗi', 'Đóng gói đơn', 'Dùng cho xưởng']
 const n = (x) => Number(x) || 0
 export const groupKey = (s) => `${s.material || ''}|${s.color || ''}`
 export const groupLabel = (k) => { const [m, c] = k.split('|'); return [m, c].filter(Boolean).join(' · ') || 'Chưa phân loại' }
 
 /** Dựng 1 dòng nhật ký cho nhựa / vật tư (s là mục kho ws). after = số còn lại sau khi đổi */
-export const stockMove = (s, delta, reason, after, extra = {}) => ({ kind: s.kind || 'filament', item: s.id, name: [s.brand, s.name].filter(Boolean).join(' ') || s.name, group: s.kind === 'filament' ? groupKey(s) : '', unit: s.kind === 'supply' ? s.unit || 'cái' : 'g', delta, after, reason, ...extra })
+export const stockMove = (s, delta, reason, after, extra = {}) => ({ kind: s.kind || 'filament', item: s.id, name: [s.brand, s.name].filter(Boolean).join(' ') || s.name, group: s.kind === 'filament' ? groupKey(s) : '', unit: (s.kind || 'filament') === 'filament' ? 'g' : s.unit || 'cái', delta, after, reason, ...extra })
 /** Dòng nhật ký cho thành phẩm (sản phẩm trong cửa hàng) */
 export const prodMove = (p, delta, reason, after, extra = {}) => ({ kind: 'product', item: p.id, name: p.name, group: '', unit: 'cái', delta, after, reason, ...extra })
 

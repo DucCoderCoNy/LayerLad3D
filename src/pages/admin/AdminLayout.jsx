@@ -72,7 +72,7 @@ export default function AdminLayout() {
     <div className="grid min-h-screen place-items-center text-center"><div>
       <h1 className="font-display text-2xl font-bold text-white">Khu vực quản trị</h1>
       <p className="mt-2 text-zinc-400">Bạn cần đăng nhập bằng tài khoản quản trị.</p>
-      <Link to="/login" className={`${btn} mt-5 inline-block`}>Đăng nhập</Link></div></div>
+      <Link to={`/login?next=${encodeURIComponent(window.location.pathname)}`} className={`${btn} mt-5 inline-block`}>Đăng nhập</Link></div></div>
   )
   const cls = ({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent text-ink-950 font-semibold' : 'text-zinc-300 hover:bg-white/10'}`
   return (

@@ -7,6 +7,7 @@ import { downloadCSV, printSlips } from '../../lib/export.js'
 import { printSummary, printTickets, progressOf, ticketOfWeb, toggleLine } from '../../lib/jobTicket.js'
 import { linkToWorkshop, linkedWoOf } from '../../lib/bridge.js'
 import { restoreForOrder } from '../../lib/filament.js'
+import { restorePack } from '../../lib/supplies.js'
 import { moveProducts, statusPatch } from '../../lib/orderStatus.js'
 import { dayKey, inRange } from '../../lib/finance.js'
 import ManualOrder from './ManualOrder.jsx'
@@ -91,11 +92,12 @@ export default function AdminOrders() {
   const removeOrder = (o) => {
     const w = linkedWoOf(o, wo)
     const txt = [`Xóa hẳn đơn ${o.id} của ${o.customer?.name || 'khách'}?`, '', `• Doanh thu ${formatVND(o.total)}${paidOf(o) ? ` và ${formatVND(paidOf(o))} đã thu` : ''} sẽ bị bỏ khỏi Tài chính / Thu chi.`,
-      o.status !== 'cancelled' && !o.restocked && o.items.some((i) => products.some((p) => p.id === i.id)) && '• Tồn kho sản phẩm được cộng lại.', o.deducted && '• Nhựa đã trừ cho đơn được cộng lại kho.',
+      o.status !== 'cancelled' && !o.restocked && o.items.some((i) => products.some((p) => p.id === i.id)) && '• Tồn kho sản phẩm được cộng lại.', o.deducted && '• Nhựa đã trừ cho đơn được cộng lại kho.', o.packed && '• Đồ đóng gói đã trừ được cộng lại kho.',
       w && `• Đơn xưởng "${w.name}" nối với đơn này cũng bị xóa.`, '', 'Nếu chỉ là khách không lấy nữa, nên chuyển sang "Đã hủy" để còn lưu vết.'].filter((x) => x !== false && x != null).join('\n')
     if (!confirm(txt)) return
     if (o.status !== 'cancelled' && !o.restocked) moveProducts(o, 1, 'Hoàn lại', `Xóa đơn ${o.id}`)
     if (o.deducted) restoreForOrder(o)
+    if (o.packed) restorePack(o)
     setOrders((c) => c.filter((x) => x.id !== o.id)); setSel(null); setEdit(false)
   }
   const copy = (t) => copyText(t).then((ok) => setMsg(ok ? 'Đã copy tin nhắn – dán vào Zalo/Messenger.' : 'Không copy được. Hãy bôi đen nội dung và copy thủ công.'))

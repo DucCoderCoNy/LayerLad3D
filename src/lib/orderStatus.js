@@ -6,6 +6,7 @@ import { ORDER_STATUS, payStatusOf } from '../components/ui.jsx'
 import { getStore, write } from './store.js'
 import { deductForOrder, restoreForOrder, usageOf } from './filament.js'
 import { logMoves, prodMove } from './warehouse.js'
+import { autoFilOn } from './printJobs.js'
 
 const qtyOf = (o, id) => (o.items || []).filter((i) => i.id === id).reduce((n, i) => n + (Number(i.qty) || 0), 0)
 /** Thêm 1 dòng vào lịch sử đơn */
@@ -30,6 +31,7 @@ export function statusPatch(o, status, label = 'đơn', why = '') {
   const msg = []
   if (status === 'done' && !o.deducted) {
     if (o.woId) msg.push('Đơn này đã chuyển sang xưởng nên nhựa được trừ ở xưởng (theo số gram thực tế khi in xong).')
+    else if (autoFilOn() && getStore('printers').some((p) => p.ip)) msg.push('Nhựa được trừ tự động theo máy in (máy nối LAN in xong là tự trừ) nên không trừ thêm khi hoàn thành đơn.')
     else {
       const r = deductForOrder(o); d.deducted = r.log.length > 0; d.deductLog = r.log
       const used = r.log.reduce((s, l) => s + l.g, 0)

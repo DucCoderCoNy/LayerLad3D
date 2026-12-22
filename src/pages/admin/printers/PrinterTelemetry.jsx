@@ -1,5 +1,7 @@
 import { Box, Fan, Gauge, Layers, Thermometer, Timer } from 'lucide-react'
+import { useStore } from '../../../lib/store.js'
 import { MST, adapterFor } from '../../../lib/printerAdapters.js'
+import { spoolName } from '../../../lib/printJobs.js'
 import { fmtLeft } from '../../../lib/printerFleet.js'
 import { deg } from './PrinterLive.jsx'
 
@@ -34,7 +36,26 @@ export default function PrinterTelemetry({ f, onEdit }) {
         <p className="mb-2 text-xs text-zinc-500">Nhựa đang lắp trên máy</p>
         <div className="flex flex-wrap gap-2">{t.slots.map((s, i) => <span key={i} className="flex items-center gap-1.5 rounded-full bg-white/5 px-2 py-1 text-xs text-zinc-300"><span className="h-3 w-3 rounded-full ring-1 ring-white/20" style={{ background: s.hex || '#555' }} />{s.type || '?'}{s.pct != null && ` · ${s.pct}%`}{s.ext && ' (ngoài)'}</span>)}</div>
       </div>}
+      {conn.mode === 'lan' && <LoadedSpool p={p} slots={t?.slots} />}
       <p className="text-xs text-zinc-500">Vùng in {[p.buildX, p.buildY, p.buildZ].every(Boolean) ? `${p.buildX}×${p.buildY}×${p.buildZ} mm` : '—'} · đầu phun {p.nozzle || '—'} mm · firmware {p.firmware || '—'}{p.enclosed ? ' · buồng kín' : ''}{p.ip && ` · IP ${p.ip}`}</p>
+    </div>
+  )
+}
+
+/** Cuộn đang lắp trên máy (chọn 1 lần khi thay cuộn) → cầu nối biết chắc cuộn nào để tự trừ kho.
+ *  Cần cho máy không báo màu nhựa (SparkX i7 / Klipper). Máy Bambu, Anycubic ACE nhiều màu: để trống, cầu nối tự khớp theo loại + màu. */
+function LoadedSpool({ p, slots }) {
+  const [stock] = useStore('ws'), [, setPrinters] = useStore('printers')
+  const spools = stock.filter((s) => s.kind === 'filament' && (s.qty > 0 || s.id === p.loadedSpool))
+  const set = (v) => setPrinters((c) => c.map((x) => (x.id === p.id ? { ...x, loadedSpool: v } : x)))
+  return (
+    <div className="rounded-xl border border-white/10 bg-ink-900 p-3">
+      <label className="text-xs text-zinc-500" htmlFor={`ls-${p.id}`}>Cuộn đang lắp trên máy (để tự trừ kho đúng cuộn)</label>
+      <select id={`ls-${p.id}`} value={p.loadedSpool || ''} onChange={(e) => set(e.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-ink-800 px-2 py-1.5 text-sm text-zinc-200">
+        <option value="">— Để cầu nối tự khớp theo loại + màu nhựa máy báo —</option>
+        {spools.map((s) => <option key={s.id} value={s.id}>{spoolName(s)} · {s.material} {s.color} · còn {Math.round(s.qty)}g</option>)}
+      </select>
+      <p className="mt-1 text-[11px] text-zinc-500">{p.loadedSpool ? 'Nhớ đổi lại khi thay cuộn khác.' : (slots || []).some((s) => s.hex) ? 'Máy có báo màu nhựa nên thường không cần chọn.' : 'Máy này không báo màu nhựa – nên chọn cuộn đang lắp, nếu không mỗi lần in xong sẽ phải xác nhận tay.'}</p>
     </div>
   )
 }

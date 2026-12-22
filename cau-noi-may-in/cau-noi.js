@@ -11,9 +11,11 @@ import { createClient } from '@supabase/supabase-js'
 import { detect } from './lib/detect.js'
 import { scanLan } from './lib/scan.js'
 import { CamHub, camInfo, findFfmpeg, findGo2rtc, g2cleanup } from './lib/camera.js'
+import { JobTracker } from './lib/jobs.js'
+import { handleJob } from './lib/khonhua.js'
 import { DIR, dumpRaw, log, sleep, viErr } from './lib/util.js'
 
-const VERSION = '1.3.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
+const VERSION = '1.4.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
 process.on('uncaughtException', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 process.on('unhandledRejection', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 
@@ -87,12 +89,33 @@ async function sync() {
   }
 }
 
+/* ---------- Tự trừ kho nhựa: lần in kết thúc → tính gram → trừ kho / chờ xác nhận. Gửi lỗi thì giữ lại thử tiếp ---------- */
+const QFILE = path.join(DIR, 'lan-in-chua-gui.json')
+let queue = []; try { queue = JSON.parse(fs.readFileSync(QFILE, 'utf8')) } catch {}
+const saveQ = () => { try { fs.writeFileSync(QFILE, JSON.stringify(queue, null, 1)) } catch {} }
+let flushing = false
+async function flushJobs() {
+  if (flushing || !queue.length) return; flushing = true
+  while (queue.length) {
+    const { job, p } = queue[0]
+    try { await handleJob(supa, job, p) } catch (e) {
+      if (/duplicate key/i.test(e.message || '')) log(`[${p.name}] Lần in ${job.id} đã ghi rồi – bỏ qua`)
+      else { log(`[${p.name}] Chưa ghi được lần in (thử lại sau):`, e.message || e); if (/jwt|token/i.test(e.message || '')) await login().catch(() => {}); break }
+    }
+    queue.shift(); saveQ()
+  }
+  flushing = false
+}
+const tracker = new JobTracker((job, p) => { queue.push({ job, p }); saveQ(); flushJobs() })
+setInterval(flushJobs, 60000)
+
 /** Gửi số liệu khi có thay đổi (hoặc 60 giây 1 lần để web biết cầu nối còn sống) */
 let lastBeat = 0
 async function publish() {
   const now = Date.now()
   for (const [id, e] of entries) {
     const s = snap(e), sig = JSON.stringify(s)
+    if (e.d) try { tracker.update(e.p, e.d, s) } catch (x) { log(`[${e.p.name}] Lỗi theo dõi lần in:`, x) }
     if (sig === e.sig && now - (e.sent || 0) < 60000) continue
     const { error } = await supa.from('records').upsert({ collection: 'ptel', id, data: { id, ip: e.p.ip, ...s, at: now }, owner: null })
     if (error) { log('Gửi số liệu lỗi:', error.message); if (/jwt|token/i.test(error.message)) await login().catch((x) => log(x.message)); return }

@@ -10,7 +10,7 @@ import { useWset } from './wui.jsx'
 /** Xác nhận in xong: nhập gram / giờ THỰC TẾ. Trừ nhựa theo gram thực tế và điều chỉnh giá vốn theo chênh lệch so với dự kiến. */
 export function FinishModal({ order: o, onClose, toStatus = 'Hoàn thành' }) {
   const [, setWo] = useStore('wo'), [stock, setStock] = useStore('ws'), S = useWset()
-  const [g, setG] = useState(o.gReal ?? o.g ?? 0), [h, setH] = useState(o.hReal ?? o.h ?? 0)
+  const [g, setG] = useState(o.gReal ?? o.gAuto ?? o.g ?? 0), [h, setH] = useState(o.hReal ?? o.h ?? 0)
   const sp = stock.find((s) => s.id === o.spool && s.kind === 'filament')
   const dG = num(g) - num(o.g), dCost = Math.round(calc({ ...o, g: num(g), h: num(h) }, S, stock).cost - calc(o, S, stock).cost)
   const done = () => {
@@ -27,7 +27,7 @@ export function FinishModal({ order: o, onClose, toStatus = 'Hoàn thành' }) {
           <Field label="Giờ in thực tế"><input type="number" min="0" step="0.1" value={h} onChange={(e) => setH(e.target.value)} className={inp} /></Field>
         </div>
         {(dG !== 0 || dCost !== 0) && <p className="rounded-lg bg-ink-900 p-3 text-zinc-300">Chênh lệch so với dự kiến: {dG > 0 ? '+' : ''}{Math.round(dG)}g nhựa · giá vốn {dCost > 0 ? '+' : ''}{formatVND(dCost)}</p>}
-        <p className="text-xs text-zinc-500">{o.deducted ? 'Nhựa của đơn này đã được trừ kho trước đó.' : sp ? `Sẽ trừ ${Math.round(num(g))}g từ cuộn "${sp.name}" (còn ${Math.round(sp.qty)}g).` : 'Đơn chưa chọn cuộn nhựa nên sẽ không trừ kho. Sửa đơn để chọn cuộn.'}</p>
+        <p className="text-xs text-zinc-500">{o.deducted ? (o.gAuto != null ? `Máy in đã báo dùng ${o.gAuto}g và đã tự trừ kho – bấm xong sẽ không trừ thêm.` : 'Nhựa của đơn này đã được trừ kho trước đó.') : sp ? `Sẽ trừ ${Math.round(num(g))}g từ cuộn "${sp.name}" (còn ${Math.round(sp.qty)}g).` : 'Đơn chưa chọn cuộn nhựa nên sẽ không trừ kho. Sửa đơn để chọn cuộn.'}</p>
         <div className="flex justify-end gap-2"><button onClick={onClose} className={btn2}>Hủy</button><button onClick={done} className={btn}>Xác nhận xong</button></div>
       </div>
     </Modal>

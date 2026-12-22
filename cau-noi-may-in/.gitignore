@@ -3,3 +3,5 @@ config.json
 nhat-ky*.txt
 debug/
 go2rtc/
+lan-in-dang-chay.json
+lan-in-chua-gui.json

@@ -1,7 +1,10 @@
 // Bambu Lab (A1, A1 Mini, P1, X1…): kết nối LAN qua MQTT mã hoá, cổng 8883.
 // Tài khoản "bblp", mật khẩu = Access Code hiện trên màn hình máy. Số Serial tự đọc từ chứng chỉ của máy (hoặc lấy ô Serial trên web).
 import tls from 'node:tls'
+import { Writable } from 'node:stream'
 import mqtt from 'mqtt'
+import { Client } from 'basic-ftp'
+import AdmZip from 'adm-zip'
 import { clampPct, deepMerge, dumpRaw, log, num, round, viErr } from './util.js'
 
 const SN_RE = /^[0-9A-Z]{12,18}$/
@@ -50,6 +53,27 @@ export class BambuDriver {
   pushall() {
     if (!this.client?.connected || !this.sn) return
     this.client.publish(`device/${this.sn}/request`, JSON.stringify({ pushing: { sequence_id: String(Date.now() % 1e6), command: 'pushall', version: 1, push_target: 1 } }))
+  }
+
+  /** Đọc file .3mf đang in trên thẻ nhớ máy (FTPS cổng 990, chỉ đọc) → [{ type, hex, grams }] của tấm (plate) đang in */
+  async fileUsage() {
+    const r = this.raw, names = [r.gcode_file, r.subtask_name && `${r.subtask_name}.3mf`, r.subtask_name && `${r.subtask_name}.gcode.3mf`].filter(Boolean).map((x) => String(x).split('/').pop())
+    if (!names.length) return null
+    const c = new Client(20000)
+    try {
+      await c.access({ host: this.ip, port: 990, user: 'bblp', password: String(this.p.lanCode).trim(), secure: 'implicit', secureOptions: { rejectUnauthorized: false } })
+      let file = null
+      for (const dir of ['/', '/cache/', '/model/']) { const l = await c.list(dir).catch(() => []); const hit = names.find((n) => l.some((f) => f.name === n && /\.3mf$/i.test(n))); if (hit) { file = dir + hit; break } }
+      if (!file) throw new Error('không thấy file .3mf trên thẻ nhớ')
+      const parts = []; await c.downloadTo(new Writable({ write(ch, _, cb) { parts.push(ch); cb() } }), file)
+      const xml = new AdmZip(Buffer.concat(parts)).getEntry('Metadata/slice_info.config')?.getData().toString()
+      if (!xml) throw new Error('file không có thông tin cắt lớp')
+      const plates = [...xml.matchAll(/<plate>([\s\S]*?)<\/plate>/g)].map((m) => m[1])
+      const want = (String(r.gcode_file || '').match(/plate_(\d+)\.gcode$/) || String(r.gcode_file || r.subtask_name || '').match(/plate_(\d+)/) || [])[1]
+      const plate = plates.length === 1 ? plates[0] : plates.find((x) => x.includes(`key="index" value="${want}"`)) || plates[0]
+      const attr = (tag, k) => (tag.match(new RegExp(`\\b${k}="([^"]*)"`)) || [])[1]
+      return [...(plate || '').matchAll(/<filament\b[^>]*\/>/g)].map((m) => ({ type: attr(m[0], 'type') || 'PLA', hex: (attr(m[0], 'color') || '').slice(0, 7).toLowerCase() || null, grams: Number(attr(m[0], 'used_g')) || 0 })).filter((u) => u.grams > 0)
+    } finally { c.close() }
   }
 
   stop() { clearInterval(this.timer); try { this.client?.end(true) } catch {} this.client = null; this.online = false }

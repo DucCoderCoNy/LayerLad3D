@@ -14,6 +14,7 @@ import PrinterDetailPanel from './PrinterDetailPanel.jsx'
 import PrinterStatusCard from './PrinterStatusCard.jsx'
 import RackFrontView from './RackFrontView.jsx'
 import FoundPrinters from './FoundPrinters.jsx'
+import PrintJobsPanel from './PrintJobsPanel.jsx'
 
 const Rack3DView = lazy(() => import('./Rack3DView.jsx')) // chỉ tải thư viện 3D khi bấm nút "3D"
 const Workshop3DView = lazy(() => import('./Workshop3DView.jsx')) // xưởng 3D có nhân vật chibi
@@ -96,6 +97,7 @@ export default function PrinterCommandCenter() {
       </div>
 
       <FoundPrinters scan={scan} printers={printers} ptel={ptel} onOpen={(id, preset) => setModal({ kind: 'profile', id, tab: 'spec', preset })} />
+      {lanN > 0 && <PrintJobsPanel />}
 
       {/* KPI */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">

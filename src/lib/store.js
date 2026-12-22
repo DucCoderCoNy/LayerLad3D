@@ -20,6 +20,7 @@ const SEED = {
   colors: DEFAULT_COLORS,   // màu nhựa dùng chung (Admin: Quản lý màu)
   printers: [{ id: 'pr-1', name: 'Anycubic Kobra X', model: 'Kobra X', status: 'idle', note: '', active: true }], // máy in (Admin: Máy in)
   ptel: [],                 // số liệu máy in thật do cầu nối ở xưởng gửi lên (cau-noi-may-in/) – web chỉ đọc
+  pjobs: [],                // lần in máy thật báo xong/hủy/lỗi + số gram nhựa đã dùng (cầu nối tự trừ kho, hoặc chờ xác nhận)
   printprofiles: [],        // thư viện thông số in theo loại nhựa / hãng (Admin: Xưởng in → Thông số in nhựa)
   wmove: [],                // nhật ký xuất nhập kho (nhựa, vật tư, thành phẩm)
   suppliers: [],            // nhà cung cấp (Admin: Kho → Tổng quan kho)
@@ -40,7 +41,7 @@ const SEED = {
   },
 }
 const OBJ = ['settings', 'wset']                 // bộ sưu tập dạng 1 object (lưu id 'main')
-const DESC = ['orders', 'requests', 'wo', 'wc']  // mới nhất lên đầu
+const DESC = ['orders', 'requests', 'wo', 'wc', 'pjobs']  // mới nhất lên đầu
 export const KEYS = Object.keys(SEED).filter((k) => !(supa && k === 'users')) // users chỉ có ở chế độ local
 // Chế độ server: khách chỉ tải dữ liệu công khai; đơn/yêu cầu của chính mình khi đã đăng nhập; phần còn lại chỉ admin (tránh tải thừa + RLS vẫn chặn ở server)
 const PUBLIC_KEYS = ['products', 'categories', 'posts', 'showcase', 'colors', 'settings']

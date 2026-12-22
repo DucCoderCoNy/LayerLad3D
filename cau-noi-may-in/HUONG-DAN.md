@@ -66,6 +66,22 @@ Trên web: bấm vào máy → tab **Camera**. Hình cập nhật khoảng 1–2
 2. Thêm thư mục `C:\ffmpeg\bin` vào biến PATH của Windows. Nếu không muốn sửa PATH, ghi đường dẫn vào `config.json` thành dòng `"ffmpeg": "C:\\ffmpeg\\bin\\ffmpeg.exe"`.
 3. Tắt rồi bật lại cầu nối. Mở nhật ký, thấy dòng "Đã tìm thấy ffmpeg" là được.
 
+## Tự trừ kho nhựa
+
+Khi máy nối LAN in xong (hoặc bị hủy / lỗi), cầu nối tính số gram nhựa đã dùng theo từng loại, từng màu, rồi trừ vào **Kho nhựa** trên web:
+
+| Máy | Số gram lấy từ đâu | Tự trừ? |
+|---|---|---|
+| Bambu Lab | File in `.3mf` trên thẻ nhớ máy ghi sẵn gram từng màu (in hủy thì nhân % đã in) | ✅ khi kho có cuộn đúng loại + màu |
+| SparkX i7 / Klipper | Máy báo số mét nhựa đã đùn thật, đổi ra gram theo loại nhựa | ✅ khi đã chọn **Cuộn đang lắp** cho máy (tab Thông số) |
+| Anycubic Kobra X (hộp ACE) | Máy báo số mét nhựa đã đùn, cộng riêng cho từng ô đang nạp trong hộp ACE | ✅ khi kho có cuộn đúng loại + màu |
+
+- Khớp chắc → tự trừ, ghi nhật ký kho với lý do **Xuất cho đơn xưởng** (in xong) hoặc **In lỗi** (hủy / lỗi, chỉ trừ phần đã in). Có nhiều cuộn cùng loại cùng màu thì trừ cuộn còn ít trước.
+- Không chắc → hiện ở khung **Nhựa đã dùng theo máy** trên trang Máy in để bạn chọn cuộn, sửa số gram rồi bấm **Trừ kho** (hoặc **Bỏ qua**).
+- Đơn xưởng đang "Đang in" trên máy đó được đánh dấu đã trừ kho, nên bấm "In xong" không trừ thêm.
+- Lần in đang chạy được ghi vào `lan-in-dang-chay.json`, nên cầu nối tắt/bật lại giữa chừng vẫn không bỏ sót. Mất mạng lúc gửi thì giữ trong `lan-in-chua-gui.json` và gửi lại sau, không bao giờ trừ 2 lần.
+- Tắt / bật tính năng: nút **Tự trừ kho: BẬT/TẮT** trong khung đó.
+
 ## Các file
 
 | File | Dùng để |

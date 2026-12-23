@@ -117,8 +117,15 @@ export default function AdminOrders() {
   const copy = (t) => copyText(t).then((ok) => setMsg(ok ? 'Đã copy tin nhắn – dán vào Zalo/Messenger.' : 'Không copy được. Hãy bôi đen nội dung và copy thủ công.'))
   const bulkSet = () => { if (!bulk || !pick.length || !confirm(`Đổi ${pick.length} đơn sang "${ORDER_STATUS[bulk][0]}"?`)) return; orders.filter((x) => pick.includes(x.id) && x.status !== bulk).forEach((x) => setStatus(x, bulk)); setPick([]); setBulk('') }
 
-  const shown = useMemo(() => orders.filter((x) => (!filter || x.status === filter) && (!payF || payStatusOf(x) === payF) && (!srcF || (x.source || 'Website') === srcF) && (!need || needsPriceConfirm(x)) && inRange(dayKey(x.createdAt), range[0], range[1])
-    && (!q.trim() || `${x.id} ${x.customer?.name} ${x.customer?.phone}`.toLowerCase().includes(q.trim().toLowerCase()))), [orders, filter, payF, srcF, need, range, q])
+  const base = useMemo(() => orders.filter((x) => (!payF || payStatusOf(x) === payF) && (!srcF || (x.source || 'Website') === srcF) && (!need || needsPriceConfirm(x)) && inRange(dayKey(x.createdAt), range[0], range[1])
+    && (!q.trim() || `${x.id} ${x.customer?.name} ${x.customer?.phone}`.toLowerCase().includes(q.trim().toLowerCase()))), [orders, payF, srcF, need, range, q])
+  const shown = useMemo(() => (filter ? base.filter((x) => x.status === filter) : base), [base, filter])
+  const counts = useMemo(() => base.reduce((m, x) => ({ ...m, [x.status]: (m[x.status] || 0) + 1 }), {}), [base])
+  /** Bước tiếp theo của đơn (nút chuyển nhanh ở danh sách) – đơn chờ cọc phải xác nhận cọc trong chi tiết đơn */
+  const nextOf = (x) => { const i = FLOW.indexOf(x.status); return i >= 0 && i < FLOW.length - 1 ? FLOW[i + 1] : null }
+  const quick = (x) => { const n = nextOf(x); if (n && confirm(`Chuyển đơn ${x.id} (${x.customer?.name || 'khách'}) sang "${ORDER_STATUS[n][0]}"?`)) setStatus(x, n) }
+  const NextBtn = ({ x }) => { const n = nextOf(x); return n ? <button type="button" onClick={(e) => { e.stopPropagation(); quick(x) }} title={`Chuyển sang ${ORDER_STATUS[n][0]}`} className="whitespace-nowrap rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-zinc-200 hover:border-accent hover:text-accent">→ {ORDER_STATUS[n][0]}</button> : x.status === 'deposit' ? <span className="text-xs text-amber-300">chờ cọc</span> : null }
+  const open = (x) => { setSel(x.id); setMsg(''); setEdit(false) }
   const pages = Math.max(1, Math.ceil(shown.length / PAGE)), cur = Math.min(page, pages)
   const dl = async (path) => { if (!supa) return alert('Chế độ demo (1 máy) không lưu file thật'); const { data, error } = await supa.storage.from('stl-files').createSignedUrl(path, 300); error ? alert(error.message) : window.open(data.signedUrl) }
 
@@ -130,16 +137,22 @@ export default function AdminOrders() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-bold text-white">Đơn hàng</h1>
-        <div className="flex flex-wrap gap-2"><button onClick={() => setManual(true)} className={btn}>+ Tạo đơn thủ công</button><button onClick={() => printSlips(shown, st)} className={btn2}>In phiếu giao ({shown.length})</button><button onClick={() => printSummary(shown.filter((x) => ACTIVE.includes(x.status)).map(tk), shop)} className={btn2} title="Gộp mọi sản phẩm chưa làm xong của các đơn đang hiển thị (Mới → Hoàn thiện)">Phiếu tổng hợp việc cần làm</button><button onClick={exportXls} className={btn2}>Xuất Excel (CSV)</button></div>
+        <div className="no-scrollbar flex w-full gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap [&>button]:shrink-0 [&>button]:whitespace-nowrap"><button onClick={() => setManual(true)} className={btn}>+ Tạo đơn thủ công</button><button onClick={() => printSlips(shown, st)} className={btn2}>In phiếu giao ({shown.length})</button><button onClick={() => printSummary(shown.filter((x) => ACTIVE.includes(x.status)).map(tk), shop)} className={btn2} title="Gộp mọi sản phẩm chưa làm xong của các đơn đang hiển thị (Mới → Hoàn thiện)">Phiếu tổng hợp việc cần làm</button><button onClick={exportXls} className={btn2}>Xuất Excel (CSV)</button></div>
       </div>
       <BankTxPanel open={(id) => { setSel(id); setEdit(false) }} />
+      {msg && !o && <p className="rounded-xl bg-accent/10 p-3 text-sm text-accent">{msg}<button type="button" onClick={() => setMsg('')} className="ml-2 text-zinc-400">✕</button></p>}
+      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="tablist" aria-label="Lọc theo trạng thái đơn">
+        {[['', 'Tất cả', base.length], ...['deposit', ...FLOW, 'cancelled'].map((k) => [k, ORDER_STATUS[k][0], counts[k] || 0])].map(([k, l, n]) => (
+          <button key={k || 'all'} type="button" role="tab" aria-selected={filter === k} onClick={() => { setFilter(k); setPage(1) }}
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm ${filter === k ? 'bg-accent font-semibold text-onaccent' : n ? 'bg-ink-800 text-zinc-200 ring-1 ring-white/10 hover:ring-accent' : 'bg-ink-800/60 text-zinc-500 ring-1 ring-white/5'}`}>
+            {l}<span className={`rounded-full px-1.5 text-xs ${filter === k ? 'bg-black/15' : ['new', 'deposit'].includes(k) && n ? 'bg-accent text-onaccent' : 'bg-white/10'}`}>{n}</span></button>))}
+      </div>
       <div className="space-y-3 rounded-2xl border border-white/10 bg-ink-800 p-4">
         <DateRange value={range} onChange={(r) => { setRange(r); setPage(1) }} />
         <div className="flex flex-wrap gap-2">
-          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} placeholder="Tìm mã đơn / tên / SĐT" className={`${inp} w-60`} />
-          <select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1) }} className={`${inp} w-48`}><option value="">Mọi trạng thái đơn</option>{Object.entries(ORDER_STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
-          <select value={payF} onChange={(e) => { setPayF(e.target.value); setPage(1) }} className={`${inp} w-52`}><option value="">Mọi trạng thái thanh toán</option>{Object.entries(PAY_STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
-          <select value={srcF} onChange={(e) => { setSrcF(e.target.value); setPage(1) }} aria-label="Lọc theo nguồn đơn" className={`${inp} w-48`}><option value="">Mọi nguồn (web + ngoài web)</option>{[...new Set(orders.map((x) => x.source || 'Website'))].map((s) => <option key={s}>{s}</option>)}</select>
+          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} placeholder="Tìm mã đơn / tên / SĐT" className={`${inp} w-full sm:w-60`} />
+          <select value={payF} onChange={(e) => { setPayF(e.target.value); setPage(1) }} className={`${inp} w-full sm:w-60`}><option value="">Mọi trạng thái thanh toán</option>{Object.entries(PAY_STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
+          <select value={srcF} onChange={(e) => { setSrcF(e.target.value); setPage(1) }} aria-label="Lọc theo nguồn đơn" className={`${inp} w-full sm:w-60`}><option value="">Mọi nguồn (web + ngoài web)</option>{[...new Set(orders.map((x) => x.source || 'Website'))].map((s) => <option key={s}>{s}</option>)}</select>
           <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={need} onChange={(e) => { setNeed(e.target.checked); setPage(1) }} className="accent-orange-500" />Chỉ đơn cần xác nhận giá in</label>
         </div>
       </div>
@@ -149,15 +162,31 @@ export default function AdminOrders() {
           <select value={bulk} onChange={(e) => setBulk(e.target.value)} className={`${inp} w-48`}><option value="">Đổi trạng thái sang…</option>{['deposit', ...FLOW, 'cancelled'].map((k) => <option key={k} value={k}>{ORDER_STATUS[k][0]}</option>)}</select>
           <button onClick={bulkSet} disabled={!bulk} className={btn}>Áp dụng</button><button onClick={() => printSlips(orders.filter((x) => pick.includes(x.id)), st)} className={btn2}>In phiếu giao</button><button onClick={() => printTickets(orders.filter((x) => pick.includes(x.id)).map(tk), shop)} className={btn2}>In phiếu việc</button><button onClick={() => printSummary(orders.filter((x) => pick.includes(x.id)).map(tk), shop)} className={btn2}>Phiếu tổng hợp</button><button onClick={() => setPick([])} className="ml-auto text-zinc-400">Bỏ chọn</button>
         </div>)}
-      <DataTable heads={['', 'Mã', 'Ngày', 'Khách', 'Thanh toán', 'Tổng', 'Trạng thái đơn']} empty="Không có đơn nào trong bộ lọc">
+      {/* Điện thoại: thẻ đơn dễ bấm */}
+      <ul className="space-y-2 md:hidden">
+        {shown.length === 0 && <li className="rounded-xl border border-white/10 p-6 text-center text-sm text-zinc-500">Không có đơn nào trong bộ lọc</li>}
         {shown.slice((cur - 1) * PAGE, cur * PAGE).map((x) => (
-          <tr key={x.id} onClick={() => { setSel(x.id); setMsg(''); setEdit(false) }} className="cursor-pointer">
+          <li key={x.id} onClick={() => open(x)} className="cursor-pointer rounded-xl border border-white/10 bg-ink-800 p-3.5 active:bg-white/5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0"><p className="font-semibold text-white">{x.customer.name}</p><p className="text-xs text-zinc-500">{x.id} · {new Date(x.createdAt).toLocaleDateString('vi-VN')}</p></div>
+              <Badge map={ORDER_STATUS} v={x.status} />
+            </div>
+            <p className="mt-1.5 truncate text-sm text-zinc-400">{x.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}</p>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="text-sm"><b className="text-white">{formatVND(x.total)}</b> <span className="text-xs text-zinc-500">{x.customer.payment === 'bank' ? 'CK' : 'COD'}</span> <Badge map={PAY_STATUS} v={payStatusOf(x)} /></div>
+              <NextBtn x={x} />
+            </div>
+          </li>))}
+      </ul>
+      <div className="hidden md:block"><DataTable heads={['', 'Mã', 'Ngày', 'Khách', 'Thanh toán', 'Tổng', 'Trạng thái đơn', 'Bước tiếp']} empty="Không có đơn nào trong bộ lọc">
+        {shown.slice((cur - 1) * PAGE, cur * PAGE).map((x) => (
+          <tr key={x.id} onClick={() => open(x)} className="cursor-pointer">
             <td className={td} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Chọn ${x.id}`} checked={pick.includes(x.id)} onChange={(e) => setPick((c) => (e.target.checked ? [...c, x.id] : c.filter((y) => y !== x.id)))} className="accent-orange-500" /></td>
             <td className={`${td} font-medium text-white`}>{x.id}{needsPriceConfirm(x) && <span className="ml-1 rounded bg-amber-500/20 px-1.5 text-[10px] text-amber-300">cần chốt giá</span>}{x.items.some((i) => i.cfg?.filePath) && <FileBox size={14} className="ml-1 inline text-neon" aria-label="Có file STL/3MF" />}{x.done?.length > 0 && (() => { const pr = progressOf(tk(x)); return <span className={`ml-1 rounded px-1.5 text-[10px] ${pr.done >= pr.total ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-300'}`} title="Số dòng sản phẩm đã làm xong">✓ {pr.done}/{pr.total}</span> })()}</td>
             <td className={td}>{new Date(x.createdAt).toLocaleDateString('vi-VN')}</td><td className={td}>{x.customer.name}</td>
             <td className={td}>{x.customer.payment === 'bank' ? 'CK' : 'COD'} · <Badge map={PAY_STATUS} v={payStatusOf(x)} />{dueOf(x) > 0 && paidOf(x) > 0 && <small className="block text-amber-300">còn {formatVND(dueOf(x))}</small>}</td>
-            <td className={td}>{formatVND(x.total)}</td><td className={td}><Badge map={ORDER_STATUS} v={x.status} /></td></tr>))}
-      </DataTable>
+            <td className={td}>{formatVND(x.total)}</td><td className={td}><Badge map={ORDER_STATUS} v={x.status} /></td><td className={td}><NextBtn x={x} /></td></tr>))}
+      </DataTable></div>
       {pages > 1 && <div className="flex items-center justify-center gap-3 text-sm"><button disabled={cur <= 1} onClick={() => setPage(cur - 1)} className={btn2}>‹</button>Trang {cur}/{pages} ({shown.length} đơn)<button disabled={cur >= pages} onClick={() => setPage(cur + 1)} className={btn2}>›</button></div>}
       {manual && <ManualOrder onClose={() => setManual(false)} onCreate={createManual} />}
       {o && (

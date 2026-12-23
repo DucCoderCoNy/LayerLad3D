@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChevronRight, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, TicketPercent, Users, Wallet } from 'lucide-react'
+import { ChevronRight, Menu as MenuIcon, X, ClipboardCheck, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, TicketPercent, Users, Wallet } from 'lucide-react'
 import { supa, useStore } from '../../lib/store.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn } from '../../components/ui.jsx'
@@ -49,7 +49,29 @@ function Group({ g, badges = {} }) {
   )
 }
 
+/** Điện thoại: menu trượt từ trái, hiện đủ mọi nhóm và trang (không cần xổ từng nhóm) */
+function MobileDrawer({ menu, badges, onClose, footer }) {
+  useEffect(() => { const h = (e) => e.key === 'Escape' && onClose(); document.addEventListener('keydown', h); document.body.style.overflow = 'hidden'; return () => { document.removeEventListener('keydown', h); document.body.style.overflow = '' } }, [onClose])
+  const cls = ({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent font-semibold text-onaccent' : 'text-zinc-200 active:bg-white/10'}`
+  const Badge = ({ n }) => (n > 0 ? <b className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-onaccent">{n}</b> : null)
+  return (
+    <div className="fixed inset-0 z-[60] md:hidden" role="dialog" aria-modal="true" aria-label="Menu quản trị">
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <nav className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col overflow-y-auto bg-ink-900 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(.75rem,env(safe-area-inset-top))] shadow-2xl">
+        <div className="mb-2 flex items-center justify-between px-1"><Link to="/" className="font-display font-bold text-white">← Về cửa hàng</Link><button type="button" onClick={onClose} aria-label="Đóng menu" className="rounded-lg p-2 text-zinc-400"><X size={20} /></button></div>
+        {menu.map((m) => (m.items ? (
+          <div key={m.label} className="mt-3"><p className="mb-1 flex items-center gap-2 px-3 text-xs font-semibold uppercase tracking-wider text-zinc-500"><m.icon size={14} />{m.label}</p>
+            {m.items.map(([to, l, I]) => <NavLink key={to} to={to} className={cls}><I size={17} />{l}<Badge n={badges[to]} /></NavLink>)}</div>
+        ) : <NavLink key={m.to} to={m.to} end={m.end} className={cls}><m.icon size={18} />{m.label}</NavLink>))}
+        <div className="mt-4 border-t border-white/10 px-3 pt-3">{footer}</div>
+      </nav>
+    </div>
+  )
+}
+
 /** Menu theo quyền: thành viên xưởng chỉ thấy trang thuộc khu được cấp (admin thấy hết) */
+/** Tên trang đang mở (thanh trên cùng ở điện thoại) */
+const pageTitle = (p) => { let best = ['', 'Quản trị']; for (const m of MENU) for (const [to, l] of m.items || [[m.to, m.label]]) if ((p === to || p.startsWith(to + '/') || (to !== '/admin' && p.startsWith(to))) && to.length > best[0].length) best = [to, l]; return p === '/admin' || p === '/admin/' ? 'Tổng quan' : best[1] }
 const menuFor = (u) => MENU.map((m) => (m.items ? { ...m, items: m.items.filter(([to]) => pathLevel(u, to) > 0) } : m)).filter((m) => (m.items ? m.items.length : pathLevel(u, m.to) > 0))
 
 /** Khung trang quản trị + chặn người không có quyền (admin vào hết; thành viên xưởng theo quyền – src/lib/perms.js) */
@@ -58,7 +80,8 @@ export default function AdminLayout() {
   const [orders] = useStore('orders'), [reqs] = useStore('requests')
   const fresh = orders.filter((o) => o.status === 'new' || o.status === 'deposit' || o.refund?.state === 'pending').length, pend = reqs.filter((r) => r.status === 'pending').length
   const badges = { '/admin/orders': fresh, '/admin/requests': pend }
-  const [sound, setSound] = useState(() => localStorage.getItem('ll3d:sound') !== 'off'), seen = useRef(null)
+  const [sound, setSound] = useState(() => localStorage.getItem('ll3d:sound') !== 'off'), seen = useRef(null), [drawer, setDrawer] = useState(false)
+  useEffect(() => setDrawer(false), [pathname])
   const canSee = user?.role === 'admin' || user?.role === 'staff'
   useEffect(() => { // đơn COD quá hạn chưa cọc → tự hủy + hoàn tồn kho (kiểm tra 10 phút/lần khi đang mở trang quản trị)
     if (!canSee) return
@@ -87,16 +110,26 @@ export default function AdminLayout() {
   )
   const level = pathLevel(user, pathname), staff = isStaffUser(user)
   if (staff && level === 0 && /^\/admin\/?$/.test(pathname) && firstPath(user)) return <Navigate to={firstPath(user)} replace />
+  const foot = <>
+    <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem('ll3d:sound', v ? 'on' : 'off') }} className="block py-1 text-sm text-zinc-500 hover:text-white">{sound ? '🔔 Âm báo đơn mới: bật' : '🔕 Âm báo đơn mới: tắt'}</button>
+    <button onClick={logout} className="mt-1 py-1 text-left text-sm text-zinc-500 hover:text-white">Đăng xuất ({user.name}{staff ? ` · ${ROLE_LABEL.staff}` : ''})</button></>
   const cls = ({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent text-onaccent font-semibold' : 'text-zinc-300 hover:bg-white/10'}`
   return (
     <div className="min-h-screen md:flex">
-      <aside className="shrink-0 md:sticky md:top-0 md:h-screen md:overflow-y-auto border-b border-white/10 bg-ink-900 p-4 md:w-60 md:border-b-0 md:border-r">
+      {/* Điện thoại: thanh trên cùng gọn + menu trượt */}
+      <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-white/10 bg-ink-900/95 px-3 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
+        <button type="button" onClick={() => setDrawer(true)} aria-label="Mở menu" className="relative rounded-lg p-2 text-white active:bg-white/10"><MenuIcon size={22} />{fresh + pend > 0 && <i className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-accent" />}</button>
+        <p className="min-w-0 flex-1 truncate font-semibold text-white">{pageTitle(pathname)}</p>
+        <Link to="/admin/orders?status=new" aria-label={`${fresh} đơn cần xử lý`} className="relative rounded-lg p-2 text-zinc-300 active:bg-white/10"><ClipboardCheck size={21} />{fresh > 0 && <b className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-onaccent">{fresh}</b>}</Link>
+        <ThemeToggle />
+      </header>
+      {drawer && <MobileDrawer menu={menuFor(user)} badges={badges} onClose={() => setDrawer(false)} footer={foot} />}
+      <aside className="hidden shrink-0 border-r border-white/10 bg-ink-900 p-4 md:sticky md:top-0 md:block md:h-screen md:w-60 md:overflow-y-auto">
         <div className="mb-4 flex items-center justify-between gap-2"><Link to="/" className="font-display text-lg font-bold text-white">← Về cửa hàng</Link><ThemeToggle /></div>
-        <nav className="flex gap-1 overflow-x-auto md:flex-col">{menuFor(user).map((m) => (m.items ? <Group key={m.label} g={m} badges={badges} /> : <NavLink key={m.to} to={m.to} end={m.end} className={cls}><m.icon size={18} />{m.label}</NavLink>))}</nav>
-        <button onClick={() => { const v = !sound; setSound(v); localStorage.setItem('ll3d:sound', v ? 'on' : 'off') }} className="mt-4 block text-sm text-zinc-500 hover:text-white">{sound ? '🔔 Âm báo đơn mới: bật' : '🔕 Âm báo đơn mới: tắt'}</button>
-        <button onClick={logout} className="mt-2 text-sm text-zinc-500 hover:text-white">Đăng xuất ({user.name}{staff ? ` · ${ROLE_LABEL.staff}` : ''})</button>
+        <nav className="flex flex-col gap-1">{menuFor(user).map((m) => (m.items ? <Group key={m.label} g={m} badges={badges} /> : <NavLink key={m.to} to={m.to} end={m.end} className={cls}><m.icon size={18} />{m.label}</NavLink>))}</nav>
+        <div className="mt-4">{foot}</div>
       </aside>
-      <section className="min-w-0 flex-1 p-5 md:p-8"><QuickSearch />
+      <section className="min-w-0 flex-1 p-4 sm:p-5 md:p-8"><QuickSearch />
         {level === 0 ? <div className="mx-auto mt-16 max-w-md text-center"><h1 className="font-display text-2xl font-bold text-white">Chưa được cấp quyền</h1>
           <p className="mt-2 text-zinc-400">{firstPath(user) ? 'Tài khoản của bạn chưa được vào trang này. Nhờ admin cấp quyền ở Hệ thống → Người dùng & quyền.' : 'Tài khoản thành viên của bạn chưa được cấp quyền khu nào. Nhờ admin cấp quyền rồi tải lại trang.'}</p>
           {firstPath(user) && <Link to={firstPath(user)} className={`${btn} mt-5 inline-block`}>Về trang được phép</Link>}</div>

@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 
-export const inp = 'w-full rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-sm text-white outline-none focus:border-accent'
+export const inp = 'ui-inp rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-sm text-white outline-none focus:border-accent'
 export const btn = 'rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-onaccent transition hover:bg-accent-soft disabled:opacity-50'
 export const btn2 = 'rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-white transition hover:border-neon hover:text-neon'
 export const td = 'px-4 py-3'

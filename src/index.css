@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Ô nhập dùng chung (inp trong components/ui.jsx): rộng hết khung theo mặc định, nhưng ở lớp components để w-48, w-auto… đặt kèm vẫn đè được */
+@layer components { .ui-inp { width: 100%; } }
+/* Dải vuốt ngang không hiện thanh cuộn (nút lọc trạng thái, nút đầu trang trên điện thoại) */
+@layer utilities { .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; } }
+
 /* ===== Giao diện TỐI (mặc định) – số RGB cách nhau bằng dấu cách ===== */
 :root {
   color-scheme: dark;

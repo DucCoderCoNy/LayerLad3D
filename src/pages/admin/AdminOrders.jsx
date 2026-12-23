@@ -17,6 +17,7 @@ import { logMoves, prodMove } from '../../lib/warehouse.js'
 import { PAY_METHODS, addPayment, dueOf, methodLabel, paidOf, resync, setPayments } from '../../lib/receivables.js'
 import { needsPriceConfirm, orderCost, templates, zaloLink } from '../../lib/orderTools.js'
 import { carriersOf } from '../../lib/payments.js'
+import { timeLeft } from '../../lib/deposit.js'
 import DateRange from '../../components/DateRange.jsx'
 import { Badge, DataTable, FLOW, Modal, ORDER_STATUS, PAY_STATUS, btn, btn2, inp, payStatusOf, td } from '../../components/ui.jsx'
 
@@ -49,6 +50,18 @@ export default function AdminOrders() {
     if (ps === 'paid') return patch(o.id, { ...addPayment(o, { amount: dueOf(o), method: o.customer?.payment === 'bank' ? 'bank' : 'cod', note: 'Đánh dấu đã thanh toán' }), history: h() })
     const back = paidOf(o) > 0 ? [...(o.payments || []), { t: Date.now(), amount: -paidOf(o), method: 'other', note: ps === 'refunded' ? 'Hoàn tiền' : 'Đặt lại chưa thanh toán' }] : o.payments
     patch(o.id, { payStatus: ps, paid: false, paidAmount: 0, payments: back, history: h() })
+  }
+  /** Đơn COD chờ cọc: shop thấy tiền cọc về → ghi khoản thu cọc + chuyển đơn sang "Mới" để xử lý. skip = bỏ yêu cầu cọc (khách quen) */
+  const gotDeposit = (o, skip) => {
+    const { d, msg } = statusPatch(o, 'new', 'đơn web'), amt = Math.round(+o.depositDue || 0)
+    if (skip) return patch(o.id, { ...d, history: hist({ history: d.history }, 'Bỏ yêu cầu đặt cọc') })
+    setMsg(msg || `Đã ghi nhận cọc ${formatVND(amt)}. Đơn chuyển sang "Mới" để xử lý.`)
+    patch(o.id, { ...d, ...addPayment(o, { amount: amt, method: 'bank', note: 'Tiền cọc đơn COD' }), history: hist({ history: d.history }, `Đã nhận cọc ${formatVND(amt)}`) })
+  }
+  /** Khách tự hủy khi đã cọc, trước khi in → shop chuyển trả tiền rồi bấm "Đã hoàn cọc" */
+  const refundDone = (o) => {
+    const amt = Math.round(+o.refund?.amount || 0); if (!confirm(`Xác nhận đã chuyển trả ${formatVND(amt)} cho khách?`)) return
+    patch(o.id, { ...addPayment(o, { amount: -amt, method: 'bank', note: 'Hoàn cọc (khách hủy đơn)' }), payStatus: 'refunded', refund: { ...o.refund, state: 'done', doneAt: Date.now() }, history: hist(o, `Đã hoàn cọc ${formatVND(amt)}`) })
   }
   const pay = (o, p) => { const amt = Math.round(+p.amount || 0); if (!amt) return; patch(o.id, { ...addPayment(o, p), history: hist(o, `${amt > 0 ? 'Thu' : 'Hoàn'} ${formatVND(Math.abs(amt))} (${methodLabel(p.method)})${p.note ? ` – ${p.note}` : ''}`) }) }
   const discount = (o, v, note) => { const d = Math.max(0, Math.round(+v || 0)), total = Math.max(0, (o.subtotal || 0) + (o.ship || 0) - d); patch(o.id, { discount: d, discountNote: note.trim().slice(0, 120), total, ...resync(o, total), history: hist(o, `Giảm giá ${formatVND(d)}${note ? ` (${note})` : ''} → tổng ${formatVND(total)}`) }) }
@@ -131,7 +144,7 @@ export default function AdminOrders() {
       {pick.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm">
           <b className="text-white">Đã chọn {pick.length} đơn</b>
-          <select value={bulk} onChange={(e) => setBulk(e.target.value)} className={`${inp} w-48`}><option value="">Đổi trạng thái sang…</option>{[...FLOW, 'cancelled'].map((k) => <option key={k} value={k}>{ORDER_STATUS[k][0]}</option>)}</select>
+          <select value={bulk} onChange={(e) => setBulk(e.target.value)} className={`${inp} w-48`}><option value="">Đổi trạng thái sang…</option>{['deposit', ...FLOW, 'cancelled'].map((k) => <option key={k} value={k}>{ORDER_STATUS[k][0]}</option>)}</select>
           <button onClick={bulkSet} disabled={!bulk} className={btn}>Áp dụng</button><button onClick={() => printSlips(orders.filter((x) => pick.includes(x.id)), st)} className={btn2}>In phiếu giao</button><button onClick={() => printTickets(orders.filter((x) => pick.includes(x.id)).map(tk), shop)} className={btn2}>In phiếu việc</button><button onClick={() => printSummary(orders.filter((x) => pick.includes(x.id)).map(tk), shop)} className={btn2}>Phiếu tổng hợp</button><button onClick={() => setPick([])} className="ml-auto text-zinc-400">Bỏ chọn</button>
         </div>)}
       <DataTable heads={['', 'Mã', 'Ngày', 'Khách', 'Thanh toán', 'Tổng', 'Trạng thái đơn']} empty="Không có đơn nào trong bộ lọc">
@@ -167,9 +180,22 @@ export default function AdminOrders() {
             {(() => { const w = linkedWoOf(o, wo); return o.woId ? <p className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-xs text-violet-200">{w ? <>Đã chuyển sang xưởng · trạng thái xưởng: <b>{w.status}</b> · giá {formatVND(w.price)} · đã thu {formatVND(w.paid)}. Giá, tiền thu và trạng thái được đồng bộ 2 chiều; tiền chỉ tính 1 lần ở đơn này.</> : 'Đơn xưởng nối với đơn này không còn.'}</p>
               : o.wo ? <p className="rounded-lg bg-ink-900 p-3 text-xs text-zinc-400">Đơn này chuyển sang xưởng theo cách cũ (trước khi có đồng bộ): tiền và doanh thu đang tính ở đơn xưởng, không đồng bộ với đơn này.</p> : null })()}
 
+            {o.status === 'deposit' && (
+              <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100">
+                <p><b>Chờ khách chuyển cọc {formatVND(o.depositDue)}</b> (nội dung CK: <b className="select-all">{o.id} COC</b>). {timeLeft(o) ? `Còn ${timeLeft(o)}, quá hạn đơn tự hủy và hoàn tồn kho.` : 'Đã quá hạn – đơn sẽ tự hủy.'}</p>
+                <p className="text-xs text-zinc-400">Kiểm tra tài khoản ngân hàng. Thấy tiền về thì bấm "Đã nhận cọc", đơn chuyển sang "Mới" để xử lý như bình thường.</p>
+                <div className="flex flex-wrap gap-2"><button onClick={() => gotDeposit(o)} className={btn}>Đã nhận cọc {formatVND(o.depositDue)}</button><button onClick={() => confirm('Bỏ yêu cầu cọc, xử lý đơn luôn?') && gotDeposit(o, true)} className={btn2}>Bỏ qua cọc (khách quen)</button></div>
+              </div>)}
+            {o.status === 'cancelled' && o.cancelBy && (
+              <div className="space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-red-100">
+                <p>Đơn {o.cancelBy === 'tự hủy' ? 'tự hủy vì quá hạn chưa cọc' : 'do khách tự hủy'} lúc {new Date(o.cancelledAt).toLocaleString('vi-VN')}{o.cancelReason && o.cancelBy !== 'tự hủy' ? ` – lý do: ${o.cancelReason}` : ''}. Tồn kho đã được cộng lại.</p>
+                {o.refund?.state === 'pending' && <p className="flex flex-wrap items-center gap-2"><b>Cần hoàn cọc {formatVND(o.refund.amount)} cho khách</b> (hủy trước khi in).<button onClick={() => refundDone(o)} className={btn2}>Đã hoàn cọc</button></p>}
+                {o.refund?.state === 'kept' && <p>Khách hủy khi đơn đã vào in: shop giữ cọc {formatVND(o.refund.amount)} theo chính sách.</p>}
+                {o.refund?.state === 'done' && <p className="text-emerald-300">Đã hoàn cọc {formatVND(o.refund.amount)}.</p>}
+              </div>)}
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-zinc-400">Trạng thái đơn
-                <select value={o.status} onChange={(e) => setStatus(o, e.target.value)} className={`${inp} mt-1`}>{[...FLOW, 'cancelled'].map((k) => <option key={k} value={k}>{ORDER_STATUS[k][0]}</option>)}</select></label>
+                <select value={o.status} onChange={(e) => setStatus(o, e.target.value)} className={`${inp} mt-1`}>{['deposit', ...FLOW, 'cancelled'].map((k) => <option key={k} value={k}>{ORDER_STATUS[k][0]}</option>)}</select></label>
               <label className="text-zinc-400">Trạng thái thanh toán <span className="text-zinc-600">(tách riêng)</span>
                 <select value={payStatusOf(o)} onChange={(e) => setPay(o, e.target.value)} className={`${inp} mt-1`}>{Object.entries(PAY_STATUS).filter(([k]) => k !== 'partial' || payStatusOf(o) === 'partial').map(([k, [l]]) => <option key={k} value={k} disabled={k === 'partial'}>{l}</option>)}</select></label>
             </div>

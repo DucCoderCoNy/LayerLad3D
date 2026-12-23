@@ -7,6 +7,7 @@ export const td = 'px-4 py-3'
 
 // Trạng thái đơn: Mới → Đã xác nhận → Đang chuẩn bị → Đang in → Hoàn thiện → Đang giao → Hoàn thành
 export const ORDER_STATUS = {
+  deposit: ['Chờ đặt cọc', 'bg-amber-500/20 text-amber-300'],
   new: ['Mới', 'bg-sky-500/20 text-sky-300'], confirmed: ['Đã xác nhận', 'bg-indigo-500/20 text-indigo-300'],
   preparing: ['Đang chuẩn bị', 'bg-violet-500/20 text-violet-300'],
   printing: ['Đang in', 'bg-accent/20 text-accent'], finishing: ['Hoàn thiện', 'bg-fuchsia-500/20 text-fuchsia-300'], shipping: ['Đang giao', 'bg-amber-500/20 text-amber-300'],

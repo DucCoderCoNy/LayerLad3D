@@ -20,7 +20,8 @@ export function moveProducts(o, dir, reason, note) {
   if (!hit.length) return
   const after = (p) => Math.max(0, p.stock + dir * qtyOf(o, p.id))
   logMoves(hit.map((p) => prodMove(p, dir * qtyOf(o, p.id), reason, after(p), { ref: o.id, note })))
-  write('products', products.map((p) => (qtyOf(o, p.id) ? { ...p, stock: after(p) } : p)))
+  const vq = (p, v) => (o.items || []).filter((i) => i.id === p.id && i.variant === v.id).reduce((n, i) => n + (Number(i.qty) || 0), 0) // tồn kho của phân loại
+  write('products', products.map((p) => (qtyOf(o, p.id) ? { ...p, stock: after(p), ...(p.variants?.length && { variants: p.variants.map((v) => (vq(p, v) ? { ...v, stock: Math.max(0, (+v.stock || 0) + dir * vq(p, v)) } : v)) }) } : p)))
 }
 
 /** Tính phần cần cập nhật vào đơn khi đổi trạng thái (và làm luôn việc kho). Trả về { d, msg } – msg là câu thông báo cho admin (có thể rỗng). */

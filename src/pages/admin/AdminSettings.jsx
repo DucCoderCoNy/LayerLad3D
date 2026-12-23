@@ -49,6 +49,8 @@ export default function AdminSettings() {
     if (f.bankId && !/^\d{6}$/.test(f.bankId)) add('pay', 'Mã ngân hàng (BIN) gồm đúng 6 chữ số')
     if (f.bankAccount && !/^\d{6,19}$/.test(f.bankAccount)) add('pay', 'Số tài khoản chỉ gồm 6–19 chữ số')
     for (const [k, l] of [['shipFee', 'Phí giao hàng'], ['freeShipOver', 'Miễn phí ship từ'], ['pricePerGram', 'Giá / gram'], ['pricePerHour', 'Giá / giờ in'], ['designFee', 'Phí thiết kế'], ['minCustomPrice', 'Giá tối thiểu']]) if (f[k] != null && !(Number(f[k]) >= 0)) add(k.includes('ship') || k.includes('Ship') ? 'pay' : 'price', `${l} không được âm`)
+    if (f.depositPct !== '' && f.depositPct != null && !(+f.depositPct >= 0 && +f.depositPct <= 100)) add('pay', 'Tiền cọc phải từ 0 đến 100%')
+    if (f.depositHours !== '' && f.depositHours != null && !(+f.depositHours >= 1 && +f.depositHours <= 720)) add('pay', 'Hạn chuyển cọc phải từ 1 đến 720 giờ')
     for (const z of f.shipZones || []) { if (!z.name.trim()) add('pay', 'Có khu vực giao hàng chưa đặt tên'); if (!(Number(z.fee) >= 0)) add('pay', `Phí khu vực "${z.name}" không hợp lệ`) }
     for (const [g, o] of [['materialMult', f.materialMult || {}], ['layerMult', f.layerMult || {}]]) for (const [k, v] of Object.entries(o)) if (!(Number(v) > 0 && Number(v) <= 10)) add('price', `Hệ số ${g === 'layerMult' ? 'layer ' + k : k} phải trong khoảng 0–10`)
     if (f.announceLink && !(f.announceLink.startsWith('/') || isUrl(f.announceLink))) add('notice', 'Link thông báo phải bắt đầu bằng https:// hoặc /')
@@ -129,6 +131,10 @@ export default function AdminSettings() {
               <button type="button" onClick={() => { setQrErr(false); setQr(qrUrl(f, qrAmt, 'DHTEST')) }} className={btn2}>Xem thử QR</button>
               {qr && (qrErr ? <p className="text-sm text-red-300">Không tải được QR. Kiểm tra mã ngân hàng, số tài khoản và kết nối mạng.</p> : <img src={qr} alt="QR chuyển khoản thử" onError={() => setQrErr(true)} className="w-44 rounded-lg bg-paper" />)}
             </div>
+          </Group>
+          <Group title="Đặt cọc đơn thanh toán khi nhận hàng (COD)">
+            {input('depositPct', 'Tiền cọc (% tổng đơn, 0 = không cần cọc)', { num: true, def: 20 })}{input('depositHours', 'Hạn chuyển cọc (giờ)', { num: true, def: 24 })}
+            <p className="text-xs text-zinc-500">Khách chọn COD sẽ thấy mã QR chuyển cọc (làm tròn lên nghìn đồng). Đơn ở trạng thái "Chờ đặt cọc" cho tới khi bạn bấm "Đã nhận cọc" trong chi tiết đơn; quá hạn chưa cọc thì đơn tự hủy và hoàn tồn kho. Đơn tạo thủ công không cần cọc.</p>
           </Group>
           <Group title="Phí giao hàng">
             {input('shipFee', 'Phí giao hàng chung (₫)', { num: true })}{input('freeShipOver', 'Miễn phí ship từ (₫)', { num: true })}

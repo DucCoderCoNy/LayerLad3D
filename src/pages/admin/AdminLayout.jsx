@@ -5,6 +5,7 @@ import { supa, useStore } from '../../lib/store.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn } from '../../components/ui.jsx'
 import { startOrderSync } from '../../lib/bridge.js'
+import { expireDeposits } from '../../lib/deposit.js'
 import QuickSearch from './QuickSearch.jsx'
 import ThemeToggle from '../../components/ThemeToggle.jsx'
 import { canAdmin, firstPath, isStaffUser, pathLevel, ROLE_LABEL } from '../../lib/perms.js'
@@ -55,9 +56,14 @@ const menuFor = (u) => MENU.map((m) => (m.items ? { ...m, items: m.items.filter(
 export default function AdminLayout() {
   const { user, logout, ready } = useAuth(), { pathname } = useLocation()
   const [orders] = useStore('orders'), [reqs] = useStore('requests')
-  const fresh = orders.filter((o) => o.status === 'new').length, pend = reqs.filter((r) => r.status === 'pending').length
+  const fresh = orders.filter((o) => o.status === 'new' || o.status === 'deposit' || o.refund?.state === 'pending').length, pend = reqs.filter((r) => r.status === 'pending').length
   const badges = { '/admin/orders': fresh, '/admin/requests': pend }
   const [sound, setSound] = useState(() => localStorage.getItem('ll3d:sound') !== 'off'), seen = useRef(null)
+  const canSee = user?.role === 'admin' || user?.role === 'staff'
+  useEffect(() => { // đơn COD quá hạn chưa cọc → tự hủy + hoàn tồn kho (kiểm tra 10 phút/lần khi đang mở trang quản trị)
+    if (!canSee) return
+    const run = () => expireDeposits().catch(() => {}); run(); const t = setInterval(run, 600000); return () => clearInterval(t)
+  }, [canSee])
   useEffect(() => { // có đơn mới → kêu "ting" + hiện số đơn trên tiêu đề tab
     document.title = fresh ? `(${fresh}) Đơn mới – Quản trị` : 'Quản trị – LayerLab 3D'
     if (seen.current !== null && orders.length > seen.current && sound) {

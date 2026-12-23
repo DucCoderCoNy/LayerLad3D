@@ -86,7 +86,7 @@ async function persist(k, old, nv) {
     console.error(e); alert('Lưu lên server thất bại: ' + (e.message || e) + '\nDữ liệu sẽ được tải lại từ server.'); loadCollection(k)
   }
 }
-async function loadCollection(k) {
+export async function loadCollection(k) {
   const { data, error } = await supa.from('records').select('id,data').eq('collection', k).order('created_at', { ascending: !DESC.includes(k) }).limit(5000)
   if (error) return console.error(error)
   if (OBJ.includes(k)) { if (data[0]) cache[k] = { ...SEED[k], ...data[0].data } } else cache[k] = data.map((r) => r.data)
@@ -156,6 +156,11 @@ export const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 8)
 /** Đặt hàng: remote -> hàm place_order trên server (tính lại giá, trừ kho). local -> ghi trực tiếp */
 export async function placeOrder(o) {
   if (!supa) {
+    const st = read('settings'), pct = st.depositPct == null || st.depositPct === '' ? 20 : Math.max(0, Math.min(100, +st.depositPct || 0)) // giống trigger orders_deposit (012)
+    if (o.status === 'new' && (o.customer?.payment || 'cod') === 'cod' && !o.manual && !o.external && pct > 0 && !['admin', 'staff'].includes(role)) {
+      const due = Math.min(o.total, Math.ceil((o.total * pct) / 100 / 1000) * 1000), until = o.createdAt + (+st.depositHours > 0 ? +st.depositHours : 24) * 3600000
+      if (due > 0) o = { ...o, status: 'deposit', depositDue: due, depositUntil: until, history: [{ t: o.createdAt, text: `Chờ khách chuyển cọc ${due.toLocaleString('vi-VN')}₫` }] }
+    }
     write('orders', [o, ...read('orders')])
     write('products', read('products').map((p) => { // trừ tồn kho (cả tồn kho của phân loại nếu có) – giống hàm place_order trên server
       const mine = o.items.filter((i) => i.id === p.id), q = mine.reduce((s, i) => s + i.qty, 0)
@@ -165,7 +170,9 @@ export async function placeOrder(o) {
     }))
     return o
   }
-  const { data, error } = await supa.rpc('place_order', { o })
+  // place_order_v2 (migration 012) trả về đơn đã lưu, có trạng thái "Chờ đặt cọc" + tiền cọc; máy chủ chưa chạy 012 thì dùng bản cũ
+  let { data, error } = await supa.rpc('place_order_v2', { o })
+  if (error && /place_order_v2|PGRST202|schema cache/i.test(error.message + error.code)) ({ data, error } = await supa.rpc('place_order', { o }))
   if (error) throw new Error(error.message)
   const mine = JSON.parse(localStorage.getItem(PFX + 'mine') || '[]') // khách chưa đăng nhập vẫn xem lại được đơn của mình
   localStorage.setItem(PFX + 'mine', JSON.stringify([data, ...mine].slice(0, 20)))

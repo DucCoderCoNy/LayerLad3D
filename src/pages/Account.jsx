@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { Check, ChevronDown, Heart, LayoutDashboard, LogOut, MapPin, Package, Pencil, Plus, RotateCcw, Search, Shield, Star, Trash2, Truck, UserRound } from 'lucide-react'
+import { Ban, Check, ChevronDown, Heart, LayoutDashboard, LogOut, MapPin, Package, Pencil, Plus, RotateCcw, Search, Shield, Star, Trash2, Truck, UserRound } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useCart } from '../context/CartContext.jsx'
 import { useWish } from '../context/WishlistContext.jsx'
@@ -13,10 +13,12 @@ import { Badge, Field, Modal, ORDER_STATUS, PAY_STATUS, REQ_STATUS, Thumb, btn, 
 import { ShipBox, Steps } from '../components/OrderTracking.jsx'
 import ProductCard from '../components/ProductCard.jsx'
 import { dueOf, paidOf } from '../lib/receivables.js'
+import { CANCEL_REASONS, REFUNDABLE, canCancel, cancelMyOrder, expireDeposits } from '../lib/deposit.js'
+import DepositBox from '../components/DepositBox.jsx'
 
 const TABS = [['overview', 'Tổng quan', LayoutDashboard], ['orders', 'Đơn hàng', Package], ['address', 'Sổ địa chỉ', MapPin], ['profile', 'Hồ sơ', UserRound], ['wish', 'Yêu thích', Heart], ['security', 'Bảo mật', Shield]]
-const ACTIVE = ['new', 'confirmed', 'preparing', 'printing', 'finishing']
-const FILTERS = [['all', 'Tất cả', () => true], ['active', 'Đang xử lý', (o) => ACTIVE.includes(o.status)], ['shipping', 'Đang giao', (o) => o.status === 'shipping'], ['done', 'Hoàn thành', (o) => o.status === 'done'], ['cancelled', 'Đã hủy', (o) => o.status === 'cancelled']]
+const ACTIVE = ['deposit', 'new', 'confirmed', 'preparing', 'printing', 'finishing']
+const FILTERS = [['all', 'Tất cả', () => true], ['deposit', 'Chờ cọc', (o) => o.status === 'deposit'], ['active', 'Đang xử lý', (o) => ACTIVE.includes(o.status)], ['shipping', 'Đang giao', (o) => o.status === 'shipping'], ['done', 'Hoàn thành', (o) => o.status === 'done'], ['cancelled', 'Đã hủy', (o) => o.status === 'cancelled']]
 const card = 'rounded-2xl border border-white/10 bg-ink-800 p-5'
 const fmtDate = (t) => (t ? new Date(t).toLocaleDateString('vi-VN') : '')
 
@@ -28,6 +30,7 @@ export default function Account() {
   const wish = useWish(), [sp, setSp] = useSearchParams()
   const tab = TABS.some((t) => t[0] === sp.get('tab')) ? sp.get('tab') : 'overview'
   const go = (t) => { setSp(t === 'overview' ? {} : { tab: t }); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  useEffect(() => { if (user) expireDeposits().catch(() => {}) }, [user?.id]) // đơn quá hạn cọc → tự hủy
   if (!ready) return null
   if (!user) return <Navigate to="/login" replace />
   const mine = orders.filter((o) => o.userId === user.id).sort((a, b) => b.createdAt - a.createdAt), myReqs = reqs.filter((r) => r.userId === user.id)
@@ -84,7 +87,7 @@ const Msg = ({ m }) => (m ? <p role="status" className={`rounded-lg px-3 py-2 te
 
 /* ---------- Tổng quan ---------- */
 function Overview({ user, mine, wish, go }) {
-  const spent = mine.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + (+o.total || 0), 0)
+  const spent = mine.filter((o) => o.status !== 'cancelled' && o.status !== 'deposit').reduce((s, o) => s + (+o.total || 0), 0)
   const running = mine.filter((o) => ACTIVE.includes(o.status) || o.status === 'shipping'), cur = running[0]
   const { items, pct } = completeness(user), addr = addrsOf(user)[0]
   const hour = new Date().getHours(), hi = hour < 11 ? 'Chào buổi sáng' : hour < 14 ? 'Chào buổi trưa' : hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'
@@ -106,6 +109,7 @@ function Overview({ user, mine, wish, go }) {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-white">{cur.id}</b><p className="text-xs text-zinc-500">{new Date(cur.createdAt).toLocaleString('vi-VN')} · {cur.items.length} món</p></div><div className="flex items-center gap-2"><Badge map={ORDER_STATUS} v={cur.status} /><b className="text-accent">{formatVND(cur.total)}</b></div></div>
               <Steps status={cur.status} />
+              <DepositBox o={cur} compact />
               <ShipBox o={cur} />
               {running.length > 1 && <p className="text-sm text-zinc-500">Bạn còn {running.length - 1} đơn khác đang xử lý.</p>}
             </div>
@@ -129,7 +133,7 @@ function Overview({ user, mine, wish, go }) {
 
 /* ---------- Đơn hàng ---------- */
 function Orders({ mine, myReqs, products }) {
-  const [open, setOpen] = useState(null), [flt, setFlt] = useState('all'), [q, setQ] = useState(''), [note, setNote] = useState(null)
+  const [open, setOpen] = useState(null), [flt, setFlt] = useState('all'), [q, setQ] = useState(''), [note, setNote] = useState(null), [cx, setCx] = useState(null)
   const { addItem } = useCart()
   const test = FILTERS.find((f) => f[0] === flt)[2]
   const list = mine.filter(test).filter((o) => !q.trim() || o.id.toLowerCase().includes(q.trim().toLowerCase()) || o.items.some((i) => i.name.toLowerCase().includes(q.trim().toLowerCase())))
@@ -166,6 +170,9 @@ function Orders({ mine, myReqs, products }) {
               {on && (
                 <div className="space-y-4 border-t border-white/10 p-4 text-sm">
                   {o.status !== 'cancelled' && <Steps status={o.status} />}
+                  <DepositBox o={o} compact />
+                  {o.status === 'cancelled' && <p className="rounded-xl bg-red-500/10 p-3 text-red-200">Đơn đã hủy{o.cancelledAt ? ` lúc ${new Date(o.cancelledAt).toLocaleString('vi-VN')}` : ''}{o.cancelBy === 'tự hủy' ? ' vì quá hạn chưa chuyển cọc' : o.cancelBy === 'khách tự hủy' ? ' theo yêu cầu của bạn' : ''}.
+                    {o.refund?.state === 'pending' && <> Shop sẽ hoàn lại tiền cọc <b>{formatVND(o.refund.amount)}</b> cho bạn.</>}{o.refund?.state === 'done' && <> Đã hoàn lại {formatVND(o.refund.amount)}.</>}{o.refund?.state === 'kept' && <> Đơn đã vào in nên tiền cọc {formatVND(o.refund.amount)} không được hoàn.</>}</p>}
                   <ShipBox o={o} />
                   <ul className="divide-y divide-white/5 rounded-xl border border-white/10">{o.items.map((i, k) => <li key={k} className="flex justify-between gap-3 px-3 py-2"><span className="text-zinc-300">{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}</span><span>{formatVND(i.price * i.qty)}</span></li>)}
                     <li className="flex justify-between gap-3 px-3 py-2 text-zinc-500"><span>Phí giao hàng</span><span>{o.ship ? formatVND(o.ship) : 'Miễn phí'}</span></li>
@@ -176,6 +183,7 @@ function Orders({ mine, myReqs, products }) {
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => rebuy(o)} className={`${btn} inline-flex items-center gap-2`}><RotateCcw size={16} />Mua lại</button>
                     <Link to={`/order/${o.id}`} className={btn2}>Trang đơn hàng / mã QR</Link>
+                    {canCancel(o) && <button onClick={() => setCx(o)} className="ml-auto inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-red-300 hover:bg-red-500/10"><Ban size={16} />Hủy đơn</button>}
                   </div>
                 </div>)}
             </div>
@@ -183,6 +191,7 @@ function Orders({ mine, myReqs, products }) {
         })}
         {list.length === 0 && <div className={`${card} py-12 text-center text-zinc-500`}>{mine.length ? 'Không có đơn nào khớp bộ lọc.' : <>Bạn chưa có đơn hàng nào. <Link to="/shop" className="text-accent hover:underline">Mua sắm ngay</Link></>}</div>}
       </div>
+      {cx && <CancelDialog o={cx} onClose={() => setCx(null)} onDone={(t) => { setCx(null); setNote({ id: cx.id, text: t }) }} />}
       {myReqs.length > 0 && <>
         <h2 className="mb-3 mt-10 text-lg font-semibold text-white">Yêu cầu in theo yêu cầu</h2>
         <div className="space-y-3">{myReqs.map((r) => (
@@ -192,6 +201,31 @@ function Orders({ mine, myReqs, products }) {
           </div>))}</div>
       </>}
     </div>
+  )
+}
+
+/** Hộp xác nhận hủy đơn: chọn lý do, báo trước chuyện tiền cọc */
+function CancelDialog({ o, onClose, onDone }) {
+  const [why, setWhy] = useState(CANCEL_REASONS[0]), [other, setOther] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const paid = paidOf(o), keep = paid > 0 && !REFUNDABLE.includes(o.status)
+  const submit = async () => {
+    setBusy(true); setErr('')
+    try { await cancelMyOrder(o, why === 'Khác' ? other.trim() || 'Khác' : why); onDone(paid > 0 && !keep ? `Đã hủy đơn. Shop sẽ hoàn lại ${formatVND(paid)} cho bạn.` : 'Đã hủy đơn.') } catch (e) { setErr(e.message); setBusy(false) }
+  }
+  return (
+    <Modal title={`Hủy đơn ${o.id}?`} onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        {paid > 0 && (keep
+          ? <p className="rounded-lg bg-red-500/10 p-3 text-red-200">Đơn đã vào in / hoàn thiện nên <b>tiền cọc {formatVND(paid)} sẽ không được hoàn lại</b>.</p>
+          : <p className="rounded-lg bg-emerald-500/10 p-3 text-emerald-200">Đơn chưa vào in: shop sẽ <b>hoàn lại {formatVND(paid)}</b> bạn đã chuyển.</p>)}
+        <fieldset className="space-y-2"><legend className="mb-2 text-zinc-400">Lý do hủy</legend>
+          {[...CANCEL_REASONS, 'Khác'].map((r) => <label key={r} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-2.5 ${why === r ? 'border-accent bg-accent/10' : 'border-white/10'}`}><input type="radio" name="why" checked={why === r} onChange={() => setWhy(r)} className="accent-orange-500" />{r}</label>)}
+        </fieldset>
+        {why === 'Khác' && <textarea rows={2} maxLength={200} value={other} onChange={(e) => setOther(e.target.value)} placeholder="Lý do của bạn" className={inp} />}
+        {err && <p className="text-red-400">{err}</p>}
+        <div className="flex justify-end gap-2"><button onClick={onClose} className={btn2}>Giữ đơn</button><button disabled={busy} onClick={submit} className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-paper hover:bg-red-500 disabled:opacity-50">{busy ? 'Đang hủy…' : 'Xác nhận hủy'}</button></div>
+      </div>
+    </Modal>
   )
 }
 

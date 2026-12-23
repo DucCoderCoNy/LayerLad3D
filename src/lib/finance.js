@@ -12,7 +12,8 @@ export const ACTIVE = ['new', 'confirmed', 'preparing', 'printing', 'finishing',
 
 const n = (x) => Number(x) || 0
 /** Ngày ghi nhận doanh thu của một đơn Bán hàng: ngày tạo đơn (đơn web, ngoài web và thủ công đều vậy). Sửa ngày đơn ở "Sửa đơn" thì doanh thu chuyển theo. */
-export const revenueDay = (o) => dayKey(o.createdAt)
+/** Ngày ghi nhận doanh thu (theo ngày tạo đơn). Đơn còn "Chờ đặt cọc" chưa tính doanh thu */
+export const revenueDay = (o) => (o.status === 'deposit' ? '' : dayKey(o.createdAt))
 const inRev = (o, from, to) => { const d = revenueDay(o); return !!d && inRange(d, from, to) }
 /** Nhóm chi phí cố định hàng tháng (thuê chỗ, internet, lương…) – tách riêng khỏi chi phí vận hành khác */
 export const FIXED_CATS = ['Thuê mặt bằng', 'Internet / phần mềm', 'Lương / thuê ngoài', 'Chi phí cố định khác']

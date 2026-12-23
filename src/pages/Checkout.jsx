@@ -10,6 +10,8 @@ import { useTitle } from '../lib/seo.js'
 import { ShipBox } from '../components/OrderTracking.jsx'
 import { PAYMENT_METHODS, qrUrl } from '../lib/payments.js'
 import { MAX_ADDR, addrsOf, hasAddr, upsertAddr } from '../lib/profile.js'
+import { depHours, depPct, depositOf } from '../lib/deposit.js'
+import DepositBox from '../components/DepositBox.jsx'
 
 /** Phí ship: miễn phí khi đơn đạt ngưỡng trong Cài đặt */
 export const shipOf = (st, subtotal, zone) => {
@@ -39,6 +41,7 @@ export default function Checkout() {
   }, [user?.id, book.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const isNew = !!user && f.address.trim().length >= 8 && !hasAddr(book, f.address) && book.length < MAX_ADDR
   const zone = f.zone || st.shipZones?.[0]?.id || '', ship = shipOf(st, total, zone)
+  const dep = f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, total + ship) : 0 // đơn COD phải cọc trước (máy chủ tính lại)
   const set = (k) => (e) => { if (k === 'address') setPick(null); setF({ ...f, [k]: e.target.value }) }
 
   if (items.length === 0) return <div className="py-32 text-center text-zinc-400">Giỏ hàng trống. <Link to="/shop" className="text-accent">Đến cửa hàng</Link></div>
@@ -85,10 +88,12 @@ export default function Checkout() {
           <legend className="mb-1 text-sm text-zinc-400">Phương thức thanh toán</legend>
           {PAYMENT_METHODS.filter((m) => m.enabled).map(({ id: v, label: l }) => (
             <label key={v} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${f.payment === v ? 'border-accent bg-accent/10' : 'border-white/10'}`}>
-              <input type="radio" name="pay" checked={f.payment === v} onChange={() => setF({ ...f, payment: v })} className="accent-orange-500" />{l}
+              <input type="radio" name="pay" checked={f.payment === v} onChange={() => setF({ ...f, payment: v })} className="accent-orange-500" />
+              <span>{l}{v === 'cod' && depPct(st) > 0 && <small className="block text-xs text-zinc-500">Cần đặt cọc trước {depPct(st)}% qua chuyển khoản</small>}</span>
             </label>
           ))}
         </fieldset>
+        {dep > 0 && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">Đơn thanh toán khi nhận hàng cần <b>đặt cọc {depPct(st)}% = {formatVND(dep)}</b> qua chuyển khoản (có mã QR sau khi đặt). Shop nhận cọc thì mới bắt đầu làm đơn; phần còn lại {formatVND(total + ship - dep)} trả khi nhận hàng. Sau {depHours(st)} giờ chưa cọc, đơn tự hủy.</p>}
       </div>
       <aside className="h-fit rounded-2xl border border-white/10 bg-ink-800 p-6 md:col-span-2">
         <h2 className="mb-4 font-semibold text-white">Đơn hàng</h2>
@@ -98,10 +103,11 @@ export default function Checkout() {
           <div className="flex justify-between text-zinc-400"><span>Tạm tính</span><span>{formatVND(total)}</span></div>
           <div className="flex justify-between text-zinc-400"><span>Phí giao hàng</span><span>{ship ? formatVND(ship) : 'Miễn phí'}</span></div>
           <div className="flex justify-between pt-2 text-lg font-bold text-white"><span>Tổng</span><span className="text-accent">{formatVND(total + ship)}</span></div>
+          {dep > 0 && <><div className="flex justify-between pt-1 text-amber-300"><span>Cọc trước ({depPct(st)}%)</span><b>{formatVND(dep)}</b></div><div className="flex justify-between text-zinc-400"><span>Trả khi nhận hàng</span><span>{formatVND(total + ship - dep)}</span></div></>}
         </div>
         {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
         {closed && <p className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{st.closedMessage || 'Cửa hàng đang tạm ngưng nhận đơn.'}{st.reopenDate && ` Dự kiến mở lại: ${st.reopenDate.split('-').reverse().join('/')}.`}</p>}
-        <button disabled={busy || closed} className={`${btn} mt-5 w-full disabled:opacity-50`}>{busy ? 'Đang gửi…' : closed ? 'Tạm ngưng nhận đơn' : 'Đặt hàng'}</button>
+        <button disabled={busy || closed} className={`${btn} mt-5 w-full disabled:opacity-50`}>{busy ? 'Đang gửi…' : closed ? 'Tạm ngưng nhận đơn' : dep > 0 ? 'Đặt hàng & chuyển cọc' : 'Đặt hàng'}</button>
       </aside>
     </form>
   )
@@ -117,8 +123,9 @@ export function OrderDone() {
   return (
     <div className="mx-auto max-w-lg px-5 py-16 text-center">
       <CheckCircle2 className="mx-auto text-neon" size={56} />
-      <h1 className="mt-4 font-display text-3xl font-bold text-white">Đặt hàng thành công</h1>
-      <p className="mt-2 text-zinc-400">Mã đơn <b className="text-white">{o.id}</b>. Bên mình sẽ gọi xác nhận trong thời gian sớm nhất.</p>
+      <h1 className="mt-4 font-display text-3xl font-bold text-white">{o.status === 'deposit' ? 'Đã nhận đơn – chờ đặt cọc' : 'Đặt hàng thành công'}</h1>
+      <p className="mt-2 text-zinc-400">Mã đơn <b className="text-white">{o.id}</b>. {o.status === 'deposit' ? 'Chuyển cọc theo hướng dẫn bên dưới để shop bắt đầu làm đơn.' : 'Bên mình sẽ gọi xác nhận trong thời gian sớm nhất.'}</p>
+      {o.status === 'deposit' && <div className="mt-6"><DepositBox o={o} /></div>}
       <p className="mt-1 text-sm text-zinc-500">Tra cứu tình trạng đơn tại <Link to="/tra-cuu" className="text-accent">Tra cứu đơn</Link> bằng số điện thoại đặt hàng.</p>
       {(o.items || []).some((i) => i.cfg?.estimate) && <p className="mx-auto mt-3 max-w-md rounded-lg bg-amber-500/10 p-3 text-xs text-amber-200">Giá món in theo yêu cầu là ước tính; LayerLab 3D sẽ xác nhận lại sau khi kiểm tra file.</p>}
       <div className="mt-6 text-left"><ShipBox o={o} /></div>

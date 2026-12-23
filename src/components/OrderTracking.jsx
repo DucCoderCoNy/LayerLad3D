@@ -8,6 +8,7 @@ export const safeUrl = (u) => { try { const x = new URL(String(u || '').trim());
 export function Steps({ status }) {
   const at = FLOW.indexOf(status)
   if (status === 'cancelled') return <p className="text-sm text-red-300">Đơn đã bị hủy.</p>
+  if (status === 'deposit') return <p className="text-sm text-amber-300">Đơn đang chờ tiền cọc. Shop nhận được cọc thì đơn sẽ bắt đầu được xử lý.</p>
   return (
     <ol className="flex">{FLOW.map((s, i) => (
       <li key={s} className="flex-1 text-center">

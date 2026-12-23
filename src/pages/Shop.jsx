@@ -53,7 +53,7 @@ export default function Shop() {
         <div className="hidden gap-2 md:flex">{tools}</div>
       </div>
       {/* Điện thoại: tìm kiếm + sắp xếp + danh mục dính ở đầu màn hình khi cuộn */}
-      <div className="sticky top-16 z-20 -mx-5 mt-4 bg-ink-950/95 px-5 pb-2 pt-2 backdrop-blur transition-[top] duration-300 md:static md:mx-0 md:mt-6 md:bg-transparent md:p-0 md:backdrop-blur-none [.hdr-hidden_&]:max-md:top-0">
+      <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-5 mt-4 bg-ink-950/95 px-5 pb-2 pt-2 backdrop-blur transition-[top] duration-300 md:static md:mx-0 md:mt-6 md:bg-transparent md:p-0 md:backdrop-blur-none [.hdr-hidden_&]:max-md:top-[env(safe-area-inset-top)]">
         <div className="flex gap-2 md:hidden">{tools}</div>
         <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mt-0">
         {tabs.map((c) => <button key={c.id} onClick={() => upd('cat', c.id === 'all' ? '' : c.id)} className={chip(cat === c.id)}>{c.label} <span className="opacity-60">{count(c.id)}</span></button>)}

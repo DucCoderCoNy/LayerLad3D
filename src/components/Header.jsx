@@ -48,7 +48,7 @@ export default function Header() {
 
   return (
     <>
-    <header className={`sticky top-0 z-40 border-b border-white/10 bg-ink-950/85 backdrop-blur-md transition-transform duration-300 ${hidden ? 'max-md:-translate-y-[calc(100%+1.5rem)]' : ''}`}>
+    <header className={`sticky top-[env(safe-area-inset-top)] z-40 border-b border-white/10 bg-ink-950/85 backdrop-blur-md transition-transform duration-300 ${hidden ? 'max-md:-translate-y-[calc(100%+1.5rem)]' : ''}`}>
       <div className="mx-auto flex h-16 max-w-site items-center gap-4 px-5">
         <Logo deco />
         <nav className="ml-2 hidden items-center lg:flex" aria-label="Menu chính">

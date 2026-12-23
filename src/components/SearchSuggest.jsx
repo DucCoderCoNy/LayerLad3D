@@ -25,7 +25,7 @@ export default function SearchSuggest({ onDone, autoFocus, className = '', input
     <form onSubmit={go} role="search" className={`relative ${className}`}>
       <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
       <input value={q} onChange={(e) => { setQ(e.target.value); setHi(-1) }} onKeyDown={key} onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
-        autoFocus={autoFocus} placeholder="Tìm sản phẩm… (không cần gõ dấu)" aria-label="Tìm sản phẩm" enterKeyHint="search" autoComplete="off" role="combobox" aria-expanded={!!show} aria-controls="goi-y-tim"
+        autoFocus={autoFocus} placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm" enterKeyHint="search" autoComplete="off" role="combobox" aria-expanded={!!show} aria-controls="goi-y-tim"
         className={`h-11 w-full rounded-xl border border-white/10 bg-white/5 pl-10 pr-9 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent ${inputClass}`} />
       {q && <button type="button" onClick={() => setQ('')} aria-label="Xóa từ khóa" className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-zinc-500 hover:text-white"><X size={15} /></button>}
       {show && (

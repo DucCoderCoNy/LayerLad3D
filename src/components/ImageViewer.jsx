@@ -17,7 +17,7 @@ export default function ImageViewer({ imgs, start = 0, alt = '', onClose }) {
   // Gắn thẳng vào <body>: <main> có isolate nên z-index bên trong không vượt được đầu trang / thanh đáy
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Xem ảnh sản phẩm" className="fixed inset-0 z-[70] flex flex-col bg-[#050607]">
-      <div className="flex items-center justify-between p-3 text-paper">
+      <div className="flex items-center justify-between px-3 pb-3 pt-[max(.75rem,env(safe-area-inset-top))] text-paper">
         <span className="rounded-full bg-paper/10 px-3 py-1 text-sm">{i + 1} / {n}</span>
         <div className="flex gap-2">
           <button onClick={() => toggleZoom()} aria-label={zoom ? 'Thu nhỏ' : 'Phóng to'} className={btn}>{zoom ? <ZoomOut size={20} /> : <ZoomIn size={20} />}</button>

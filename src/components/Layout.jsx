@@ -14,7 +14,9 @@ export default function Layout() {
   const { pathname } = useLocation()
   useEffect(() => window.scrollTo(0, 0), [pathname])
   return (
-    <div className="flex min-h-screen flex-col max-md:pb-[calc(3.75rem+env(safe-area-inset-bottom))]">
+    <div className="flex min-h-screen flex-col pt-[env(safe-area-inset-top)] max-md:pb-[calc(3.75rem+env(safe-area-inset-bottom))]">
+      {/* Dải nền dưới tai thỏ / giờ-pin của iPhone (chỉ có chiều cao khi web chạy toàn màn hình), nội dung cuộn không lọt vào đó */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[45] h-[env(safe-area-inset-top)] bg-ink-950" />
       <AnnouncementBar /><PromoTicker /><Header /><main className="relative isolate flex-1"><FestivalDecoration /><Outlet /></main><Footer /><CartDrawer /><FloatingContact /><MobileNav /><SeasonFx />
     </div>
   )

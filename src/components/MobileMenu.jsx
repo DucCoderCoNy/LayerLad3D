@@ -31,7 +31,7 @@ export default function MobileMenu({ open, onClose }) {
     <div className={`fixed inset-0 z-[60] lg:hidden ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
       <div onClick={onClose} className={`absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} />
       <aside role="dialog" aria-modal="true" aria-label="Menu" className={`absolute right-0 top-0 flex h-full w-[86%] max-w-sm flex-col bg-ink-950 shadow-2xl transition-transform duration-300 ${open ? 'translate-x-0' : 'translate-x-full'}`}>
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 pb-3 pt-[max(.75rem,env(safe-area-inset-top))]">
           <Link to={user ? '/account' : '/login'} onClick={onClose} className="flex min-w-0 items-center gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent"><User size={20} /></span>
             <span className="min-w-0"><b className="block truncate text-white">{user ? user.name : 'Đăng nhập / Đăng ký'}</b><small className="text-zinc-500">{user ? 'Xem tài khoản & đơn hàng' : 'Theo dõi đơn, lưu địa chỉ'}</small></span>

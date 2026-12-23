@@ -30,7 +30,7 @@ export default function CartDrawer() {
     <div className={`fixed inset-0 z-50 ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
       <div onClick={() => setOpen(false)} className={`absolute inset-0 bg-black/60 transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} />
       <aside role="dialog" aria-modal="true" aria-label="Giỏ hàng" className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-ink-900 transition-transform duration-300 ${open ? 'translate-x-0' : 'translate-x-full'}`}>
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-white/10 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
           <h2 className="font-display text-xl font-bold text-white">Giỏ hàng{items.length > 0 && <span className="ml-2 text-sm font-normal text-zinc-500">{items.reduce((s, i) => s + i.qty, 0)} món</span>}</h2>
           <button onClick={() => setOpen(false)} aria-label="Đóng giỏ hàng" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10"><X /></button>
         </div>

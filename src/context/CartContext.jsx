@@ -11,7 +11,7 @@ export function CartProvider({ children }) {
 
   /** v = phân loại khách chọn ({ id, name, price, image }) – sản phẩm có phân loại thì giá theo phân loại; server tính lại giá khi đặt */
   /** notes = ghi chú khách điền cho sản phẩm in theo yêu cầu [{ label, value }] – khác ghi chú thì tách dòng */
-  const addItem = (p, color = 'Trắng', qty = 1, v = null, notes = []) => {
+  const addItem = (p, color = '', qty = 1, v = null, notes = []) => {
     setItems((cur) => {
       const key = p.id + (v ? '|' + v.id : '') + '|' + color + (notes.length ? '|' + JSON.stringify(notes.map((n) => n.value)) : '')
       if (cur.some((i) => i.key === key)) return cur.map((i) => (i.key === key ? { ...i, qty: i.qty + qty } : i))

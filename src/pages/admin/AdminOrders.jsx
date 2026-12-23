@@ -122,7 +122,7 @@ export default function AdminOrders() {
   const dl = async (path) => { if (!supa) return alert('Chế độ demo (1 máy) không lưu file thật'); const { data, error } = await supa.storage.from('stl-files').createSignedUrl(path, 300); error ? alert(error.message) : window.open(data.signedUrl) }
 
   const exportXls = () => downloadCSV('don-hang.csv', [['Mã', 'Ngày', 'Khách', 'SĐT', 'Địa chỉ', 'Sản phẩm', 'Thanh toán', 'TT thanh toán', 'Phí ship', 'Giảm giá', 'Tổng', 'Đã thu', 'Còn lại', 'Trạng thái', 'Mã vận đơn'],
-    ...shown.map((x) => [x.id, new Date(x.createdAt).toLocaleDateString('vi-VN'), x.customer.name, x.customer.phone, x.customer.address, x.items.map((i) => `${i.name} (${i.color}) x${i.qty}`).join('; '), x.customer.payment === 'bank' ? 'Chuyển khoản' : 'COD', PAY_STATUS[payStatusOf(x)][0], x.ship, x.discount || 0, x.total, paidOf(x), dueOf(x), ORDER_STATUS[x.status]?.[0] || x.status, x.trackingCode || ''])])
+    ...shown.map((x) => [x.id, new Date(x.createdAt).toLocaleDateString('vi-VN'), x.customer.name, x.customer.phone, x.customer.address, x.items.map((i) => `${i.name}${i.color ? ` (${i.color})` : ''} x${i.qty}`).join('; '), x.customer.payment === 'bank' ? 'Chuyển khoản' : 'COD', PAY_STATUS[payStatusOf(x)][0], x.ship, x.discount || 0, x.total, paidOf(x), dueOf(x), ORDER_STATUS[x.status]?.[0] || x.status, x.trackingCode || ''])])
   const toWorkshop = (o) => { const w = linkToWorkshop(o); setMsg(`Đã tạo đơn xưởng "${w.name}" với giá ${formatVND(w.price)}, đã thu ${formatVND(w.paid)}. Từ giờ tiền thu, giá và trạng thái được đồng bộ 2 chiều với xưởng.`) }
 
   return (
@@ -165,7 +165,7 @@ export default function AdminOrders() {
             {(() => { const t = tk(o), pr = progressOf(t); return <p className="flex items-center gap-2 text-xs text-zinc-400"><span>Tích ô bên trái khi làm xong từng sản phẩm:</span><b className={pr.done >= pr.total ? 'text-emerald-300' : 'text-white'}>đã xong {pr.done}/{pr.total}</b>{o.woId && <span className="text-zinc-600">· đơn xưởng cũng thấy dấu tích này</span>}</p> })()}
             <ul className="space-y-3">{o.items.map((i, k) => { const t = tk(o), key = t.lines[k].key, on = t.done.includes(key); return (
               <li key={i.key || k}>
-                <div className="flex justify-between gap-3"><label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={on} onChange={() => toggleLine(t, key)} aria-label={`Đã làm xong ${i.name}`} className="h-4 w-4 accent-emerald-500" /><span className={on ? 'text-zinc-500 line-through' : ''}>{i.name} ({i.color}) × {i.qty}</span></label><span>{formatVND(i.price * i.qty)}</span></div>
+                <div className="flex justify-between gap-3"><label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={on} onChange={() => toggleLine(t, key)} aria-label={`Đã làm xong ${i.name}`} className="h-4 w-4 accent-emerald-500" /><span className={on ? 'text-zinc-500 line-through' : ''}>{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}</span></label><span>{formatVND(i.price * i.qty)}</span></div>
                 {i.notes?.some((n) => n.value) && (
                   <div className="mt-1.5 space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5">
                     {i.notes.filter((n) => n.value).map((n, j) => <p key={j} className="flex flex-wrap items-center gap-2 text-amber-100"><span className="text-xs text-zinc-400">{n.label}:</span><b className="select-all text-base text-white">{n.value}</b>

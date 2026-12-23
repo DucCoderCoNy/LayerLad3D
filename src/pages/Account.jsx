@@ -146,7 +146,7 @@ function Orders({ mine, myReqs, products }) {
       const p = prodOf(i), v = p && i.variant ? variantsOf(p).find((x) => x.id === i.variant) : null
       const stock = v ? +v.stock : p?.stock
       if (!p || !p.active || (i.variant && !v) || !(stock > 0)) { miss++; return }
-      addItem(p, i.color || 'Trắng', Math.min(i.qty, stock), v, i.notes || []); ok++
+      addItem(p, p.noColor ? '' : i.color || '', Math.min(i.qty, stock), v, i.notes || []); ok++
     })
     setNote({ id: o.id, text: ok ? `Đã thêm ${ok} món vào giỏ${miss ? `, ${miss} món đã hết hàng hoặc ngừng bán` : ''}.` : 'Các món trong đơn này hiện đã hết hàng hoặc ngừng bán.' })
   }

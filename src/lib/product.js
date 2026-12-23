@@ -3,8 +3,9 @@ import { formatVND } from '../data/products.js'
 
 /** Danh sách ảnh của sản phẩm (hỗ trợ cả dữ liệu cũ chỉ có 1 ảnh `image`) */
 export const imagesOf = (p) => (p.images?.length ? p.images : p.image ? [p.image] : [])
-/** Màu khách được chọn: các màu admin gán cho sản phẩm; chưa gán thì dùng mọi màu đang bật */
+/** Màu khách được chọn: các màu admin gán cho sản phẩm; chưa gán thì dùng mọi màu đang bật. noColor = sản phẩm không cho chọn màu (màu theo mẫu / như hình) */
 export const colorsOf = (p, all) => {
+  if (p?.noColor) return []
   const on = all.filter((c) => c.active).sort((a, b) => (a.sort || 0) - (b.sort || 0))
   return p.colorIds?.length ? on.filter((c) => p.colorIds.includes(c.id)) : on
 }
@@ -26,3 +27,6 @@ export const noteFieldsOf = (p) => (Array.isArray(p?.noteFields) ? p.noteFields.
 export const noteText = (i) => (Array.isArray(i?.notes) ? i.notes.filter((n) => n?.value).map((n) => `${n.label}: ${n.value}`).join(' · ') : '')
 /** Khách phải vào trang chi tiết để chọn (có phân loại, hoặc nhiều màu) thay vì thêm nhanh vào giỏ */
 export const needsChoice = (p, colors) => variantsOf(p).length > 0 || colorsOf(p, colors).length > 1 || noteFieldsOf(p).length > 0
+/** Khung "Lưu ý hàng in 3D" ở trang sản phẩm (Cài đặt → Chung): mỗi dòng 1 ý; settings.printNoteOff = ẩn */
+export const PRINT_NOTE_DEFAULT = 'Sản phẩm in 3D từng lớp nên có thể thấy vân lớp in nhỏ – đó là đặc trưng, không phải lỗi.\nMàu thực tế có thể lệch nhẹ so với ảnh do ánh sáng và màn hình.\nKích thước có thể chênh khoảng 1–2 mm giữa các lần in.\nTránh để sản phẩm nhựa PLA nơi nắng gắt hoặc nhiệt độ cao (trên 50°C).'
+export const printNotesOf = (st) => (st?.printNoteOff ? [] : String(st?.printNote?.trim() ? st.printNote : PRINT_NOTE_DEFAULT).split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 8))

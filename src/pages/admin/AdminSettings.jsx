@@ -14,6 +14,7 @@ import { TEMPLATE_DEFS, TEMPLATE_VARS, fillTemplate, templateVars } from '../../
 import { useAuth } from '../../context/AuthContext.jsx'
 import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 import { formatVND } from '../../data/products.js'
+import { PRINT_NOTE_DEFAULT } from '../../lib/product.js'
 import SeasonSettings from './SeasonSettings.jsx'
 
 const TABS = [['shop', 'Cửa hàng'], ['pay', 'Thanh toán & giao hàng'], ['price', 'Giá in'], ['notice', 'Thông báo & mở bán'], ['rules', 'Quy tắc & cảnh báo'], ['msg', 'Tin nhắn mẫu'], ['account', 'Tài khoản & dữ liệu']]
@@ -117,6 +118,10 @@ export default function AdminSettings() {
             <p className="text-xs text-zinc-500">Có sẵn: {SHIPPING_PROVIDERS.filter((p) => p.id).map((p) => p.id).join(', ')}.{parseList(f.extraCarriers).length > 0 && <span className="text-emerald-400"> Đang thêm: {parseList(f.extraCarriers).length} đơn vị.</span>}</p>
           </Group>
           <Group title="Phiếu giao hàng in ra" hint="Dòng chữ này in ở cuối mỗi phiếu giao hàng (ví dụ lời cảm ơn, chính sách đổi trả ngắn gọn)."><Field label="Lời nhắn cuối phiếu"><textarea rows={2} maxLength={200} value={f.slipFooter || ''} onChange={(e) => set('slipFooter', e.target.value)} className={inp} placeholder="Cảm ơn bạn đã ủng hộ LayerLab 3D! Đổi trả trong 7 ngày nếu lỗi do nhà sản xuất." /></Field></Group>
+          <Group title="Lưu ý hàng in 3D (trang sản phẩm)" hint="Khung nhỏ cạnh mô tả sản phẩm. Mỗi dòng là 1 ý. Để trống = dùng nội dung mẫu.">
+            <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={!f.printNoteOff} onChange={(e) => set('printNoteOff', !e.target.checked)} className="accent-orange-500" />Hiện khung lưu ý ở trang sản phẩm</label>
+            {!f.printNoteOff && <Field label="Nội dung (mỗi dòng 1 ý, tối đa 8 dòng)"><textarea rows={4} maxLength={800} value={f.printNote || ''} onChange={(e) => set('printNote', e.target.value)} placeholder={PRINT_NOTE_DEFAULT} className={inp} /></Field>}
+          </Group>
         </div>)}
 
       {tab === 'pay' && (

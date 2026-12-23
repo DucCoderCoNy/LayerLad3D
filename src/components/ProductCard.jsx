@@ -14,7 +14,7 @@ export default function ProductCard({ p }) {
   const { addItem } = useCart(), [cats] = useStore('categories'), [colors] = useStore('colors'), nav = useNavigate()
   const ss = useSeason(), tag = ss?.fx.accent && ss.s.tag
   const imgs = imagesOf(p), out = p.stock <= 0, choose = needsChoice(p, colors), cs = colorsOf(p, colors)
-  const add = () => (choose ? nav(productPath(p)) : addItem(p, cs[0]?.name || 'Trắng'))
+  const add = () => (choose ? nav(productPath(p)) : addItem(p, cs[0]?.name || ''))
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:-translate-y-0.5 hover:border-white/20 hover:shadow-xl hover:shadow-black/20">
       <Link to={productPath(p)} className="relative block aspect-square overflow-hidden bg-ink-900">

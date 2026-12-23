@@ -10,7 +10,7 @@ import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import ProductCard from '../../components/ProductCard.jsx'
 import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 
-export const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', details: '', specs: [], varLabel: '', variants: [], noteFields: [], noteHint: '', image: '', images: [], colorIds: [], grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
+export const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', details: '', specs: [], varLabel: '', variants: [], noteFields: [], noteHint: '', image: '', images: [], colorIds: [], noColor: false, grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
 const MAX_IMAGES = 8
 const SPEC_HINT = ['Chất liệu', 'Kích thước', 'Trọng lượng', 'Bảo hành']
 const SECTIONS = [['co-ban', 'Thông tin cơ bản'], ['gia-kho', 'Giá & tồn kho'], ['anh', 'Ảnh sản phẩm'], ['mo-ta', 'Mô tả & thông số'], ['ghi-chu', 'Ghi chú của khách'], ['mau', 'Màu sắc'], ['san-xuat', 'Sản xuất']]
@@ -227,13 +227,19 @@ export default function ProductEditor({ product, onClose }) {
               {e.noteFields.length > 0 && <Field label="Hướng dẫn cho khách (tùy chọn)"><input value={e.noteHint} maxLength={200} onChange={(v) => set('noteHint', v.target.value)} placeholder="VD: Tên dài quá 12 ký tự thì chữ sẽ nhỏ, nên viết không dấu nếu muốn chữ dày" className={inp} /></Field>}
             </Card>
 
-            <Card id="mau" title="Màu sắc khách được chọn" hint={e.colorIds.length ? `Đã chọn ${e.colorIds.length} màu.` : 'Chưa chọn màu nào = khách được chọn mọi màu đang bật.'}>
+            <Card id="mau" title="Màu sắc khách được chọn" hint={e.noColor ? 'Khách không chọn màu: trang sản phẩm ẩn dãy màu, đơn hàng không ghi màu.' : e.colorIds.length ? `Đã chọn ${e.colorIds.length} màu.` : 'Chưa chọn màu nào = khách được chọn mọi màu đang bật.'}>
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-ink-900 px-4 py-3">
+                <span><b className="block text-sm text-white">Cho khách chọn màu</b><small className="text-zinc-500">Tắt khi màu đã cố định theo mẫu / như hình (khách chỉ chọn mẫu)</small></span>
+                <input type="checkbox" role="switch" checked={!e.noColor} onChange={(v) => set('noColor', !v.target.checked)} className="h-5 w-5 accent-orange-500" />
+              </label>
+              {!e.noColor && <>
               <div className="flex flex-wrap gap-2">
                 {colors.filter((c) => c.active).sort((a, b) => (a.sort || 0) - (b.sort || 0)).map((c) => (
                   <button type="button" key={c.id} onClick={() => toggleColor(c.id)} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition ${e.colorIds.includes(c.id) ? 'border-accent bg-accent/10 text-white' : 'border-white/10 text-zinc-400 hover:border-white/30'}`}>
                     <i className="h-4 w-4 rounded-full border border-white/20" style={{ background: c.hex }} />{c.name}{e.colorIds.includes(c.id) && <Check size={14} className="text-accent" />}</button>))}
               </div>
               {e.colorIds.length > 0 && <button type="button" onClick={() => set('colorIds', [])} className="text-xs text-zinc-400 hover:text-white">Bỏ chọn hết (cho chọn mọi màu)</button>}
+              </>}
             </Card>
 
             <Card id="san-xuat" title="Sản xuất" hint="Dùng để tự trừ kho nhựa khi hoàn thành đơn.">

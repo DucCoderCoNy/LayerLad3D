@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { getStore, setRole, supa, uid, useStore } from '../lib/store.js'
 
 const AuthContext = createContext(null)
+/** Chuẩn hóa dữ liệu hồ sơ trước khi lưu */
+const clean = (u) => ({ name: String(u.name || '').trim().slice(0, 80), phone: String(u.phone || '').trim().slice(0, 20), addresses: Array.isArray(u.addresses) ? u.addresses.slice(0, 10) : [], info: u.info && typeof u.info === 'object' && !Array.isArray(u.info) ? u.info : {} })
 export const useAuth = () => useContext(AuthContext)
 
 /** Chế độ 1 máy (chưa có .env): tài khoản giả lập trong localStorage, chỉ để demo */
@@ -24,7 +26,13 @@ function LocalAuth({ children }) {
     setUsers((c) => [...c, u]); start(u.id)
   }
   const logout = () => { localStorage.removeItem('ll3d:session'); setSid(null) }
-  return <AuthContext.Provider value={{ user, ready: true, login, register, logout }}>{children}</AuthContext.Provider>
+  /** Lưu hồ sơ: patch = { name?, phone?, addresses?, info? } */
+  const saveProfile = async (patch) => { if (!user) throw new Error('Bạn cần đăng nhập'); const m = clean({ ...user, ...patch }); setUsers((c) => c.map((x) => (x.id === user.id ? { ...x, ...m } : x))) }
+  const changePassword = async (oldPw, pw) => {
+    if (!user || user.password !== oldPw) throw new Error('Mật khẩu hiện tại không đúng')
+    setUsers((c) => c.map((x) => (x.id === user.id ? { ...x, password: pw } : x)))
+  }
+  return <AuthContext.Provider value={{ user, ready: true, login, register, logout, saveProfile, changePassword, logoutAll: logout }}>{children}</AuthContext.Provider>
 }
 
 /** Chế độ server: Supabase Auth (mật khẩu được mã hóa), vai trò lấy từ bảng profiles */
@@ -53,7 +61,22 @@ function SupaAuth({ children }) {
     if (!data.session) throw new Error('Đã gửi email xác nhận, hãy kiểm tra hộp thư rồi đăng nhập')
   }
   const logout = () => supa.auth.signOut()
-  return <AuthContext.Provider value={{ user, ready, login, register, logout }}>{children}</AuthContext.Provider>
+  /** Lưu hồ sơ qua hàm update_my_profile (migration 011): chỉ sửa được hồ sơ của chính mình, không đổi được vai trò */
+  const saveProfile = async (patch) => {
+    if (!user) throw new Error('Bạn cần đăng nhập')
+    const m = clean({ ...user, ...patch })
+    const { error } = await supa.rpc('update_my_profile', { p_name: m.name, p_phone: m.phone, p_addresses: m.addresses, p_info: m.info })
+    if (error) throw new Error(/update_my_profile|PGRST202|schema cache/i.test(error.message + error.code) ? 'Máy chủ chưa được cập nhật để lưu hồ sơ (cần chạy file 011_customer_profile.sql trên Supabase).' : error.message)
+    setUser((u) => ({ ...u, ...m }))
+  }
+  const changePassword = async (oldPw, pw) => {
+    const { error: e1 } = await supa.auth.signInWithPassword({ email: user.email, password: oldPw })
+    if (e1) throw new Error('Mật khẩu hiện tại không đúng')
+    const { error } = await supa.auth.updateUser({ password: pw })
+    if (error) throw new Error(/different|same/i.test(error.message) ? 'Mật khẩu mới phải khác mật khẩu cũ' : error.message)
+  }
+  const logoutAll = () => supa.auth.signOut({ scope: 'global' })
+  return <AuthContext.Provider value={{ user, ready, login, register, logout, saveProfile, changePassword, logoutAll }}>{children}</AuthContext.Provider>
 }
 
 export const AuthProvider = supa ? SupaAuth : LocalAuth

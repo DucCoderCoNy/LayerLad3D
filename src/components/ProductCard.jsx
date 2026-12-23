@@ -7,6 +7,7 @@ import { productPath } from '../lib/seo.js'
 import { colorsOf, hasManyPrices, imagesOf, minPrice, needsChoice } from '../lib/product.js'
 import { Thumb } from './ui.jsx'
 import { useSeason } from '../lib/season.js'
+import HeartBtn from './HeartBtn.jsx'
 
 /** Thẻ sản phẩm: ảnh vuông (rê chuột hiện ảnh thứ 2), danh mục, tên, giá. Sản phẩm cần chọn phân loại / màu → nút đưa vào trang chi tiết */
 export default function ProductCard({ p }) {
@@ -15,7 +16,7 @@ export default function ProductCard({ p }) {
   const imgs = imagesOf(p), out = p.stock <= 0, choose = needsChoice(p, colors), cs = colorsOf(p, colors)
   const add = () => (choose ? nav(productPath(p)) : addItem(p, cs[0]?.name || 'Trắng'))
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:-translate-y-0.5 hover:border-white/20 hover:shadow-xl hover:shadow-black/20">
+    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:-translate-y-0.5 hover:border-white/20 hover:shadow-xl hover:shadow-black/20">
       <Link to={productPath(p)} className="relative block aspect-square overflow-hidden bg-ink-900">
         <Thumb p={{ ...p, image: imgs[0] }} className={`h-full w-full transition duration-500 group-hover:scale-[1.03] ${out ? 'opacity-50 grayscale' : ''}`} />
         {imgs[1] && <img src={imgs[1]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100" />}
@@ -25,6 +26,7 @@ export default function ProductCard({ p }) {
           {out && <span className="rounded-full bg-ink-950/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">Hết hàng</span>}
         </div>
       </Link>
+      <HeartBtn id={p.id} name={p.name} />
       <div className="flex flex-1 flex-col p-4">
         <p className="text-xs text-zinc-500">{cats.find((c) => c.id === p.category)?.label || '\u00a0'}</p>
         <Link to={productPath(p)} className="mt-1 line-clamp-2 font-medium leading-snug text-white transition group-hover:text-accent">{p.name}</Link>

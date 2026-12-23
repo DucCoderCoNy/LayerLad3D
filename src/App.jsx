@@ -11,6 +11,7 @@ import Gallery from './pages/Gallery.jsx'
 import { Contact, Faq, Policy } from './pages/Info.jsx'
 import Auth from './pages/Auth.jsx'
 import Account from './pages/Account.jsx'
+import Wishlist from './pages/Wishlist.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 
 // Khu quản trị tải riêng (lazy) để khách không phải tải mã admin
@@ -71,6 +72,7 @@ export default function App() {
           <Route path="chinh-sach/:slug" element={<Policy />} />
           <Route path="login" element={<Auth />} />
           <Route path="account" element={<Account />} />
+          <Route path="yeu-thich" element={<Wishlist />} />
           <Route path="*" element={<ComingSoon title="Không tìm thấy trang" />} />
         </Route>
         <Route path="admin" element={<AdminLayout />}>

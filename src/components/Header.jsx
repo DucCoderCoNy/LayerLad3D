@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Menu, Search, ShoppingBag, User, X } from 'lucide-react'
+import { Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react'
 import { NAV } from '../data/site.js'
 import { useCart } from '../context/CartContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useWish } from '../context/WishlistContext.jsx'
 import { useStore } from '../lib/store.js'
 import ThemeToggle from './ThemeToggle.jsx'
 import { SeasonDeco } from './SeasonFx.jsx'
@@ -38,7 +39,7 @@ function SearchBox({ onDone, className = '', auto }) {
 
 export default function Header() {
   const [menu, setMenu] = useState(false), [find, setFind] = useState(false)
-  const { count, setOpen } = useCart()
+  const { count, setOpen } = useCart(), wish = useWish()
   const { user } = useAuth()
   const { pathname } = useLocation()
   useEffect(() => { setMenu(false); setFind(false) }, [pathname])
@@ -56,6 +57,10 @@ export default function Header() {
           <button onClick={() => setFind(!find)} aria-label="Tìm sản phẩm" aria-expanded={find} title="Tìm sản phẩm" className={`${icon} hidden lg:grid ${find ? 'bg-white/10 text-white' : ''}`}>{find ? <X size={20} /> : <Search size={20} />}</button>
           <ThemeToggle className="!h-10 !w-10 justify-center !rounded-full" />
           {(user?.role === 'admin' || user?.role === 'staff') && <Link to="/admin" className="ml-1 hidden whitespace-nowrap rounded-full bg-accent/15 px-3 py-1.5 text-sm font-medium text-accent hover:bg-accent/25 sm:block">Quản trị</Link>}
+          <Link to="/yeu-thich" aria-label={`Yêu thích (${wish.ids.length})`} title="Sản phẩm yêu thích" className={`${icon} hidden sm:grid`}>
+            <Heart size={20} />
+            {wish.ids.length > 0 && <span className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white/15 px-1 text-[10px] font-bold text-white">{wish.ids.length}</span>}
+          </Link>
           <Link to={user ? '/account' : '/login'} aria-label={user ? 'Tài khoản' : 'Đăng nhập'} title={user ? user.name : 'Đăng nhập'} className={icon}><User size={20} /></Link>
           <button onClick={() => setOpen(true)} aria-label={`Giỏ hàng (${count} món)`} className={icon}>
             <ShoppingBag size={20} />

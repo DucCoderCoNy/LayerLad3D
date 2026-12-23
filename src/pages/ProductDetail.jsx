@@ -8,6 +8,7 @@ import { colorsOf, imagesOf, priceRange, variantsOf } from '../lib/product.js'
 import { useCart } from '../context/CartContext.jsx'
 import ProductCard from '../components/ProductCard.jsx'
 import { Thumb } from '../components/ui.jsx'
+import HeartBtn from '../components/HeartBtn.jsx'
 
 /** Mô tả chi tiết: xuống dòng tách đoạn, dòng bắt đầu bằng "- " hoặc "• " thành gạch đầu dòng */
 function Details({ text }) {
@@ -93,6 +94,7 @@ export default function ProductDetail() {
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <p className="font-display text-3xl font-bold text-accent">{v ? formatVND(v.price) : priceRange(p)}</p>
             <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${out ? 'bg-red-500/15 text-red-300' : stock <= 5 ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{out ? 'Tạm hết hàng' : stock <= 5 ? `Chỉ còn ${stock}` : 'Còn hàng'}</span>
+            <span className="text-sm"><HeartBtn id={p.id} name={p.name} label /></span>
           </div>
           {p.desc && <p className="mt-4 whitespace-pre-line leading-relaxed text-zinc-400">{p.desc}</p>}
 

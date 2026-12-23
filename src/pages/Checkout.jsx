@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CheckCircle2 } from 'lucide-react'
 import { useCart } from '../context/CartContext.jsx'
@@ -9,6 +9,7 @@ import { Field, btn, inp } from '../components/ui.jsx'
 import { useTitle } from '../lib/seo.js'
 import { ShipBox } from '../components/OrderTracking.jsx'
 import { PAYMENT_METHODS, qrUrl } from '../lib/payments.js'
+import { MAX_ADDR, addrsOf, hasAddr, upsertAddr } from '../lib/profile.js'
 
 /** Phí ship: miễn phí khi đơn đạt ngưỡng trong Cài đặt */
 export const shipOf = (st, subtotal, zone) => {
@@ -22,14 +23,23 @@ export { qrUrl }
 export default function Checkout() {
   useTitle('Thanh toán', 'Hoàn tất đơn hàng LayerLab 3D: COD hoặc chuyển khoản VietQR.', { noindex: true })
   const { items, total, clear } = useCart()
-  const { user } = useAuth()
+  const { user, saveProfile } = useAuth()
   const [st] = useStore('settings')
   const [busy, setBusy] = useState(false)
   const nav = useNavigate()
   const [f, setF] = useState({ name: user?.name || '', phone: user?.phone || '', address: '', note: '', payment: 'cod', zone: '' })
   const [err, setErr] = useState('')
+  // Sổ địa chỉ: điền sẵn địa chỉ mặc định khi tài khoản tải xong; chọn địa chỉ khác bằng 1 chạm
+  const book = addrsOf(user), [pick, setPick] = useState(null), [keep, setKeep] = useState(true)
+  const pickAddr = (a) => { setPick(a.id); setF((c) => ({ ...c, name: a.name || c.name, phone: a.phone || c.phone, address: a.address, zone: a.zone && (st.shipZones || []).some((z) => z.id === a.zone) ? a.zone : c.zone })) }
+  useEffect(() => {
+    if (!user) return
+    if (book[0] && !f.address) return pickAddr(book[0])
+    setF((c) => ({ ...c, name: c.name || user.name || '', phone: c.phone || user.phone || '' }))
+  }, [user?.id, book.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const isNew = !!user && f.address.trim().length >= 8 && !hasAddr(book, f.address) && book.length < MAX_ADDR
   const zone = f.zone || st.shipZones?.[0]?.id || '', ship = shipOf(st, total, zone)
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const set = (k) => (e) => { if (k === 'address') setPick(null); setF({ ...f, [k]: e.target.value }) }
 
   if (items.length === 0) return <div className="py-32 text-center text-zinc-400">Giỏ hàng trống. <Link to="/shop" className="text-accent">Đến cửa hàng</Link></div>
 
@@ -42,16 +52,33 @@ export default function Checkout() {
     const id = 'DH' + Date.now().toString(36).toUpperCase().slice(-5) + Math.random().toString(36).slice(2, 5).toUpperCase()
     setBusy(true)
     placeOrder({ id, userId: user?.id || null, customer: { ...f, zone }, items: items.map(({ image, ...i }) => i), subtotal: total, ship, total: total + ship, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
-      .then(() => { clear(); nav('/order/' + id) })
+      .then(async () => {
+        // Lưu địa chỉ mới vào sổ (lỗi cũng không chặn đơn đã đặt)
+        if (isNew && keep) await saveProfile({ addresses: upsertAddr(book, { label: book.length ? 'Khác' : 'Nhà riêng', name: f.name.trim(), phone: f.phone.trim(), address: f.address.trim(), zone, def: !book.length }) }).catch(() => {})
+        clear(); nav('/order/' + id)
+      })
       .catch((x) => { setErr(x.message); setBusy(false) })
   }
   return (
     <form onSubmit={submit} className="mx-auto grid max-w-site gap-10 px-5 py-12 md:grid-cols-5">
       <div className="space-y-4 md:col-span-3">
         <h1 className="font-display text-3xl font-bold text-white">Thanh toán</h1>
+        {book.length > 0 && (
+          <div>
+            <div className="mb-2 flex items-center justify-between text-sm"><span className="text-zinc-400">Địa chỉ đã lưu</span><Link to="/account?tab=address" className="text-accent hover:underline">Quản lý sổ địa chỉ</Link></div>
+            <div className="grid gap-2 sm:grid-cols-2">{book.map((a) => (
+              <button type="button" key={a.id} onClick={() => pickAddr(a)} aria-pressed={pick === a.id}
+                className={`rounded-xl border p-3 text-left text-sm transition ${pick === a.id ? 'border-accent bg-accent/10' : 'border-white/10 hover:border-white/25'}`}>
+                <p className="font-medium text-white">{a.label || 'Địa chỉ'}{a.def && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] text-accent">Mặc định</span>}</p>
+                <p className="mt-1 text-zinc-300">{a.name} · {a.phone}</p><p className="line-clamp-2 text-zinc-500">{a.address}</p>
+              </button>))}</div>
+          </div>
+        )}
         <Field label="Họ và tên"><input required value={f.name} onChange={set('name')} className={inp} /></Field>
         <Field label="Số điện thoại"><input required value={f.phone} onChange={set('phone')} className={inp} /></Field>
         <Field label="Địa chỉ giao hàng"><textarea required rows={2} value={f.address} onChange={set('address')} className={inp} /></Field>
+        {isNew && <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="accent-orange-500" />Lưu địa chỉ này vào sổ địa chỉ cho lần sau</label>}
+        {!user && <p className="text-sm text-zinc-500"><Link to="/login" className="text-accent hover:underline">Đăng nhập</Link> để lưu địa chỉ và theo dõi đơn dễ hơn.</p>}
         {st.shipZones?.length > 0 && <Field label="Khu vực giao hàng"><select value={zone} onChange={set('zone')} className={inp}>{st.shipZones.map((z) => <option key={z.id} value={z.id}>{z.name} – {formatVND(z.fee)}</option>)}</select></Field>}
         <Field label="Ghi chú (màu tùy chọn, tên khắc...)"><textarea rows={2} value={f.note} onChange={set('note')} className={inp} /></Field>
         <fieldset className="space-y-2">

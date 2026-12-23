@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronRight, Gamepad2, Heart, Home, Images, KeyRound, Mail, MessageCircle, Newspaper, PackageSearch, Phone, Search, Shapes, ShieldCheck, Store, User, X } from 'lucide-react'
+import { Link, NavLink } from 'react-router-dom'
+import { BookOpen, Download, Share, ChevronRight, Gamepad2, Heart, Home, Images, KeyRound, Mail, MessageCircle, Newspaper, PackageSearch, Phone, Shapes, ShieldCheck, Store, User, X } from 'lucide-react'
 import { useStore } from '../lib/store.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useWish } from '../context/WishlistContext.jsx'
 import { SITE } from '../data/site.js'
 import ThemeToggle from './ThemeToggle.jsx'
+import SearchSuggest from './SearchSuggest.jsx'
+import { install, useInstall } from '../lib/install.js'
 
 const NAV_ICON = { '/': Home, '/shop': Store, '/tin-tuc': Newspaper, '/thu-vien': Images, '/tra-cuu': PackageSearch, '/lien-he': Mail }
 const CAT_ICON = { keychain: KeyRound, study: BookOpen, toy: Gamepad2 }
@@ -14,7 +16,8 @@ const NAV = [['/', 'Trang chủ'], ['/shop', 'Cửa hàng'], ['/tra-cuu', 'Tra c
 /** Menu trượt từ cạnh phải (điện thoại / máy tính bảng): tìm kiếm, danh mục, tài khoản, gọi / Zalo, đổi giao diện */
 export default function MobileMenu({ open, onClose }) {
   const [st] = useStore('settings'), [cats] = useStore('categories'), [products] = useStore('products')
-  const { user } = useAuth(), wish = useWish(), nav = useNavigate(), [q, setQ] = useState('')
+  const { user } = useAuth(), wish = useWish()
+  const can = useInstall(), [iosHelp, setIosHelp] = useState(false)
   const shopCats = cats.filter((c) => products.some((p) => p.active && p.category === c.id))
   const tel = (st.phone || '').replace(/[^\d+]/g, '')
   useEffect(() => {
@@ -23,7 +26,6 @@ export default function MobileMenu({ open, onClose }) {
     document.documentElement.style.overflow = 'hidden'; addEventListener('keydown', k)
     return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', k) }
   }, [open, onClose])
-  const go = (e) => { e.preventDefault(); nav(q.trim() ? `/shop?q=${encodeURIComponent(q.trim())}` : '/shop'); setQ(''); onClose() }
   const row = 'flex items-center gap-3 rounded-xl px-3 py-3 text-[15px] font-medium transition'
   return (
     <div className={`fixed inset-0 z-[60] lg:hidden ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
@@ -37,10 +39,7 @@ export default function MobileMenu({ open, onClose }) {
           <button onClick={onClose} aria-label="Đóng menu" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-zinc-300 hover:bg-white/10"><X size={22} /></button>
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3">
-          <form onSubmit={go} role="search" className="relative mb-3">
-            <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm" enterKeyHint="search" className="h-11 w-full rounded-xl border border-white/10 bg-white/5 pl-10 pr-4 text-white outline-none placeholder:text-zinc-500 focus:border-accent" />
-          </form>
+          <SearchSuggest className="mb-3" onDone={onClose} />
           <nav aria-label="Menu chính">{NAV.map(([to, l]) => { const I = NAV_ICON[to]; return (
             <NavLink key={to} to={to} end={to === '/'} onClick={onClose} className={({ isActive }) => `${row} ${isActive ? 'bg-accent/10 text-accent' : 'text-zinc-200 hover:bg-white/5'}`}><I size={19} />{l}</NavLink>) })}
           </nav>
@@ -54,6 +53,8 @@ export default function MobileMenu({ open, onClose }) {
             <Link to="/faq" onClick={onClose} className={`${row} text-zinc-200 hover:bg-white/5`}><ShieldCheck size={19} />Hỏi đáp & chính sách<ChevronRight size={16} className="ml-auto text-zinc-500" /></Link>
             {(user?.role === 'admin' || user?.role === 'staff') && <Link to="/admin" onClick={onClose} className={`${row} text-accent hover:bg-white/5`}><Store size={19} />Quản trị</Link>}
             <ThemeToggle label className={`${row} w-full !text-zinc-200`} />
+            {can && <button type="button" onClick={() => (can === 'prompt' ? install() : setIosHelp(!iosHelp))} className={`${row} w-full text-zinc-200 hover:bg-white/5`}><Download size={19} />Cài ứng dụng LayerLab<span className="ml-auto rounded-full bg-accent/15 px-2 py-0.5 text-[11px] text-accent">Mới</span></button>}
+            {iosHelp && <p className="mx-3 rounded-xl bg-white/5 p-3 text-sm leading-relaxed text-zinc-300">Trên iPhone: bấm nút <Share size={14} className="inline align-[-2px]" /> <b>Chia sẻ</b> ở thanh dưới của Safari → chọn <b>“Thêm vào MH chính”</b>. Lần sau mở web bằng biểu tượng LayerLab như một ứng dụng.</p>}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">

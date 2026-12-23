@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Gift, Info, Minus, Plus, ShieldCheck, Truck, Wallet } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Expand, Gift, Info, Minus, Plus, Share2, ShieldCheck, Truck, Wallet } from 'lucide-react'
 import { formatVND } from '../data/products.js'
 import { useLoaded, useStore } from '../lib/store.js'
 import { findBySlug, useTitle } from '../lib/seo.js'
 import { colorsOf, imagesOf, noteFieldsOf, priceRange, printNotesOf, variantsOf } from '../lib/product.js'
 import { condText, copyCode, eligibleOf, normCode, offText, usePublicPromos } from '../lib/promo.js'
 import ProductDescription from '../components/ProductDescription.jsx'
+import ImageViewer from '../components/ImageViewer.jsx'
+import RecentlyViewed from '../components/RecentlyViewed.jsx'
+import { pushRecent } from '../lib/recent.js'
 import { useCart } from '../context/CartContext.jsx'
 import ProductCard from '../components/ProductCard.jsx'
 import { Thumb } from '../components/ui.jsx'
@@ -33,7 +36,8 @@ export default function ProductDetail() {
     jsonLd: p && { '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.desc || p.details, image: imgs.slice(0, 4),
       offers: { '@type': 'Offer', priceCurrency: 'VND', price: v ? v.price : p.price, availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } },
   })
-  const promos = usePublicPromos(), [copied, setCopied] = useState('')
+  const promos = usePublicPromos(), [copied, setCopied] = useState(''), [viewer, setViewer] = useState(false), [shared, setShared] = useState('')
+  useEffect(() => { if (p?.id) pushRecent(p.id) }, [p?.id]) // ghi lại để hiện "Bạn đã xem gần đây"
   // Thanh mua hàng dính đáy màn hình (điện thoại) khi nút mua chính đã cuộn khuất
   const buyRef = useRef(null), [bar, setBar] = useState(false), touch = useRef(null)
   useEffect(() => {
@@ -62,6 +66,11 @@ export default function ProductDetail() {
   const deals = promos.filter((x) => eligibleOf(x, [{ id: p.id, price, qty: 1 }], products) > 0).slice(0, 3)
   const copy = async (c) => { await copyCode(c); setCopied(c); setTimeout(() => setCopied(''), 2000) }
   const notes3d = printNotesOf(st)
+  const share = async () => {
+    const url = location.href, title = p.name
+    try { if (navigator.share) { await navigator.share({ title, text: `${title} – ${v ? formatVND(v.price) : priceRange(p)}`, url }); return } await navigator.clipboard.writeText(url); setShared('Đã sao chép link ✓') } catch { return }
+    setTimeout(() => setShared(''), 2000)
+  }
   const barAdd = (buy) => { if ((vs.length && !v) || nfs.some((f) => f.req && !(nv[f.id] || '').trim())) buyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); add(buy) }
   const perks = [
     [Truck, 'Giao hàng toàn quốc', st.freeShipOver ? `Miễn phí ship cho đơn từ ${formatVND(st.freeShipOver)}` : 'Đóng gói cẩn thận'],
@@ -80,11 +89,13 @@ export default function ProductDetail() {
         {/* Ảnh mô tả */}
         <div className="md:sticky md:top-24 md:self-start">
           <div className="group relative touch-pan-y overflow-hidden rounded-3xl border border-white/10 bg-ink-900"
-            onTouchStart={(e) => { touch.current = e.touches[0].clientX }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); touch.current = null; if (imgs.length > 1 && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1) }}>
+            onTouchStart={(e) => { touch.current = e.touches[0].clientX }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); touch.current = null; if (imgs.length > 1 && Math.abs(dx) > 40) { e.preventDefault(); go(dx < 0 ? 1 : -1) } }}>
+            {imgs.length > 0 && <button type="button" onClick={() => setViewer(true)} aria-label="Xem ảnh toàn màn hình" className="absolute inset-0 z-[1] cursor-zoom-in" />}
+            {imgs.length > 0 && <span className="pointer-events-none absolute left-3 top-3 z-[2] grid h-9 w-9 place-items-center rounded-full bg-ink-950/60 text-white backdrop-blur"><Expand size={16} /></span>}
             <Thumb p={{ ...p, image: imgs[pic] }} className="aspect-square w-full" />
             {imgs.length > 1 && <>
-              <button onClick={() => go(-1)} aria-label="Ảnh trước" className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-ink-950/70 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100"><ChevronLeft size={20} /></button>
-              <button onClick={() => go(1)} aria-label="Ảnh sau" className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-ink-950/70 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100"><ChevronRight size={20} /></button>
+              <button onClick={() => go(-1)} aria-label="Ảnh trước" className="absolute z-[2] left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-ink-950/70 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100"><ChevronLeft size={20} /></button>
+              <button onClick={() => go(1)} aria-label="Ảnh sau" className="absolute z-[2] right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-ink-950/70 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100"><ChevronRight size={20} /></button>
               <span className="absolute bottom-3 right-3 rounded-full bg-ink-950/70 px-2.5 py-1 text-xs text-white backdrop-blur max-md:hidden">{pic + 1}/{imgs.length}</span>
               <span className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5 md:hidden" aria-hidden="true">{imgs.map((_, i) => <i key={i} className={`h-1.5 rounded-full shadow transition-all ${i === pic ? 'w-5 bg-paper' : 'w-1.5 bg-paper/50'}`} />)}</span>
             </>}
@@ -103,6 +114,7 @@ export default function ProductDetail() {
             <p className="font-display text-3xl font-bold text-accent">{v ? formatVND(v.price) : priceRange(p)}</p>
             <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${out ? 'bg-red-500/15 text-red-300' : stock <= 5 ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{out ? 'Tạm hết hàng' : stock <= 5 ? `Chỉ còn ${stock}` : 'Còn hàng'}</span>
             <span className="text-sm"><HeartBtn id={p.id} name={p.name} label /></span>
+            <button type="button" onClick={share} className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white"><Share2 size={15} />{shared || 'Chia sẻ'}</button>
           </div>
           {deals.length > 0 && (
             <ul className="mt-4 space-y-2">{deals.map((x) => { const c = normCode(x.code); return (
@@ -196,11 +208,13 @@ export default function ProductDetail() {
         </div>
       </div>
 
+      {viewer && <ImageViewer imgs={imgs} start={pic} alt={p.name} onClose={() => setViewer(false)} />}
       {related.length > 0 && (
         <section className="mt-16">
           <div className="mb-6 flex items-end justify-between"><h2 className="font-display text-2xl font-bold text-white">Có thể bạn cũng thích</h2>{cat && <Link to={`/shop?cat=${cat.id}`} className="text-sm text-accent hover:underline">Xem thêm</Link>}</div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{related.map((r) => <ProductCard key={r.id} p={r} />)}</div>
         </section>)}
+      <RecentlyViewed exclude={p.id} />
     </div>
   )
 }

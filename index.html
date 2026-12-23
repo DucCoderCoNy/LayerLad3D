@@ -8,6 +8,13 @@
     <!-- Áp dụng giao diện sáng/tối TRƯỚC khi trang hiện để không bị nháy màu (xem src/lib/theme.js) -->
     <script>try { var t = localStorage.getItem('ll3d:theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); if (t === 'light') document.documentElement.classList.add('light'); document.documentElement.dataset.mode = t } catch (e) {}</script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Cài web như ứng dụng trên điện thoại (Thêm vào màn hình chính) -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="LayerLab 3D" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="LayerLab 3D – Đồ dùng & quà tặng in 3D" />
     <meta property="og:description" content="Đồ dùng, quà tặng in 3D nhiều mẫu, nhiều màu. Giao toàn quốc." />

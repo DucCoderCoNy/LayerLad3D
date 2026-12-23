@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react'
 import { NAV } from '../data/site.js'
 import { useCart } from '../context/CartContext.jsx'
@@ -10,6 +10,7 @@ import ThemeToggle from './ThemeToggle.jsx'
 import { SeasonDeco } from './SeasonFx.jsx'
 import { FestiveLights } from './FestivalDecoration.jsx'
 import MobileMenu from './MobileMenu.jsx'
+import SearchSuggest from './SearchSuggest.jsx'
 
 export function Logo({ deco }) {
   const [st] = useStore('settings')
@@ -22,19 +23,6 @@ export function Logo({ deco }) {
       </span>
       {st.storeName}
     </Link>
-  )
-}
-
-/** Ô tìm sản phẩm: gõ rồi Enter → sang Cửa hàng với từ khóa */
-function SearchBox({ onDone, className = '', auto }) {
-  const nav = useNavigate(), [q, setQ] = useState('')
-  const go = (e) => { e.preventDefault(); nav(q.trim() ? `/shop?q=${encodeURIComponent(q.trim())}` : '/shop'); setQ(''); onDone?.() }
-  return (
-    <form onSubmit={go} role="search" className={`relative ${className}`}>
-      <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus={auto} placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm"
-        className="h-10 w-full rounded-full border border-white/10 bg-white/5 pl-9 pr-4 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent" />
-    </form>
   )
 }
 
@@ -85,7 +73,7 @@ export default function Header() {
       <FestiveLights />
       {find && (
         <div className="border-t border-white/10 bg-ink-950/95 py-3">
-          <SearchBox auto className="mx-auto max-w-2xl px-5" onDone={() => setFind(false)} />
+          <SearchSuggest autoFocus className="mx-auto max-w-2xl px-5" onDone={() => setFind(false)} />
         </div>
       )}
     </header>

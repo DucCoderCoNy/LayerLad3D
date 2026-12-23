@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search, X } from 'lucide-react'
+import { PackageCheck, Search, X } from 'lucide-react'
 import { useTitle } from '../lib/seo.js'
 import { useLoaded, useStore } from '../lib/store.js'
-import { minPrice } from '../lib/product.js'
+import { PRICE_RANGES, matchProduct, minPrice } from '../lib/product.js'
 import ProductCard from '../components/ProductCard.jsx'
 
 const PAGE = 12
@@ -13,7 +13,7 @@ const SORTS = [['', 'Nổi bật'], ['asc', 'Giá thấp → cao'], ['desc', 'Gi
 export default function Shop() {
   const [products] = useStore('products'), [cats] = useStore('categories')
   const [sp, setSp] = useSearchParams()
-  const cat = sp.get('cat') || 'all', q = sp.get('q') || '', sort = sp.get('sort') || '', page = Math.max(1, +sp.get('page') || 1)
+  const cat = sp.get('cat') || 'all', q = sp.get('q') || '', sort = sp.get('sort') || '', page = Math.max(1, +sp.get('page') || 1), price = sp.get('price') || '', inStock = sp.get('stock') === '1'
   const activeCat = cats.find((c) => c.id === cat)
   useTitle(activeCat ? activeCat.label : 'Cửa hàng', 'Đồ dùng, quà tặng in 3D nhiều mẫu, nhiều màu tại LayerLab 3D.')
   const loaded = useLoaded()
@@ -21,17 +21,18 @@ export default function Shop() {
 
   const active = useMemo(() => products.filter((p) => p.active), [products])
   const list = useMemo(() => {
-    const ql = q.trim().toLowerCase()
-    let l = active.filter((p) => (cat === 'all' || p.category === cat) && (!ql || p.name.toLowerCase().includes(ql)))
+    const pr = PRICE_RANGES.find((x) => x[0] === price)
+    let l = active.filter((p) => (cat === 'all' || p.category === cat) && matchProduct(p, q, cats) && (!pr || (minPrice(p) >= pr[2] && minPrice(p) <= pr[3])) && (!inStock || p.stock > 0))
     if (sort === 'asc' || sort === 'desc') l = [...l].sort((a, b) => (sort === 'asc' ? 1 : -1) * (minPrice(a) - minPrice(b)))
     else if (sort === 'name') l = [...l].sort((a, b) => a.name.localeCompare(b.name, 'vi'))
     else l = [...l].sort((a, b) => (b.stock > 0) - (a.stock > 0) || !!b.hot - !!a.hot) // còn hàng + bán chạy lên trước
     return l
-  }, [active, cat, q, sort])
+  }, [active, cat, q, sort, price, inStock, cats])
   const pages = Math.max(1, Math.ceil(list.length / PAGE)), cur = Math.min(page, pages), shown = list.slice((cur - 1) * PAGE, cur * PAGE)
   const count = (id) => active.filter((p) => id === 'all' || p.category === id).length
   const tabs = [{ id: 'all', label: 'Tất cả' }, ...cats.filter((c) => count(c.id) > 0)]
   const chip = (on) => `whitespace-nowrap rounded-full border px-4 py-2 text-sm transition ${on ? 'border-accent bg-accent font-semibold text-onaccent' : 'border-white/10 text-zinc-300 hover:border-white/30 hover:text-white'}`
+  const mini = (on) => `whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs transition ${on ? 'border-accent/60 bg-accent/10 font-semibold text-accent' : 'border-white/10 text-zinc-400 hover:text-white'}`
   const tools = (<>
           <div className="relative flex-1 sm:w-64">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
@@ -57,10 +58,15 @@ export default function Shop() {
         <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mt-0">
         {tabs.map((c) => <button key={c.id} onClick={() => upd('cat', c.id === 'all' ? '' : c.id)} className={chip(cat === c.id)}>{c.label} <span className="opacity-60">{count(c.id)}</span></button>)}
         </div>
+        <div className="-mx-5 mt-2 flex items-center gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+          {PRICE_RANGES.map(([id, l]) => <button key={id} onClick={() => upd('price', price === id ? '' : id)} aria-pressed={price === id} className={mini(price === id)}>{l}</button>)}
+          <button onClick={() => upd('stock', inStock ? '' : '1')} aria-pressed={inStock} className={`${mini(inStock)} flex items-center gap-1`}><PackageCheck size={14} />Còn hàng</button>
+          {(price || inStock || q) && <button onClick={() => { const n = new URLSearchParams(sp); ['price', 'stock', 'q', 'page'].forEach((k) => n.delete(k)); setSp(n, { replace: true }) }} className="whitespace-nowrap px-2 text-xs text-accent hover:underline">Xóa lọc</button>}
+        </div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:mt-8 md:grid-cols-3 lg:grid-cols-4">{shown.map((p) => <ProductCard key={p.id} p={p} />)}</div>
       {!loaded && <p className="py-20 text-center text-zinc-500">Đang tải sản phẩm…</p>}
-      {loaded && list.length === 0 && <div className="py-20 text-center text-zinc-500"><p>Không tìm thấy sản phẩm phù hợp.</p>{(q || cat !== 'all') && <button onClick={() => setSp({}, { replace: true })} className="mt-3 text-sm text-accent hover:underline">Xem tất cả sản phẩm</button>}</div>}
+      {loaded && list.length === 0 && <div className="py-20 text-center text-zinc-500"><p>Không tìm thấy sản phẩm phù hợp.</p>{(q || cat !== 'all' || price || inStock) && <button onClick={() => setSp({}, { replace: true })} className="mt-3 text-sm text-accent hover:underline">Xem tất cả sản phẩm</button>}</div>}
       {pages > 1 && (
         <nav className="mt-10 flex items-center justify-center gap-1.5" aria-label="Phân trang">
           <button disabled={cur <= 1} onClick={() => upd('page', cur - 1)} className="h-10 rounded-xl border border-white/10 px-3 text-sm text-zinc-300 hover:text-white disabled:opacity-40">‹ Trước</button>

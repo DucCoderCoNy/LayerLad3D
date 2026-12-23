@@ -46,7 +46,7 @@ export default function Checkout() {
       .catch((x) => { setErr(x.message); setBusy(false) })
   }
   return (
-    <form onSubmit={submit} className="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-5">
+    <form onSubmit={submit} className="mx-auto grid max-w-site gap-10 px-5 py-12 md:grid-cols-5">
       <div className="space-y-4 md:col-span-3">
         <h1 className="font-display text-3xl font-bold text-white">Thanh toán</h1>
         <Field label="Họ và tên"><input required value={f.name} onChange={set('name')} className={inp} /></Field>

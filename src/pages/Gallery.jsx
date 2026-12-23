@@ -11,7 +11,7 @@ export default function Gallery() {
   const [items] = useStore('showcase'), [big, setBig] = useState(null)
   const list = items.filter((x) => x.active)
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12">
+    <div className="mx-auto max-w-site px-5 py-12">
       <h1 className="font-display text-4xl font-bold text-white">Sản phẩm đã làm</h1>
       <p className="mt-2 text-zinc-400">Một số món xưởng đã in và gửi tới khách.</p>
       {list.length === 0 && <p className="py-20 text-center text-zinc-500">Thư viện đang được cập nhật.</p>}

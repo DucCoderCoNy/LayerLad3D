@@ -11,12 +11,13 @@ export default {
       colors: {
         white: v('white'),
         paper: '#ffffff', // trắng thật ở mọi giao diện (nền ảnh QR…)
-        onaccent: '#0a0c0f', // chữ trên nền cam
+        onaccent: v('onaccent'), // chữ trên nền màu nhấn (đổi theo dịp lễ)
         zinc,
         ink: { 950: v('ink-950'), 900: v('ink-900'), 800: v('ink-800'), 700: v('ink-700') },
-        accent: { DEFAULT: '#ff6a13', soft: '#ff8c45' },
+        accent: { DEFAULT: v('accent'), soft: v('accent-soft') }, // cam thương hiệu; trang khách đổi màu theo dịp lễ (src/lib/season.js)
         neon: v('neon'),
       },
+      maxWidth: { site: '88rem' }, // độ rộng nội dung trang khách (~1400px)
       fontFamily: {
         display: ['"Space Grotesk"', '"Be Vietnam Pro"', 'sans-serif'],
         sans: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],

@@ -62,7 +62,7 @@ export default function ProductDetail() {
     [ShieldCheck, 'Hỗ trợ tận tình', 'Hỏi đáp nhanh qua Zalo / điện thoại'],
   ]
   return (
-    <div className="mx-auto max-w-6xl px-5 py-8 md:py-10">
+    <div className="mx-auto max-w-site px-5 py-8 md:py-10">
       <nav className="mb-6 flex flex-wrap items-center gap-1.5 text-sm text-zinc-500" aria-label="Đường dẫn">
         <Link to="/" className="hover:text-white">Trang chủ</Link><ChevronRight size={14} /><Link to="/shop" className="hover:text-white">Cửa hàng</Link>
         {cat && <><ChevronRight size={14} /><Link to={`/shop?cat=${cat.id}`} className="hover:text-white">{cat.label}</Link></>}

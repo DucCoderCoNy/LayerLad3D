@@ -9,7 +9,7 @@ export default function Wishlist() {
   const { ids } = useWish(), [products] = useStore('products'), loaded = useLoaded()
   const list = ids.map((id) => products.find((p) => p.id === id && p.active)).filter(Boolean)
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12">
+    <div className="mx-auto max-w-site px-5 py-12">
       <h1 className="font-display text-4xl font-bold text-white">Yêu thích</h1>
       <p className="mt-2 text-zinc-400">Danh sách này lưu trên thiết bị của bạn.</p>
       <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{list.map((p) => <ProductCard key={p.id} p={p} />)}</div>

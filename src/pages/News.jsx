@@ -23,7 +23,7 @@ export default function News() {
   const [posts] = useStore('posts'), [cat, setCat] = useState('all'), loaded = useLoaded()
   const list = posts.filter((p) => p.published && (cat === 'all' || p.category === cat)).sort((a, b) => b.createdAt - a.createdAt)
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12">
+    <div className="mx-auto max-w-site px-5 py-12">
       <h1 className="font-display text-4xl font-bold text-white">Tin tức & kiến thức</h1>
       <div className="mt-6 flex flex-wrap gap-2">{[{ id: 'all', label: 'Tất cả' }, ...POST_CATS].map((c) => (
         <button key={c.id} onClick={() => setCat(c.id)} className={`rounded-full px-4 py-2 text-sm ${cat === c.id ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{c.label}</button>))}</div>

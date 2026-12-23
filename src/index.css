@@ -7,6 +7,8 @@
   color-scheme: dark;
   --ink-950: 10 12 15; --ink-900: 16 19 24; --ink-800: 23 27 34; --ink-700: 36 42 52;
   --white: 255 255 255; --neon: 46 230 197;
+  /* Màu nhấn (cam thương hiệu) – trang khách đổi tạm theo dịp lễ */
+  --accent: 255 106 19; --accent-soft: 255 140 69; --onaccent: 10 12 15; --accent-ink: 224 86 10;
   --zinc-50: 250 250 250; --zinc-100: 244 244 245; --zinc-200: 228 228 231; --zinc-300: 212 212 216; --zinc-400: 161 161 170;
   --zinc-500: 113 113 122; --zinc-600: 82 82 91; --zinc-700: 63 63 70; --zinc-800: 39 39 42; --zinc-900: 24 24 27; --zinc-950: 9 9 11;
 }
@@ -33,8 +35,7 @@ html.light :is(.text-orange-200, .text-orange-300, .text-orange-400) { color: #c
 html.light :is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-green-300, .text-green-400, .text-lime-300, .text-lime-400) { color: #047857; }
 html.light :is(.text-teal-300, .text-teal-400, .text-cyan-300, .text-cyan-400) { color: #0f766e; }
 html.light :is(.text-red-200, .text-red-300, .text-red-400, .text-rose-300, .text-rose-400) { color: #b91c1c; }
-html.light .text-accent { color: #e0560a; }
-html.light .text-accent-soft { color: #c2410c; }
+html.light :is(.text-accent, .text-accent-soft) { color: rgb(var(--accent-ink)); }
 html.light .shadow-xl, html.light .shadow-2xl { --tw-shadow-color: rgb(15 23 42 / .12); }
 
 /* Hoạ tiết "lớp in" FDM: các vạch ngang mô phỏng layer line */
@@ -45,4 +46,22 @@ html.light .shadow-xl, html.light .shadow-2xl { --tw-shadow-color: rgb(15 23 42 
   .layers-dark {
     background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 1px, transparent 1px 5px);
   }
+}
+
+/* Hiện dần khi cuộn tới (components/Reveal.jsx) */
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+
+/* Vật rơi theo dịp lễ (components/SeasonFx.jsx) */
+@keyframes ll3d-fall { from { transform: translate3d(0,-12vh,0) rotate(0deg); } to { transform: translate3d(var(--dx),112vh,0) rotate(var(--rot)); } }
+@keyframes ll3d-rise { from { transform: translate3d(0,112vh,0); } to { transform: translate3d(var(--dx),-12vh,0); } }
+.season-bit { position: absolute; top: 0; will-change: transform; animation: ll3d-fall linear infinite; }
+.season-bit.up { animation-name: ll3d-rise; }
+@keyframes ll3d-sway { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+.season-deco { animation: ll3d-sway 3s ease-in-out infinite; transform-origin: bottom center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .season-fall, .season-deco { animation: none; }
+  .season-fall { display: none; }
 }

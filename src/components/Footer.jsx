@@ -11,7 +11,7 @@ export default function Footer() {
   const h = 'mb-4 text-sm font-semibold uppercase tracking-wider text-white', a = 'transition hover:text-accent'
   return (
     <footer className="mt-20 border-t border-white/10 bg-ink-900">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+      <div className="mx-auto grid max-w-site gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
         <div>
           <Logo />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-zinc-400">{SITE.tagline} – làm cẩn thận từng lớp tại xưởng, giao hàng toàn quốc.</p>
@@ -42,7 +42,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-5 text-xs text-zinc-500">
+        <div className="mx-auto flex max-w-site flex-wrap items-center justify-between gap-2 px-5 py-5 text-xs text-zinc-500">
           <span>© {new Date().getFullYear()} {st.storeName}. Mọi quyền được bảo lưu.</span>
           <span className="flex gap-4"><Link to="/tin-tuc" className={a}>Tin tức</Link><Link to="/thu-vien" className={a}>Thư viện</Link></span>
         </div>

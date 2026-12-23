@@ -6,14 +6,16 @@ import { useCart } from '../context/CartContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useStore } from '../lib/store.js'
 import ThemeToggle from './ThemeToggle.jsx'
+import { SeasonDeco } from './SeasonFx.jsx'
 
-export function Logo() {
+export function Logo({ deco }) {
   const [st] = useStore('settings')
   return (
     <Link to="/" className="flex shrink-0 items-center gap-2 font-display text-lg font-bold text-white">
       {/* Biểu tượng 3 lớp xếp chồng */}
-      <span className="flex h-8 w-8 flex-col justify-center gap-[3px] rounded-lg bg-accent p-1.5">
+      <span className="relative flex h-8 w-8 flex-col justify-center gap-[3px] rounded-lg bg-accent p-1.5">
         <i className="h-[3px] rounded bg-onaccent" /><i className="h-[3px] rounded bg-onaccent" /><i className="h-[3px] rounded bg-onaccent" />
+        {deco && <SeasonDeco />}
       </span>
       {st.storeName}
     </Link>
@@ -44,8 +46,8 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-ink-950/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5">
-        <Logo />
+      <div className="mx-auto flex h-16 max-w-site items-center gap-4 px-5">
+        <Logo deco />
         <nav className="ml-2 hidden items-center lg:flex" aria-label="Menu chính">
           {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className={link}>{n.label}</NavLink>)}
         </nav>

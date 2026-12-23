@@ -1,0 +1,59 @@
+import { useEffect, useMemo } from 'react'
+import { useSeason } from '../lib/season.js'
+
+const VARS = ['--accent', '--accent-soft', '--onaccent', '--accent-ink']
+
+/** Cờ đỏ sao vàng (emoji cờ không hiện trên Windows nên vẽ bằng SVG) */
+export const Flag = ({ className = '' }) => (
+  <svg viewBox="0 0 30 20" className={className} aria-hidden="true"><rect width="30" height="20" rx="2" fill="#da251d" /><path fill="#ffcd00" d="M15 4.2l1.36 4.19h4.4l-3.56 2.59 1.36 4.18L15 12.57l-3.56 2.59 1.36-4.18-3.56-2.59h4.4z" /></svg>
+)
+
+/** Hình trang trí nhỏ cạnh logo theo dịp lễ */
+export function SeasonDeco() {
+  const ss = useSeason()
+  if (!ss?.fx.deco) return null
+  return (
+    <span className="season-deco pointer-events-none absolute -right-2 -top-2.5 select-none text-base leading-none drop-shadow" title={ss.s.name}>
+      {ss.s.deco === 'flag' ? <Flag className="h-3 w-[18px] rounded-sm" /> : ss.s.deco}
+    </span>
+  )
+}
+
+/** Hiệu ứng dịp lễ cho trang khách: đổi màu điểm nhấn + vật rơi nhẹ (không bắt chuột, không che chữ, tắt khi máy bật "giảm chuyển động") */
+export default function SeasonFx() {
+  const ss = useSeason(), s = ss?.s
+  // Đổi màu nhấn khi đang ở trang khách; rời sang Admin (Layout tháo ra) thì trả lại màu cam
+  useEffect(() => {
+    const root = document.documentElement
+    if (!s || !ss.fx.accent) return
+    VARS.forEach((k, i) => root.style.setProperty(k, s.accent[i]))
+    return () => VARS.forEach((k) => root.style.removeProperty(k))
+  }, [s, ss?.fx.accent])
+
+  const bits = useMemo(() => {
+    if (!s) return []
+    const n = typeof window !== 'undefined' && window.innerWidth < 640 ? 7 : 14
+    return Array.from({ length: n }, (_, i) => ({
+      ch: s.fall[i % s.fall.length],
+      left: `${(i * 97) % 100}%`,
+      size: 14 + ((i * 7) % 12),
+      dur: 11 + ((i * 5) % 9),
+      delay: -((i * 1.9) % 18),
+      dx: `${((i % 5) - 2) * 30}px`,
+      rot: `${(i % 2 ? 1 : -1) * (120 + i * 20)}deg`,
+    }))
+  }, [s])
+  if (!s || !ss.fx.fall) return null
+  return (
+    <div className="season-fall pointer-events-none fixed inset-0 z-30 overflow-hidden" aria-hidden="true">
+      {bits.map((b, i) => (
+        <span key={i} className={`season-bit select-none ${s.up ? 'up' : ''}`}
+          style={{ left: b.left, fontSize: b.size, opacity: 0.75, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, '--dx': b.dx, '--rot': s.up ? '0deg' : b.rot }}>
+          {s.deco === 'flag' && b.ch === '⭐' ? <Star size={b.size} /> : b.ch}
+        </span>))}
+    </div>
+  )
+}
+
+/** Sao vàng 5 cánh (dịp 30/4, 2/9) – vẽ SVG để đều màu trên mọi máy */
+const Star = ({ size }) => <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true"><path fill="#ffcd00" d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.2 2.8 1-5.9L1.5 7.7l5.9-.8z" /></svg>

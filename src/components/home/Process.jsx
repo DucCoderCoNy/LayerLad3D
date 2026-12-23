@@ -12,12 +12,12 @@ export default function Process() {
     [Headphones, 'Hỗ trợ nhanh', 'Tư vấn qua Zalo và điện thoại'],
   ]
   return (
-    <section className="mx-auto max-w-6xl px-5 pt-10">
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 lg:grid-cols-4">
+    <section className="relative z-10 mx-auto -mt-8 max-w-site px-5">
+      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 shadow-xl shadow-black/20 lg:grid-cols-4">
         {items.map(([I, t, d]) => (
-          <li key={t} className="flex items-start gap-3 bg-ink-900 p-5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><I size={20} /></span>
-            <div><p className="text-sm font-semibold text-white">{t}</p><p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{d}</p></div>
+          <li key={t} className="flex items-start gap-3 bg-ink-800 p-5 md:p-6">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent"><I size={22} /></span>
+            <div><p className="font-semibold text-white">{t}</p><p className="mt-0.5 text-sm leading-relaxed text-zinc-500">{d}</p></div>
           </li>))}
       </ul>
     </section>

@@ -14,6 +14,7 @@ import { TEMPLATE_DEFS, TEMPLATE_VARS, fillTemplate, templateVars } from '../../
 import { useAuth } from '../../context/AuthContext.jsx'
 import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 import { formatVND } from '../../data/products.js'
+import SeasonSettings from './SeasonSettings.jsx'
 
 const TABS = [['shop', 'Cửa hàng'], ['pay', 'Thanh toán & giao hàng'], ['price', 'Giá in'], ['notice', 'Thông báo & mở bán'], ['rules', 'Quy tắc & cảnh báo'], ['msg', 'Tin nhắn mẫu'], ['account', 'Tài khoản & dữ liệu']]
 
@@ -52,6 +53,7 @@ export default function AdminSettings() {
     for (const [g, o] of [['materialMult', f.materialMult || {}], ['layerMult', f.layerMult || {}]]) for (const [k, v] of Object.entries(o)) if (!(Number(v) > 0 && Number(v) <= 10)) add('price', `Hệ số ${g === 'layerMult' ? 'layer ' + k : k} phải trong khoảng 0–10`)
     if (f.announceLink && !(f.announceLink.startsWith('/') || isUrl(f.announceLink))) add('notice', 'Link thông báo phải bắt đầu bằng https:// hoặc /')
     if (f.announceOn && !f.announceText?.trim()) add('notice', 'Đã bật thanh thông báo nhưng chưa nhập nội dung')
+    for (const [id, d] of Object.entries(f.season?.dates || {})) if (!!d.from !== !!d.to) add('notice', `Dịp lễ "${id}": cần nhập đủ cả ngày bắt đầu và ngày kết thúc`)
     for (const [k, l] of [['bankHours', 'Nhắc chuyển khoản'], ['shippingDays', 'Đơn đang giao quá'], ['lapsedDays', 'Khách lâu chưa mua'], ['lowStock', 'Sản phẩm sắp hết']]) { const v = f.rules?.[k]; if (v != null && v !== '' && !(Number.isInteger(+v) && +v >= 1 && +v <= 3650)) add('rules', `"${l}" phải là số nguyên từ 1 đến 3650`) }
     return e
   }
@@ -166,6 +168,7 @@ export default function AdminSettings() {
             </div>
             {f.announceText && <div className={`rounded-lg px-4 py-2 text-center text-sm font-medium ${{ info: 'bg-sky-600 text-paper', promo: 'bg-accent text-onaccent', warn: 'bg-red-600 text-paper' }[f.announceTone || 'info']}`}>{f.announceText}{f.announceLink && <span className="ml-2 underline">Xem ngay →</span>}</div>}
           </Group>
+          <SeasonSettings value={f.season || {}} onChange={(v) => set('season', v)} />
         </div>)}
 
       {tab === 'rules' && (

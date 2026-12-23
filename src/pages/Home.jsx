@@ -3,6 +3,7 @@ import FeaturedProducts, { Categories } from '../components/home/FeaturedProduct
 import { ContactCta, LatestPosts, Reviews } from '../components/home/Extras.jsx'
 import Process from '../components/home/Process.jsx'
 import { useTitle } from '../lib/seo.js'
+import Reveal from '../components/Reveal.jsx'
 
 export default function Home() {
   useTitle()
@@ -10,12 +11,11 @@ export default function Home() {
     <>
       <Hero />
       <Process />
-      <Categories />
-      <FeaturedProducts />
-      <Reviews />
-      <LatestPosts />
-      <ContactCta />
-      <div className="pb-4" />
+      <Reveal><Categories /></Reveal>
+      <Reveal><FeaturedProducts /></Reveal>
+      <Reveal><Reviews /></Reveal>
+      <Reveal><LatestPosts /></Reveal>
+      <Reveal><ContactCta /></Reveal>
     </>
   )
 }

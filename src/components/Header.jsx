@@ -21,38 +21,38 @@ export function Logo() {
 }
 
 /** Ô tìm sản phẩm: gõ rồi Enter → sang Cửa hàng với từ khóa */
-function SearchBox({ onDone, className = '' }) {
+function SearchBox({ onDone, className = '', auto }) {
   const nav = useNavigate(), [q, setQ] = useState('')
   const go = (e) => { e.preventDefault(); nav(q.trim() ? `/shop?q=${encodeURIComponent(q.trim())}` : '/shop'); setQ(''); onDone?.() }
   return (
     <form onSubmit={go} role="search" className={`relative ${className}`}>
       <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm"
+      <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus={auto} placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm"
         className="h-10 w-full rounded-full border border-white/10 bg-white/5 pl-9 pr-4 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-accent" />
     </form>
   )
 }
 
 export default function Header() {
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState(false), [find, setFind] = useState(false)
   const { count, setOpen } = useCart()
   const { user } = useAuth()
   const { pathname } = useLocation()
-  useEffect(() => setMenu(false), [pathname])
-  const link = ({ isActive }) => `relative px-3 py-2 text-sm font-medium transition ${isActive ? 'text-white after:absolute after:inset-x-3 after:-bottom-[13px] after:h-0.5 after:rounded after:bg-accent' : 'text-zinc-400 hover:text-white'}`
+  useEffect(() => { setMenu(false); setFind(false) }, [pathname])
+  const link = ({ isActive }) => `relative whitespace-nowrap px-3 py-2 text-sm font-medium transition ${isActive ? 'text-white after:absolute after:inset-x-3 after:-bottom-[13px] after:h-0.5 after:rounded after:bg-accent' : 'text-zinc-400 hover:text-white'}`
   const icon = 'relative grid h-10 w-10 place-items-center rounded-full text-zinc-300 transition hover:bg-white/10 hover:text-white'
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-ink-950/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5">
         <Logo />
-        <nav className="ml-4 hidden items-center lg:flex" aria-label="Menu chính">
+        <nav className="ml-2 hidden items-center lg:flex" aria-label="Menu chính">
           {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className={link}>{n.label}</NavLink>)}
         </nav>
-        <div className="ml-auto flex items-center gap-1">
-          <SearchBox className="mr-2 hidden w-56 xl:block" />
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <button onClick={() => setFind(!find)} aria-label="Tìm sản phẩm" aria-expanded={find} title="Tìm sản phẩm" className={`${icon} hidden lg:grid ${find ? 'bg-white/10 text-white' : ''}`}>{find ? <X size={20} /> : <Search size={20} />}</button>
           <ThemeToggle className="!h-10 !w-10 justify-center !rounded-full" />
-          {(user?.role === 'admin' || user?.role === 'staff') && <Link to="/admin" className="ml-1 hidden rounded-full bg-accent/15 px-3 py-1.5 text-sm font-medium text-accent hover:bg-accent/25 sm:block">Quản trị</Link>}
+          {(user?.role === 'admin' || user?.role === 'staff') && <Link to="/admin" className="ml-1 hidden whitespace-nowrap rounded-full bg-accent/15 px-3 py-1.5 text-sm font-medium text-accent hover:bg-accent/25 sm:block">Quản trị</Link>}
           <Link to={user ? '/account' : '/login'} aria-label={user ? 'Tài khoản' : 'Đăng nhập'} title={user ? user.name : 'Đăng nhập'} className={icon}><User size={20} /></Link>
           <button onClick={() => setOpen(true)} aria-label={`Giỏ hàng (${count} món)`} className={icon}>
             <ShoppingBag size={20} />
@@ -61,6 +61,11 @@ export default function Header() {
           <button onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu} className={`${icon} lg:hidden`}>{menu ? <X size={21} /> : <Menu size={21} />}</button>
         </div>
       </div>
+      {find && (
+        <div className="hidden border-t border-white/10 bg-ink-950/95 py-3 lg:block">
+          <SearchBox auto className="mx-auto max-w-2xl px-5" onDone={() => setFind(false)} />
+        </div>
+      )}
       {menu && (
         <div className="border-t border-white/10 bg-ink-950 px-5 pb-4 pt-3 lg:hidden">
           <SearchBox className="mb-2" onDone={() => setMenu(false)} />

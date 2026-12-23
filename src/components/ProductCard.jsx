@@ -15,10 +15,11 @@ export default function ProductCard({ p }) {
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:-translate-y-0.5 hover:border-white/20 hover:shadow-xl hover:shadow-black/20">
       <Link to={productPath(p)} className="relative block aspect-square overflow-hidden bg-ink-900">
-        <Thumb p={{ ...p, image: imgs[0] }} className="h-full w-full transition duration-500 group-hover:scale-[1.03]" />
+        <Thumb p={{ ...p, image: imgs[0] }} className={`h-full w-full transition duration-500 group-hover:scale-[1.03] ${out ? 'opacity-50 grayscale' : ''}`} />
         {imgs[1] && <img src={imgs[1]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100" />}
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
           {p.hot && !out && <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-onaccent">Bán chạy</span>}
+          {!out && p.stock <= 5 && <span className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-paper">Còn {p.stock}</span>}
           {out && <span className="rounded-full bg-ink-950/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">Hết hàng</span>}
         </div>
       </Link>

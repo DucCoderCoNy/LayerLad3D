@@ -12,7 +12,7 @@ export default function Process() {
     [Headphones, 'Hỗ trợ nhanh', 'Tư vấn qua Zalo và điện thoại'],
   ]
   return (
-    <section className="mx-auto max-w-6xl px-5">
+    <section className="mx-auto max-w-6xl px-5 pt-10">
       <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 lg:grid-cols-4">
         {items.map(([I, t, d]) => (
           <li key={t} className="flex items-start gap-3 bg-ink-900 p-5">

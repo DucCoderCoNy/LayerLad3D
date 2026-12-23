@@ -14,7 +14,7 @@ if (!site) {
   process.exit(0)
 }
 
-const pages = ['/', '/shop', '/custom', '/thiet-ke', '/thiet-ke/moc-khoa', '/thiet-ke/thoi-khoa-bieu', '/tin-tuc', '/thu-vien', '/faq', '/lien-he', '/tra-cuu', '/chinh-sach/doi-tra', '/chinh-sach/bao-hanh', '/chinh-sach/van-chuyen']
+const pages = ['/', '/shop', '/tin-tuc', '/thu-vien', '/faq', '/lien-he', '/tra-cuu', '/chinh-sach/doi-tra', '/chinh-sach/bao-hanh', '/chinh-sach/van-chuyen']
 const urls = pages.map((p) => ({ loc: p, pri: p === '/' ? '1.0' : '0.7' }))
 
 async function rows(collection) {

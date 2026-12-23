@@ -1,16 +1,25 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Star } from 'lucide-react'
+import { formatVND } from '../../data/products.js'
 import { useStore } from '../../lib/store.js'
-import { imagesOf } from '../../lib/product.js'
+import { hasManyPrices, imagesOf, minPrice } from '../../lib/product.js'
 import { productPath } from '../../lib/seo.js'
 import { Thumb } from '../ui.jsx'
 
 /** Phần đầu trang chủ: lời giới thiệu ngắn + lưới ảnh sản phẩm thật (ưu tiên sản phẩm nổi bật có ảnh) */
 export default function Hero() {
-  const [products] = useStore('products'), [st] = useStore('settings')
+  const [products] = useStore('products'), [st] = useStore('settings'), [colors] = useStore('colors'), [reviews] = useStore('showcase')
   const live = products.filter((p) => p.active)
   const pics = [...live.filter((p) => p.hot), ...live.filter((p) => !p.hot)].filter((p) => imagesOf(p).length).slice(0, 4)
   const show = pics.length >= 3 ? pics : live.slice(0, 4)
+  // Số liệu thật lấy từ dữ liệu cửa hàng (không bịa): số mẫu đang bán, số màu nhựa, điểm đánh giá trung bình
+  const rated = reviews.filter((x) => x.active && x.rating), avg = rated.length ? rated.reduce((s, x) => s + +x.rating, 0) / rated.length : 0
+  const nColors = colors.filter((c) => c.active !== false).length
+  const stats = [
+    live.length > 0 && [live.length, 'mẫu sản phẩm'],
+    nColors > 1 && [nColors, 'màu nhựa để chọn'],
+    rated.length > 0 && [<span key="r" className="inline-flex items-center gap-1">{avg.toFixed(1)}<Star size={18} className="text-accent" fill="currentColor" /></span>, `${rated.length} đánh giá`],
+  ].filter(Boolean)
   return (
     <section className="relative overflow-hidden border-b border-white/10">
       <div className="layers absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
@@ -26,13 +35,20 @@ export default function Hero() {
             <Link to="/shop" className="inline-flex items-center gap-2 rounded-xl bg-accent px-6 py-3 font-semibold text-onaccent transition hover:bg-accent-soft">Mua sắm ngay <ArrowRight size={18} /></Link>
             <Link to="/tra-cuu" className="rounded-xl border border-white/15 px-6 py-3 font-semibold text-white transition hover:border-white/40">Tra cứu đơn hàng</Link>
           </div>
+          {stats.length > 0 && (
+            <dl className="mt-10 flex flex-wrap gap-x-8 gap-y-4 border-t border-white/10 pt-6">
+              {stats.map(([v, l]) => <div key={l}><dt className="sr-only">{l}</dt><dd className="font-display text-2xl font-bold text-white">{v}</dd><dd className="text-xs text-zinc-500">{l}</dd></div>)}
+            </dl>)}
         </div>
         {show.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {show.map((p, i) => (
               <Link key={p.id} to={productPath(p)} className={`group relative overflow-hidden rounded-2xl border border-white/10 bg-ink-800 ${i % 2 ? 'translate-y-6' : ''}`}>
                 <Thumb p={{ ...p, image: imagesOf(p)[0] }} className="aspect-square w-full transition duration-500 group-hover:scale-105" />
-                <span className="absolute inset-x-2 bottom-2 truncate rounded-lg bg-ink-950/75 px-2.5 py-1.5 text-xs font-medium text-white backdrop-blur">{p.name}</span>
+                <span className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-lg bg-ink-950/80 px-2.5 py-1.5 text-xs backdrop-blur">
+                  <span className="truncate font-medium text-white">{p.name}</span>
+                  <span className="shrink-0 font-semibold text-accent">{hasManyPrices(p) ? 'Từ ' : ''}{formatVND(minPrice(p))}</span>
+                </span>
               </Link>))}
           </div>)}
       </div>

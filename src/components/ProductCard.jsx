@@ -6,10 +6,12 @@ import { useCart } from '../context/CartContext.jsx'
 import { productPath } from '../lib/seo.js'
 import { colorsOf, hasManyPrices, imagesOf, minPrice, needsChoice } from '../lib/product.js'
 import { Thumb } from './ui.jsx'
+import { useSeason } from '../lib/season.js'
 
 /** Thẻ sản phẩm: ảnh vuông (rê chuột hiện ảnh thứ 2), danh mục, tên, giá. Sản phẩm cần chọn phân loại / màu → nút đưa vào trang chi tiết */
 export default function ProductCard({ p }) {
   const { addItem } = useCart(), [cats] = useStore('categories'), [colors] = useStore('colors'), nav = useNavigate()
+  const ss = useSeason(), tag = ss?.fx.accent && ss.s.tag
   const imgs = imagesOf(p), out = p.stock <= 0, choose = needsChoice(p, colors), cs = colorsOf(p, colors)
   const add = () => (choose ? nav(productPath(p)) : addItem(p, cs[0]?.name || 'Trắng'))
   return (
@@ -18,7 +20,7 @@ export default function ProductCard({ p }) {
         <Thumb p={{ ...p, image: imgs[0] }} className={`h-full w-full transition duration-500 group-hover:scale-[1.03] ${out ? 'opacity-50 grayscale' : ''}`} />
         {imgs[1] && <img src={imgs[1]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100" />}
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
-          {p.hot && !out && <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-onaccent">Bán chạy</span>}
+          {p.hot && !out && <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-onaccent shadow-md shadow-accent/30">{tag ? `${ss.s.deco === 'flag' ? '★' : ss.s.deco} ${tag}` : 'Bán chạy'}</span>}
           {!out && p.stock <= 5 && <span className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-paper">Còn {p.stock}</span>}
           {out && <span className="rounded-full bg-ink-950/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">Hết hàng</span>}
         </div>

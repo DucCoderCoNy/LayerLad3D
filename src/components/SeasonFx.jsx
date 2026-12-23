@@ -34,23 +34,29 @@ export default function SeasonFx() {
 
   const bits = useMemo(() => {
     if (!s) return []
-    const n = typeof window !== 'undefined' && window.innerWidth < 640 ? 7 : 14
-    return Array.from({ length: n }, (_, i) => ({
-      ch: s.fall[i % s.fall.length],
-      left: `${(i * 97) % 100}%`,
-      size: 14 + ((i * 7) % 12),
-      dur: 11 + ((i * 5) % 9),
-      delay: -((i * 1.9) % 18),
-      dx: `${((i % 5) - 2) * 30}px`,
-      rot: `${(i % 2 ? 1 : -1) * (120 + i * 20)}deg`,
-    }))
+    const n = typeof window !== 'undefined' && window.innerWidth < 640 ? 8 : 15
+    // 3 lớp: xa (nhỏ, mờ, chậm) · giữa · gần (to, rõ, nhanh hơn) → có chiều sâu mà vẫn thưa
+    return Array.from({ length: n }, (_, i) => {
+      const layer = i % 3
+      return {
+        ch: s.fall[i % s.fall.length],
+        left: `${(i * 97 + layer * 13) % 100}%`,
+        size: [11, 15, 21][layer] + ((i * 7) % 5),
+        op: [0.38, 0.62, 0.85][layer],
+        blur: layer === 0 ? 'blur(1.2px)' : undefined,
+        dur: [20, 15, 11][layer] + ((i * 5) % 5),
+        delay: -((i * 1.9) % 20),
+        dx: `${((i % 5) - 2) * (20 + layer * 12)}px`,
+        rot: `${(i % 2 ? 1 : -1) * (120 + i * 20)}deg`,
+      }
+    })
   }, [s])
   if (!s || !ss.fx.fall) return null
   return (
     <div className="season-fall pointer-events-none fixed inset-0 z-30 overflow-hidden" aria-hidden="true">
       {bits.map((b, i) => (
         <span key={i} className={`season-bit select-none ${s.up ? 'up' : ''}`}
-          style={{ left: b.left, fontSize: b.size, opacity: 0.75, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, '--dx': b.dx, '--rot': s.up ? '0deg' : b.rot }}>
+          style={{ left: b.left, fontSize: b.size, opacity: b.op, filter: b.blur, animationDuration: `${b.dur}s`, animationDelay: `${b.delay}s`, '--dx': b.dx, '--rot': s.up ? '0deg' : b.rot }}>
           {s.deco === 'flag' && b.ch === '⭐' ? <Star size={b.size} /> : b.ch}
         </span>))}
     </div>

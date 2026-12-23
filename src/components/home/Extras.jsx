@@ -1,6 +1,7 @@
 import { MessageCircle, Phone } from 'lucide-react'
 import { useStore } from '../../lib/store.js'
 import { SITE } from '../../data/site.js'
+import { FestiveCorner } from '../FestivalDecoration.jsx'
 import { SectionHead } from './FeaturedProducts.jsx'
 import { PostCard } from '../../pages/News.jsx'
 import { Stars } from '../../pages/Gallery.jsx'
@@ -37,6 +38,7 @@ export function ContactCta() {
     <section className="mx-auto max-w-site px-5 pt-16 md:pt-20">
       <div className="relative overflow-hidden rounded-3xl border border-accent/30 bg-gradient-to-br from-accent/15 via-ink-800 to-ink-800 p-8 shadow-xl shadow-black/10 md:p-12">
         <div className="layers absolute inset-0 opacity-60 [mask-image:linear-gradient(to_left,black,transparent_70%)]" />
+        <FestiveCorner className="-right-6 -top-12 hidden w-64 opacity-50 lg:block" />
         <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="max-w-lg">
             <h2 className="font-display text-2xl font-bold text-white md:text-3xl">Cần tư vấn chọn mẫu, màu?</h2>

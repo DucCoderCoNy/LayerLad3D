@@ -97,7 +97,30 @@ html[data-festival="halloween"][data-fx-accent][data-mode="light"] { --accent: 2
 @keyframes ll3d-sway { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
 .season-deco { animation: ll3d-sway 3s ease-in-out infinite; transform-origin: bottom center; }
 
+
+/* Chuyển động nhẹ của họa tiết lễ hội (components/FestivalDecoration.jsx) */
+@keyframes fd-sway { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.fd-sway { transform-box: fill-box; transform-origin: 50% 0; animation: fd-sway 4.8s ease-in-out infinite; }
+@keyframes fd-twinkle { 0%,100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.1); } }
+.fd-twinkle { transform-box: fill-box; transform-origin: center; animation: fd-twinkle 2.8s ease-in-out infinite; }
+@keyframes fd-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+.fd-bob { animation: fd-bob 5.5s ease-in-out infinite; }
+@keyframes fd-flap { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.55); } }
+.fd-flap { transform-box: fill-box; transform-origin: center; animation: fd-flap .55s ease-in-out infinite; }
+@keyframes fd-glow { 0%,100% { opacity: .82; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+.fd-glow { animation: fd-glow 6s ease-in-out infinite; }
+@keyframes fd-drift { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(50px,-24px) scale(1.18); } }
+.fd-drift { animation: fd-drift 16s ease-in-out infinite; }
+/* Pháo hoa: mỗi chùm nổ ~1.5s rồi nghỉ, các chùm lệch giờ nhau */
+@keyframes fd-burst { 0% { transform: rotate(var(--a)) translateX(0) scale(1); opacity: 0; } 3% { opacity: 1; } 24% { opacity: .85; } 30% { transform: rotate(var(--a)) translateX(var(--r)) scale(.35); opacity: 0; } 100% { transform: rotate(var(--a)) translateX(var(--r)) scale(.35); opacity: 0; } }
+.fd-spark { position: absolute; left: 0; top: 0; width: 6px; height: 6px; margin: -3px; border-radius: 9999px; background: currentColor; box-shadow: 0 0 8px 1px currentColor; animation: fd-burst 5.6s cubic-bezier(.12,.7,.3,1) infinite; }
+/* Dây đèn nháy dưới đầu trang */
+@keyframes fd-blink { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+.fd-bulb { animation: fd-blink 1.8s ease-in-out infinite; box-shadow: 0 0 8px 1px currentColor; }
+
 @media (prefers-reduced-motion: reduce) {
+  .fd-sway, .fd-twinkle, .fd-bob, .fd-flap, .fd-glow, .fd-drift, .fd-bulb { animation: none; }
+  .fd-spark { display: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .season-fall, .season-deco { animation: none; }
   .season-fall { display: none; }

@@ -5,7 +5,8 @@ import { useStore } from '../../lib/store.js'
 import { hasManyPrices, imagesOf, minPrice } from '../../lib/product.js'
 import { productPath } from '../../lib/seo.js'
 import { Thumb } from '../ui.jsx'
-import { useSeason } from '../../lib/season.js'
+import { countdown, useSeason } from '../../lib/season.js'
+import { HeroSky } from '../FestivalDecoration.jsx'
 import { Flag } from '../SeasonFx.jsx'
 
 /** Phần đầu trang chủ: lời giới thiệu ngắn + lưới ảnh sản phẩm thật (ưu tiên sản phẩm nổi bật có ảnh) */
@@ -24,6 +25,7 @@ export default function Hero() {
   ].filter(Boolean)
   return (
     <section className="relative overflow-hidden border-b border-white/10">
+      <HeroSky />
       <div className="layers absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
       <div className="absolute -left-40 top-0 h-96 w-96 rounded-full bg-accent/15 blur-3xl" />
       <div className="relative mx-auto grid max-w-site items-center gap-12 px-5 py-14 md:grid-cols-2 md:py-24 lg:gap-16">
@@ -31,6 +33,7 @@ export default function Hero() {
           {ss?.fx.greet
             ? <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-sm font-semibold text-accent">{ss.s.deco === 'flag' ? <Flag className="h-3.5 w-5 rounded-sm" /> : <span className="text-base leading-none">{ss.s.deco}</span>}{ss.greet}</p>
             : <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300"><span className="h-1.5 w-1.5 rounded-full bg-accent" />In 3D tại xưởng · Nhựa PLA & PETG</p>}
+          {ss?.fx.count && countdown(ss.s) && <p className="mt-3 flex items-center gap-2 text-sm font-medium text-zinc-300"><span className="relative flex h-2 w-2"><span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-70" /><span className="relative h-2 w-2 rounded-full bg-accent" /></span>{countdown(ss.s)}</p>}
           <h1 className="mt-5 font-display text-4xl font-bold leading-[1.1] text-white sm:text-5xl lg:text-6xl xl:text-7xl">
             Đồ dùng & quà tặng <span className="text-accent">in 3D</span> cho mỗi ngày.
           </h1>

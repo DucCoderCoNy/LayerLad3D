@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useStore } from '../lib/store.js'
 import ThemeToggle from './ThemeToggle.jsx'
 import { SeasonDeco } from './SeasonFx.jsx'
+import { FestiveLights } from './FestivalDecoration.jsx'
 
 export function Logo({ deco }) {
   const [st] = useStore('settings')
@@ -63,6 +64,7 @@ export default function Header() {
           <button onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu} className={`${icon} lg:hidden`}>{menu ? <X size={21} /> : <Menu size={21} />}</button>
         </div>
       </div>
+      <FestiveLights />
       {find && (
         <div className="hidden border-t border-white/10 bg-ink-950/95 py-3 lg:block">
           <SearchBox auto className="mx-auto max-w-2xl px-5" onDone={() => setFind(false)} />

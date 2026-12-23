@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router-dom'
-import { useSeason } from '../lib/season.js'
+import { countdown, useSeason } from '../lib/season.js'
 
 /* Họa tiết góc màn hình theo dịp lễ (trang khách) – vẽ bằng SVG, rất nhẹ, không bắt chuột.
    Chỉ hiện ở đầu TRANG CHỦ (các trang khác có tiêu đề, bộ lọc sát góc nên dễ rối), nằm sau nội dung, cuộn đi theo trang.
@@ -8,7 +8,7 @@ import { useSeason } from '../lib/season.js'
 const GOLD = '#d4a017', rad = (a) => (a * Math.PI) / 180
 
 // ---------- Các mảnh vẽ dùng chung ----------
-const Sparkle = ({ x, y, s = 1, c = GOLD, o = 0.9 }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0-9 1.8-1.8 9 0 1.8 1.8 0 9-1.8 1.8-9 0-1.8-1.8z" fill={c} opacity={o} />
+const Sparkle = ({ x, y, s = 1, c = GOLD, o = 0.9 }) => <g className="fd-twinkle" style={{ animationDelay: `${-((x + y) % 7) * 0.45}s` }}><path transform={`translate(${x} ${y}) scale(${s})`} d="M0-9 1.8-1.8 9 0 1.8 1.8 0 9-1.8 1.8-9 0-1.8-1.8z" fill={c} opacity={o} /></g>
 
 const Flower = ({ x, y, r = 7, c = '#facc15', core = '#b45309' }) => (
   <g transform={`translate(${x} ${y})`}>
@@ -19,7 +19,7 @@ const Flower = ({ x, y, r = 7, c = '#facc15', core = '#b45309' }) => (
 
 /** Đèn lồng treo: dây từ (x, top) dài len rồi tới thân đèn */
 const Lantern = ({ x, top = 0, len = 40, s = 1, c = '#dc2626', glow = '#fde047' }) => (
-  <g>
+  <g className="fd-sway" style={{ animationDelay: `${-(x % 5)}s`, animationDuration: `${4 + (x % 3)}s` }}>
     <line x1={x} y1={top} x2={x} y2={top + len} stroke="#92400e" strokeWidth="1.2" opacity=".75" />
     <g transform={`translate(${x} ${top + len}) scale(${s})`}>
       <ellipse cx="0" cy="25" rx="30" ry="26" fill={glow} opacity=".18" />
@@ -36,10 +36,10 @@ const Lantern = ({ x, top = 0, len = 40, s = 1, c = '#dc2626', glow = '#fde047' 
 
 /** Mây cát tường (nét cong) */
 const Cloud = ({ x, y, s = 1, c = GOLD, o = 0.55 }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" opacity={o}>
+  <g className="fd-bob" style={{ animationDuration: '9s' }}><g transform={`translate(${x} ${y}) scale(${s})`} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" opacity={o}>
     <path d="M-38 10h76M-30 10a12 12 0 0 1 4-20 15 15 0 0 1 28-6 13 13 0 0 1 24 8 10 10 0 0 1 8 18" />
     <path d="M-12 -2a6 6 0 1 1 8 4M14 0a5 5 0 1 0-6-4" />
-  </g>
+  </g></g>
 )
 
 /** Cành cây cong + hoa */
@@ -63,7 +63,7 @@ function Pine({ x1, y1, cx, cy, x2, y2, w = 1 }) {
   return <g><path d={`M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`} fill="none" stroke="#3f2a1d" strokeWidth="3" />{pts}</g>
 }
 const Bauble = ({ x, y, len, r = 9, c = '#dc2626' }) => (
-  <g><line x1={x} y1={y} x2={x} y2={y + len} stroke={GOLD} strokeWidth="1" /><rect x={x - 3} y={y + len - 2} width="6" height="4" fill={GOLD} />
+  <g className="fd-sway" style={{ animationDelay: `${-(x % 4)}s`, animationDuration: `${3.5 + (x % 3)}s` }}><line x1={x} y1={y} x2={x} y2={y + len} stroke={GOLD} strokeWidth="1" /><rect x={x - 3} y={y + len - 2} width="6" height="4" fill={GOLD} />
     <circle cx={x} cy={y + len + r} r={r} fill={c} /><circle cx={x - r * 0.35} cy={y + len + r * 0.6} r={r * 0.28} fill="#fff" opacity=".6" /></g>
 )
 
@@ -71,14 +71,14 @@ const Heart = ({ x, y, s = 1, c = '#ec4899' }) => <path transform={`translate(${
 
 /** Cờ đỏ sao vàng đuôi nheo treo dây */
 const Pennant = ({ x, y, s = 1 }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}><path d="M-11 0h22L0 30z" fill="#da251d" />
-    <path transform="translate(0 10) scale(.5)" d="M0-9 2.6-3.4 8.6-2.8 4.1 1.3 5.3 7.3 0 4.3-5.3 7.3-4.1 1.3-8.6-2.8-2.6-3.4z" fill="#ffcd00" /></g>
+  <g className="fd-sway" style={{ animationDelay: `${-(x % 6) * 0.4}s`, animationDuration: '2.6s' }}><g transform={`translate(${x} ${y}) scale(${s})`}><path d="M-11 0h22L0 30z" fill="#da251d" />
+    <path transform="translate(0 10) scale(.5)" d="M0-9 2.6-3.4 8.6-2.8 4.1 1.3 5.3 7.3 0 4.3-5.3 7.3-4.1 1.3-8.6-2.8-2.6-3.4z" fill="#ffcd00" /></g></g>
 )
 const Balloon = ({ x, y, c, s = 1 }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}><path d="M0 34c-4 14 6 26-2 44" fill="none" stroke="#94a3b8" strokeWidth="1" />
-    <ellipse cx="0" cy="0" rx="20" ry="25" fill={c} /><path d="M-3 24h6l-3 6z" fill={c} /><ellipse cx="-7" cy="-9" rx="5" ry="8" fill="#fff" opacity=".4" /></g>
+  <g className="fd-bob" style={{ animationDelay: `${-(x % 5)}s` }}><g transform={`translate(${x} ${y}) scale(${s})`}><path d="M0 34c-4 14 6 26-2 44" fill="none" stroke="#94a3b8" strokeWidth="1" />
+    <ellipse cx="0" cy="0" rx="20" ry="25" fill={c} /><path d="M-3 24h6l-3 6z" fill={c} /><ellipse cx="-7" cy="-9" rx="5" ry="8" fill="#fff" opacity=".4" /></g></g>
 )
-const Bat = ({ x, y, s = 1 }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 0c-4-6-10-8-16-6 3 2 4 5 3 8-4-3-9-3-13 0 6 1 10 5 12 10 3-4 8-6 14-4 6-2 11 0 14 4 2-5 6-9 12-10-4-3-9-3-13 0-1-3 0-6 3-8-6-2-12 0-16 6z" fill="#1e1030" stroke="#7e22ce" strokeWidth=".8" />
+const Bat = ({ x, y, s = 1 }) => <g className="fd-bob" style={{ animationDelay: `${-(x % 4)}s`, animationDuration: '3.5s' }}><g className="fd-flap" style={{ animationDelay: `${-(x % 3) * 0.2}s` }}><path transform={`translate(${x} ${y}) scale(${s})`} d="M0 0c-4-6-10-8-16-6 3 2 4 5 3 8-4-3-9-3-13 0 6 1 10 5 12 10 3-4 8-6 14-4 6-2 11 0 14 4 2-5 6-9 12-10-4-3-9-3-13 0-1-3 0-6 3-8-6-2-12 0-16 6z" fill="#1e1030" stroke="#7e22ce" strokeWidth=".8" /></g></g>
 
 // ---------- Từng dịp: vẽ góc TRÁI trong khung 360×300 ----------
 const tet = () => (<g>
@@ -111,7 +111,7 @@ const noel = () => (<g>
 const valentine = () => (<g>
   <path d="M-10 20Q170 100 370 24" fill="none" stroke="#f9a8d4" strokeWidth="1.4" opacity=".8" />
   {[[40, 36, 1.4], [100, 56, 1], [160, 66, 1.6], [220, 62, 1.1], [290, 46, 1.3]].map(([x, y, s], i) => (
-    <g key={i}><line x1={x} y1={y} x2={x} y2={y + 26 + i * 6} stroke="#f9a8d4" strokeWidth="1" /><Heart x={x} y={y + 24 + i * 6} s={s} c={i % 2 ? '#f43f5e' : '#ec4899'} /></g>))}
+    <g key={i} className="fd-sway" style={{ animationDelay: `${-i * 0.7}s` }}><line x1={x} y1={y} x2={x} y2={y + 26 + i * 6} stroke="#f9a8d4" strokeWidth="1" /><Heart x={x} y={y + 24 + i * 6} s={s} c={i % 2 ? '#f43f5e' : '#ec4899'} /></g>))}
   <Sparkle x={250} y={150} c="#fbcfe8" /><Sparkle x={330} y={110} s={0.8} c="#fbcfe8" />
 </g>)
 
@@ -140,7 +140,7 @@ const halloween = () => (<g>
     {[0, 22, 45, 68, 90].map((a) => <line key={a} x1="0" y1="0" x2={Math.cos(rad(a)) * 170} y2={Math.sin(rad(a)) * 170} />)}
     {[40, 80, 120, 160].map((r) => <path key={r} d={`M${r} 0 ${[22, 45, 68, 90].map((a) => `Q${Math.cos(rad(a - 11)) * r * 0.86} ${Math.sin(rad(a - 11)) * r * 0.86} ${Math.cos(rad(a)) * r} ${Math.sin(rad(a)) * r}`).join(' ')}`} />)}
   </g>
-  <line x1="210" y1="0" x2="210" y2="96" stroke="#a78bfa" strokeWidth="1" /><circle cx="210" cy="104" r="8" fill="#1e1030" stroke="#a78bfa" />
+  <g className="fd-bob" style={{ animationDuration: '7s' }}><line x1="210" y1="-20" x2="210" y2="96" stroke="#a78bfa" strokeWidth="1" /><circle cx="210" cy="104" r="8" fill="#1e1030" stroke="#a78bfa" /></g>
   <Bat x={280} y={60} s={1.3} /><Bat x={230} y={140} s={0.9} /><Bat x={320} y={170} s={0.7} />
 </g>)
 
@@ -155,11 +155,50 @@ export default function FestivalDecoration() {
   return (
     <div className="festival-deco pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] select-none overflow-hidden" aria-hidden="true">
       {MOON[ss.s.id] && (
-        <div className={`absolute left-[54%] top-[-80px] hidden h-60 w-60 rounded-full opacity-90 lg:block ${MOON[ss.s.id]}`}>
+        <div className={`fd-glow absolute left-[54%] top-[-80px] hidden h-60 w-60 rounded-full lg:block ${MOON[ss.s.id]}`}>
           <i className="absolute left-[30%] top-[55%] h-8 w-10 rounded-full bg-black/5" /><i className="absolute left-[58%] top-[40%] h-5 w-6 rounded-full bg-black/5" />
         </div>)}
       {svg('left-0')}
       {svg('right-0 -scale-x-100')}
+    </div>
+  )
+}
+
+/** Họa tiết dịp lễ nhỏ cho một khung (vd khung tư vấn cuối trang chủ) – góc phải, mờ nhẹ */
+export function FestiveCorner({ className = '' }) {
+  const ss = useSeason(), Draw = ss && CORNER[ss.s.id]
+  if (!Draw || !ss.fx.corner) return null
+  return <svg viewBox="0 0 360 300" className={`pointer-events-none absolute -scale-x-100 ${className}`} aria-hidden="true"><Draw /></svg>
+}
+
+/** Dây đèn nháy treo dưới đầu trang (mọi trang khách) – màu theo dịp, rất mảnh */
+export function FestiveLights() {
+  const ss = useSeason()
+  if (!ss?.fx.lights) return null
+  const n = typeof window !== 'undefined' && window.innerWidth < 640 ? 18 : 44, cols = ss.s.lights || ['#facc15']
+  const wave = Array.from({ length: n }, (_, i) => `Q${i * (400 / n)} ${i % 2 ? 2 : 12} ${(i + 0.5) * (400 / n)} 7`).join(' ')
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-full h-5 select-none overflow-hidden" aria-hidden="true">
+      <svg viewBox="0 0 400 14" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-3.5 w-full"><path d={`M0 7 ${wave}`} fill="none" stroke="rgb(var(--white) / .25)" strokeWidth="1" vectorEffect="non-scaling-stroke" /></svg>
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} className="fd-bulb absolute h-2 w-1.5 rounded-b-full rounded-t-sm" style={{ left: `calc(${((i + 0.5) / n) * 100}% - 3px)`, top: 6, color: cols[i % cols.length], background: cols[i % cols.length], animationDelay: `${-(i % 6) * 0.3}s` }} />))}
+    </div>
+  )
+}
+
+/** Nền đầu trang chủ: pháo hoa (Tết, 30/4, 2/9, đếm tới Năm mới) hoặc quầng sáng màu chủ đề trôi chậm */
+export function HeroSky() {
+  const ss = useSeason()
+  if (!ss?.fx.sky) return null
+  const s = ss.s, fw = s.sky === 'fw' || (s.id === 'noel' && /Năm mới|năm mới/.test(countdown(s) || '')), cols = s.lights || ['#facc15']
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      <div className="fd-drift absolute -left-24 top-10 h-80 w-80 rounded-full bg-accent/20 blur-3xl" />
+      <div className="fd-drift absolute right-[-6rem] top-1/3 h-96 w-96 rounded-full bg-neon/10 blur-3xl" style={{ animationDelay: '-7s' }} />
+      {fw && [[14, 22], [48, 12], [80, 26], [30, 58], [66, 50]].map(([x, y], k) => (
+        <span key={k} className="absolute opacity-80" style={{ left: `${x}%`, top: `${y}%` }}>
+          {Array.from({ length: 14 }, (_, i) => <i key={i} className="fd-spark" style={{ '--a': `${i * (360 / 14)}deg`, '--r': `${56 + (k % 3) * 16}px`, color: cols[(k + i) % cols.length], animationDelay: `${k * 1.1}s` }} />)}
+        </span>))}
     </div>
   )
 }

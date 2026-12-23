@@ -1,6 +1,6 @@
 // Hiệu ứng giao diện theo dịp lễ (Tết, Noel, 2/9, Trung thu…) cho trang khách.
 // Tự bật theo ngày; Admin → Cài đặt → "Thông báo & mở bán" có thể tắt, ép một dịp, đổi ngày, đổi lời chúc.
-// Lưu trong settings.season = { mode: 'auto' | 'off' | <id dịp>, fx: { bg, accent, corner, fall, greet, deco }, off: [id tắt], dates: { id: { from: 'MM-DD', to: 'MM-DD' } }, greet: { id: 'lời chúc' } }
+// Lưu trong settings.season = { mode: 'auto' | 'off' | <id dịp>, fx: { bg, accent, corner, lights, sky, fall, greet, count, deco }, off: [id tắt], dates: { id: { from: 'MM-DD', to: 'MM-DD' } }, greet: { id: 'lời chúc' } }
 import { useEffect, useState } from 'react'
 import { useStore } from './store.js'
 
@@ -13,23 +13,40 @@ const FLAG = 'flag' // cờ đỏ sao vàng vẽ bằng SVG (emoji cờ không h
 
 /** Danh sách dịp – thứ tự = ưu tiên khi trùng ngày. lunar: [bảng, số ngày trước, số ngày sau] */
 export const SEASONS = [
-  { id: 'tet', name: 'Tết Nguyên đán', lunar: [TET, 10, 7], greet: 'Chúc mừng năm mới', fall: ['🌼', '🌸', '🌼'], deco: '🧧' },
-  { id: 'valentine', name: 'Valentine 14/2', from: '02-10', to: '02-14', greet: 'Valentine ngọt ngào – chọn quà tặng người thương', fall: ['💗', '💕', '🌹'], deco: '💝' },
-  { id: 'pn83', name: 'Quốc tế Phụ nữ 8/3', from: '03-04', to: '03-08', greet: 'Chúc mừng ngày Quốc tế Phụ nữ 8/3', fall: ['🌷', '🌸', '💐'], deco: '🌷' },
-  { id: 'gp304', name: 'Giải phóng miền Nam 30/4', from: '04-25', to: '05-01', greet: 'Kỷ niệm ngày Giải phóng miền Nam, thống nhất đất nước 30/4', fall: ['⭐'], deco: FLAG },
-  { id: 'tn16', name: 'Quốc tế Thiếu nhi 1/6', from: '05-28', to: '06-01', greet: 'Chúc các bé ngày Quốc tế Thiếu nhi 1/6 thật vui', fall: ['🎈', '🍭', '🍬'], deco: '🎈', up: true },
-  { id: 'qk29', name: 'Quốc khánh 2/9', from: '08-28', to: '09-02', greet: 'Mừng Quốc khánh nước Cộng hòa Xã hội Chủ nghĩa Việt Nam 2/9', fall: ['⭐'], deco: FLAG },
-  { id: 'trungthu', name: 'Tết Trung thu', lunar: [THU, 10, 1], greet: 'Tết Trung Thu sum vầy', fall: ['🏮', '🏮', '🌕'], deco: '🏮', up: true },
-  { id: 'pn2010', name: 'Phụ nữ Việt Nam 20/10', from: '10-16', to: '10-20', greet: 'Chúc mừng ngày Phụ nữ Việt Nam 20/10', fall: ['🌹', '🌸', '💐'], deco: '🌹' },
-  { id: 'halloween', name: 'Halloween 31/10', from: '10-25', to: '10-31', greet: 'Happy Halloween – quà tặng ma mị cho mùa lễ hội', fall: ['🎃', '🦇', '👻'], deco: '🎃' },
-  { id: 'noel', name: 'Giáng sinh & năm mới', from: '12-15', to: '01-01', greet: 'Giáng sinh an lành & năm mới hạnh phúc', fall: ['❄️', '❄️', '⛄'], deco: '🎄' },
+  { id: 'tet', name: 'Tết Nguyên đán', lunar: [TET, 10, 7], day: 'lunar', dayName: 'Tết Nguyên đán', tag: 'Quà Tết', sky: 'fw', lights: ['#ef4444', '#facc15', '#f97316'], greet: 'Chúc mừng năm mới', fall: ['🌼', '🌸', '🌼'], deco: '🧧' },
+  { id: 'valentine', name: 'Valentine 14/2', from: '02-10', to: '02-14', day: '02-14', dayName: 'Valentine', tag: 'Quà Valentine', lights: ['#ec4899', '#f9a8d4', '#f43f5e'], greet: 'Valentine ngọt ngào – chọn quà tặng người thương', fall: ['💗', '💕', '🌹'], deco: '💝' },
+  { id: 'pn83', name: 'Quốc tế Phụ nữ 8/3', from: '03-04', to: '03-08', day: '03-08', dayName: 'ngày Quốc tế Phụ nữ 8/3', tag: 'Quà 8/3', lights: ['#f43f5e', '#fda4af', '#fbbf24'], greet: 'Chúc mừng ngày Quốc tế Phụ nữ 8/3', fall: ['🌷', '🌸', '💐'], deco: '🌷' },
+  { id: 'gp304', name: 'Giải phóng miền Nam 30/4', from: '04-25', to: '05-01', day: '04-30', dayName: 'ngày Giải phóng miền Nam 30/4', sky: 'fw', lights: ['#da251d', '#ffcd00'], greet: 'Kỷ niệm ngày Giải phóng miền Nam, thống nhất đất nước 30/4', fall: ['⭐'], deco: FLAG },
+  { id: 'tn16', name: 'Quốc tế Thiếu nhi 1/6', from: '05-28', to: '06-01', day: '06-01', dayName: 'ngày Quốc tế Thiếu nhi 1/6', tag: 'Quà 1/6', lights: ['#38bdf8', '#facc15', '#f472b6', '#4ade80'], greet: 'Chúc các bé ngày Quốc tế Thiếu nhi 1/6 thật vui', fall: ['🎈', '🍭', '🍬'], deco: '🎈', up: true },
+  { id: 'qk29', name: 'Quốc khánh 2/9', from: '08-28', to: '09-02', day: '09-02', dayName: 'Quốc khánh 2/9', sky: 'fw', lights: ['#da251d', '#ffcd00'], greet: 'Mừng Quốc khánh nước Cộng hòa Xã hội Chủ nghĩa Việt Nam 2/9', fall: ['⭐'], deco: FLAG },
+  { id: 'trungthu', name: 'Tết Trung thu', lunar: [THU, 10, 1], day: 'lunar', dayName: 'Tết Trung thu', tag: 'Quà Trung thu', lights: ['#f97316', '#fbbf24', '#ef4444'], greet: 'Tết Trung Thu sum vầy', fall: ['🏮', '🏮', '🌕'], deco: '🏮', up: true },
+  { id: 'pn2010', name: 'Phụ nữ Việt Nam 20/10', from: '10-16', to: '10-20', day: '10-20', dayName: 'ngày Phụ nữ Việt Nam 20/10', tag: 'Quà 20/10', lights: ['#f43f5e', '#fda4af', '#fbbf24'], greet: 'Chúc mừng ngày Phụ nữ Việt Nam 20/10', fall: ['🌹', '🌸', '💐'], deco: '🌹' },
+  { id: 'halloween', name: 'Halloween 31/10', from: '10-25', to: '10-31', day: '10-31', dayName: 'Halloween', tag: 'Halloween', lights: ['#f97316', '#a855f7', '#84cc16'], greet: 'Happy Halloween – quà tặng ma mị cho mùa lễ hội', fall: ['🎃', '🦇', '👻'], deco: '🎃' },
+  { id: 'noel', name: 'Giáng sinh & năm mới', from: '12-15', to: '01-01', day: '12-25', dayName: 'Giáng sinh', tag: 'Quà Noel', lights: ['#ef4444', '#22c55e', '#facc15', '#38bdf8'], greet: 'Giáng sinh an lành & năm mới hạnh phúc', fall: ['❄️', '❄️', '⛄'], deco: '🎄' },
 ]
-export const FX = [['bg', 'Đổi màu nền theo dịp'], ['accent', 'Đổi màu điểm nhấn'], ['corner', 'Họa tiết góc màn hình'], ['fall', 'Vật rơi nhẹ trên màn hình'], ['greet', 'Lời chúc đầu trang chủ'], ['deco', 'Trang trí cạnh logo']]
+export const FX = [['bg', 'Đổi màu nền theo dịp'], ['accent', 'Đổi màu điểm nhấn + nhãn quà'], ['corner', 'Họa tiết góc (có chuyển động nhẹ)'], ['lights', 'Dây đèn nháy dưới đầu trang'], ['sky', 'Pháo hoa / ánh sáng nền đầu trang'], ['fall', 'Vật rơi nhẹ trên màn hình'], ['greet', 'Lời chúc đầu trang chủ'], ['count', 'Đếm ngược tới ngày lễ'], ['deco', 'Trang trí cạnh logo']]
 
 const pad = (n) => String(n).padStart(2, '0')
 const md = (d) => `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const shift = (y, mmdd, days) => { const [m, d] = mmdd.split('-').map(Number), t = new Date(y, m - 1, d + days); return md(t) }
 const inRange = (x, a, b) => (a <= b ? x >= a && x <= b : x >= a || x <= b) // a > b = vắt qua năm mới (vd 15/12 → 01/01)
+
+/** Đếm ngược tới ngày chính của dịp: chuỗi để hiện ở trang chủ, null = không hiện (đã qua ngày lễ).
+ *  Noel: sau 25/12 chuyển sang đếm tới Năm mới; Tết: sau mùng 1 hiện "Hôm nay mùng N Tết". */
+export function countdown(s, now = new Date()) {
+  const y = now.getFullYear(), today = new Date(y, now.getMonth(), now.getDate())
+  const at = (yy, mmdd) => { const [m, d] = mmdd.split('-').map(Number); return new Date(yy, m - 1, d) }
+  let name = s.dayName, target
+  if (s.day === 'lunar') { const md = s.lunar[0][y]; if (!md) return null; target = at(y, md) }
+  else if (s.id === 'noel' && (now.getMonth() === 0 || today > at(y, '12-25'))) { target = at(now.getMonth() === 0 ? y : y + 1, '01-01'); name = 'Năm mới' }
+  else target = at(y, s.day)
+  const n = Math.round((target - today) / 864e5)
+  if (n > 1) return `Còn ${n} ngày đến ${name}`
+  if (n === 1) return `Ngày mai là ${name}`
+  if (n === 0) return name === 'Năm mới' ? 'Chúc mừng năm mới 🎉' : `Hôm nay là ${name} 🎉`
+  if (s.id === 'tet' && n > -10) return `Hôm nay mùng ${1 - n} Tết 🧧`
+  return null
+}
 
 /** Khoảng ngày của một dịp trong năm y (ưu tiên ngày Admin tự nhập). Trả về { from, to } dạng MM-DD hoặc null nếu không biết ngày âm lịch. */
 export function rangeOf(s, y, cfg = {}) {
@@ -64,7 +81,7 @@ function previewFromUrl() {
   } catch { return undefined }
 }
 
-/** Dịp đang áp dụng + các hiệu ứng được bật: { s, fx: { bg, accent, corner, fall, greet, deco }, greet } */
+/** Dịp đang áp dụng + các hiệu ứng được bật: { s, fx: { bg, accent, corner, lights, sky, fall, greet, count, deco }, greet } */
 export function useSeason() {
   const [st] = useStore('settings'), cfg = st.season || {}
   const [preview] = useState(previewFromUrl)

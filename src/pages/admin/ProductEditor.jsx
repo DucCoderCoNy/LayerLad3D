@@ -1,0 +1,250 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, ExternalLink, ImagePlus, Plus, Star, Trash2, X } from 'lucide-react'
+import { formatVND } from '../../data/products.js'
+import { uid, useStore } from '../../lib/store.js'
+import { uploadImage } from '../../lib/upload.js'
+import { productPath, slugify } from '../../lib/seo.js'
+import { logMoves, prodMove } from '../../lib/warehouse.js'
+import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
+import ProductCard from '../../components/ProductCard.jsx'
+import { Field, btn, btn2, inp } from '../../components/ui.jsx'
+
+export const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', details: '', specs: [], varLabel: '', variants: [], image: '', images: [], colorIds: [], grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
+const MAX_IMAGES = 8
+const SPEC_HINT = ['Chất liệu', 'Kích thước', 'Trọng lượng', 'Bảo hành']
+const SECTIONS = [['co-ban', 'Thông tin cơ bản'], ['gia-kho', 'Giá & tồn kho'], ['anh', 'Ảnh sản phẩm'], ['mo-ta', 'Mô tả & thông số'], ['mau', 'Màu sắc'], ['san-xuat', 'Sản xuất']]
+
+/** Công tắc bật/tắt dùng chung (Đang bán, Nổi bật…) */
+export const Switch = ({ on, onChange, label, small }) => (
+  <button type="button" role="switch" aria-checked={!!on} aria-label={label} title={label} onClick={() => onChange(!on)}
+    className={`relative inline-flex shrink-0 items-center rounded-full transition ${small ? 'h-5 w-9' : 'h-6 w-11'} ${on ? 'bg-accent' : 'bg-white/15'}`}>
+    <span className={`inline-block rounded-full bg-paper shadow transition ${small ? 'h-4 w-4' : 'h-5 w-5'} ${on ? (small ? 'translate-x-[18px]' : 'translate-x-[22px]') : 'translate-x-0.5'}`} />
+  </button>
+)
+
+const Card = ({ id, title, hint, children }) => (
+  <section id={id} className="scroll-mt-24 rounded-2xl border border-white/10 bg-ink-800 p-5">
+    <h3 className="font-semibold text-white">{title}</h3>{hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}
+    <div className="mt-4 space-y-4">{children}</div>
+  </section>
+)
+
+/** Form sửa / thêm sản phẩm toàn màn hình: chia mục, menu nhảy nhanh, xem trước thẻ sản phẩm, danh sách việc còn thiếu */
+export default function ProductEditor({ product, onClose }) {
+  const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors')
+  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [] } : { ...EMPTY, category: cats[0]?.id || '' }), [product]) // eslint-disable-line
+  const [e, setE] = useState(init), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [drag, setDrag] = useState(false), [sec, setSec] = useState('co-ban')
+  const body = useRef(null)
+  const set = (k, v) => setE((c) => ({ ...c, [k]: v }))
+  const imgs = e.images, dirty = JSON.stringify(e) !== JSON.stringify(init)
+  const hasVar = e.variants.length > 0
+  const vPrice = hasVar ? Math.min(...e.variants.map((v) => +v.price || 0)) : +e.price || 0, vStock = hasVar ? e.variants.reduce((t, v) => t + (+v.stock || 0), 0) : +e.stock || 0
+
+  const close = () => (!dirty || confirm('Có thay đổi chưa lưu. Đóng mà không lưu?')) && onClose()
+  useEffect(() => {
+    const k = (ev) => { if (ev.key === 'Escape') close(); if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); document.getElementById('pe-save')?.click() } }
+    addEventListener('keydown', k); document.body.style.overflow = 'hidden'
+    return () => { removeEventListener('keydown', k); document.body.style.overflow = '' }
+  })
+  // Đánh dấu mục đang xem trong menu trái khi cuộn
+  useEffect(() => {
+    const el = body.current; if (!el) return
+    const f = () => { const top = el.getBoundingClientRect().top + 120; let cur = SECTIONS[0][0]; for (const [id] of SECTIONS) { const s = document.getElementById(id); if (s && s.getBoundingClientRect().top <= top) cur = id } setSec(cur) }
+    el.addEventListener('scroll', f); return () => el.removeEventListener('scroll', f)
+  }, [])
+  const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  /** Tải nhiều ảnh (chọn file hoặc kéo thả): thu nhỏ rồi đưa lên kho ảnh */
+  const addFiles = async (files) => {
+    files = files.filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type))
+    if (!files.length) return
+    if (imgs.length + files.length > MAX_IMAGES) return setErr(`Tối đa ${MAX_IMAGES} ảnh cho mỗi sản phẩm`)
+    setBusy(true); setErr('')
+    try { const urls = []; for (const f of files) urls.push(await uploadImage(f, 'products')); setE((c) => ({ ...c, images: [...c.images, ...urls] })) } catch (x) { setErr(x.message) }
+    setBusy(false)
+  }
+  const move = (i, d) => { const a = [...imgs], j = i + d; if (j < 0 || j >= a.length) return;[a[i], a[j]] = [a[j], a[i]]; set('images', a) }
+  const cover = (i) => set('images', [imgs[i], ...imgs.filter((_, k) => k !== i)])
+  const setVar = (i, k, v) => set('variants', e.variants.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
+  const addVar = () => set('variants', [...e.variants, { id: uid('v'), name: '', price: e.price, stock: e.variants.length ? 0 : e.stock, image: '' }])
+  const setSpec = (i, k, v) => set('specs', e.specs.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
+  const toggleColor = (id) => set('colorIds', e.colorIds.includes(id) ? e.colorIds.filter((x) => x !== id) : [...e.colorIds, id])
+
+  // Việc còn thiếu (chỉ gợi ý, không chặn lưu – trừ tên)
+  const checks = [
+    ['Có tên sản phẩm', !!e.name.trim(), 'co-ban'],
+    ['Có ít nhất 1 ảnh', imgs.length > 0, 'anh'],
+    ['Nên có từ 3 ảnh', imgs.length >= 3, 'anh'],
+    ['Có mô tả ngắn', !!e.desc.trim(), 'co-ban'],
+    ['Có mô tả chi tiết', !!e.details.trim(), 'mo-ta'],
+    ['Có thông số', e.specs.some((x) => x.k.trim() && x.v.trim()), 'mo-ta'],
+    ['Giá lớn hơn 0', vPrice > 0, 'gia-kho'],
+    ['Còn hàng trong kho', vStock > 0, 'gia-kho'],
+    ['Đã nhập gram nhựa', +e.grams > 0, 'san-xuat'],
+  ]
+  const done = checks.filter((c) => c[1]).length
+
+  const save = (ev) => {
+    ev?.preventDefault()
+    if (!e.name.trim()) { go('co-ban'); return setErr('Chưa nhập tên sản phẩm') }
+    if (hasVar && e.variants.some((v) => !v.name.trim())) { go('gia-kho'); return setErr('Có phân loại chưa đặt tên') }
+    const base = slugify(e.slug || e.name) || 'san-pham'
+    let slug = base, n = 2
+    while (products.some((x) => x.id !== e.id && x.slug === slug)) slug = `${base}-${n++}` // slug không trùng
+    const variants = e.variants.map((v) => ({ ...v, name: v.name.trim(), price: Math.max(0, +v.price || 0), stock: Math.max(0, Math.floor(+v.stock || 0)), image: imgs.includes(v.image) ? v.image : '' }))
+    const specs = e.specs.filter((x) => x.k.trim() && x.v.trim()).map((x) => ({ k: x.k.trim(), v: x.v.trim() }))
+    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, images: imgs, image: imgs[0] || '', variants, specs,
+      ...(variants.length && { price: Math.min(...variants.map((v) => v.price)), stock: variants.reduce((t, v) => t + v.stock, 0) }) }
+    const old = p.id && products.find((x) => x.id === p.id)
+    if (old && old.stock !== p.stock) logMoves([prodMove(p, p.stock - old.stock, 'Điều chỉnh', p.stock, { note: 'Sửa tồn kho trong trang Sản phẩm' })])
+    const nid = uid('sp')
+    if (!p.id && p.stock > 0) logMoves([prodMove({ ...p, id: nid }, p.stock, 'Nhập kho', p.stock, { note: 'Tồn kho khi tạo sản phẩm' })])
+    setProducts((c) => (p.id ? c.map((x) => (x.id === p.id ? p : x)) : [{ ...p, id: nid }, ...c])); onClose()
+  }
+  const preview = { ...e, id: e.id || 'preview', images: imgs, image: imgs[0] || '', price: vPrice, stock: vStock }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-ink-950">
+      {/* Thanh trên cùng */}
+      <div className="flex items-center gap-3 border-b border-white/10 bg-ink-900 px-4 py-3 md:px-6">
+        <button onClick={close} aria-label="Đóng" className="rounded-lg p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><X size={20} /></button>
+        <div className="min-w-0">
+          <p className="text-xs text-zinc-500">{product?.id ? 'Sửa sản phẩm' : 'Thêm sản phẩm mới'}</p>
+          <h2 className="truncate font-display text-lg font-bold text-white">{e.name || 'Sản phẩm chưa đặt tên'}</h2>
+        </div>
+        <span className={`ml-2 hidden rounded-full px-2.5 py-1 text-xs font-medium sm:inline ${e.active ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/10 text-zinc-400'}`}>{e.active ? 'Đang bán' : 'Đang ẩn'}</span>
+        <div className="ml-auto flex items-center gap-2">
+          {dirty && <span className="hidden text-xs text-amber-300 md:inline">● Chưa lưu</span>}
+          {product?.id && product.active && <a href={productPath(product)} target="_blank" rel="noreferrer" className={`${btn2} hidden items-center gap-1.5 md:flex`}><ExternalLink size={15} />Xem trên web</a>}
+          <button onClick={close} className={btn2}>Hủy</button>
+          <button id="pe-save" onClick={save} disabled={busy} className={btn}>{busy ? 'Đang tải ảnh…' : 'Lưu'}</button>
+        </div>
+      </div>
+
+      <div ref={body} className="flex-1 overflow-y-auto">
+        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 md:px-6 lg:grid-cols-[200px_1fr] xl:grid-cols-[200px_1fr_300px]">
+          {/* Menu nhảy nhanh */}
+          <nav className="hidden lg:block" aria-label="Các mục">
+            <ul className="sticky top-6 space-y-1">{SECTIONS.map(([id, l]) => {
+              const bad = checks.some((c) => c[2] === id && !c[1])
+              return <li key={id}><button type="button" onClick={() => go(id)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${sec === id ? 'bg-accent/10 font-semibold text-accent' : 'text-zinc-400 hover:bg-white/5 hover:text-white'}`}>{l}{bad ? <i className="h-1.5 w-1.5 rounded-full bg-amber-400" /> : <Check size={14} className="text-emerald-400" />}</button></li>
+            })}</ul>
+          </nav>
+
+          <form onSubmit={save} className="min-w-0 space-y-5">
+            {err && <div className="space-y-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3"><p className="text-sm text-red-300">{err}</p><StorageErrorHelp message={err} /></div>}
+
+            <Card id="co-ban" title="Thông tin cơ bản">
+              <Field label="Tên sản phẩm *"><input value={e.name} onChange={(x) => set('name', x.target.value)} placeholder="Vd: Móc khóa clicker con heo" className={`${inp} !py-2.5 !text-base`} autoFocus={!product} /></Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Danh mục"><select value={e.category} onChange={(x) => set('category', x.target.value)} className={inp}>{cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field>
+                <Field label="Đường dẫn (để trống = tự tạo từ tên)"><input value={e.slug} onChange={(x) => set('slug', x.target.value)} placeholder={slugify(e.name) || 'tu-dong'} className={inp} /></Field>
+              </div>
+              <Field label="Mô tả ngắn (hiện cạnh giá, 1–2 câu)"><textarea rows={2} maxLength={300} value={e.desc} onChange={(x) => set('desc', x.target.value)} className={inp} /></Field>
+              <div className="flex flex-wrap gap-6 rounded-xl bg-ink-900 p-3">
+                <label className="flex items-center gap-3 text-sm text-white"><Switch on={e.active} onChange={(v) => set('active', v)} label="Đang bán" /><span>Đang bán<span className="block text-xs text-zinc-500">Tắt = ẩn khỏi cửa hàng</span></span></label>
+                <label className="flex items-center gap-3 text-sm text-white"><Switch on={e.hot} onChange={(v) => set('hot', v)} label="Nổi bật" /><span>Nổi bật<span className="block text-xs text-zinc-500">Hiện ở trang chủ, nhãn "Bán chạy"</span></span></label>
+              </div>
+            </Card>
+
+            <Card id="gia-kho" title="Giá & tồn kho" hint="Có phân loại (vd Cỡ nhỏ / Cỡ lớn) thì mỗi loại có giá và tồn kho riêng; cửa hàng hiện giá thấp nhất và tổng tồn kho.">
+              {!hasVar ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Giá bán (₫)"><input type="number" min="0" step="1000" value={e.price} onChange={(x) => set('price', x.target.value)} className={`${inp} !text-base`} /></Field>
+                  <Field label="Tồn kho (cái)"><input type="number" min="0" value={e.stock} onChange={(x) => set('stock', x.target.value)} className={`${inp} !text-base`} /></Field>
+                </div>
+              ) : (
+                <>
+                  <Field label="Tên nhóm phân loại (khách thấy, vd Kích thước)"><input value={e.varLabel} onChange={(x) => set('varLabel', x.target.value)} placeholder="Phân loại" className={`${inp} sm:max-w-xs`} /></Field>
+                  <div className="overflow-x-auto rounded-xl border border-white/10">
+                    <table className="w-full min-w-[560px] text-sm">
+                      <thead className="bg-white/5 text-left text-xs text-zinc-400"><tr><th className="p-2.5">Tên loại</th><th className="p-2.5">Giá (₫)</th><th className="p-2.5">Tồn kho</th><th className="p-2.5">Ảnh khi chọn</th><th /></tr></thead>
+                      <tbody>{e.variants.map((v, i) => (
+                        <tr key={v.id} className="border-t border-white/10">
+                          <td className="p-2"><input value={v.name} onChange={(x) => setVar(i, 'name', x.target.value)} placeholder="Vd: Cỡ lớn" aria-label="Tên loại" className={inp} /></td>
+                          <td className="w-36 p-2"><input type="number" min="0" step="1000" value={v.price} onChange={(x) => setVar(i, 'price', x.target.value)} aria-label="Giá" className={inp} /></td>
+                          <td className="w-28 p-2"><input type="number" min="0" value={v.stock} onChange={(x) => setVar(i, 'stock', x.target.value)} aria-label="Tồn kho" className={`${inp} ${+v.stock <= 0 ? '!border-red-500/40' : ''}`} /></td>
+                          <td className="w-44 p-2"><div className="flex items-center gap-2">{v.image && <img src={v.image} alt="" className="h-8 w-8 rounded object-cover" />}<select value={v.image || ''} onChange={(x) => setVar(i, 'image', x.target.value)} aria-label="Ảnh của loại" className={inp}><option value="">Mặc định</option>{imgs.map((u, k) => <option key={u} value={u}>Ảnh {k + 1}</option>)}</select></div></td>
+                          <td className="w-10 p-2"><button type="button" onClick={() => set('variants', e.variants.filter((_, j) => j !== i))} aria-label="Xóa loại" className="p-2 text-zinc-400 hover:text-red-400"><Trash2 size={16} /></button></td>
+                        </tr>))}</tbody>
+                    </table>
+                  </div>
+                  <p className="text-sm text-zinc-400">Cửa hàng hiện: giá từ <b className="text-white">{formatVND(vPrice)}</b> · tổng tồn kho <b className="text-white">{vStock}</b></p>
+                </>)}
+              <button type="button" onClick={addVar} className="flex items-center gap-1 text-sm font-medium text-accent"><Plus size={15} />{hasVar ? 'Thêm phân loại' : 'Chia phân loại (giá / tồn kho riêng từng loại)'}</button>
+            </Card>
+
+            <Card id="anh" title={`Ảnh sản phẩm (${imgs.length}/${MAX_IMAGES})`} hint="Ảnh đầu tiên là ảnh bìa. Kéo thả ảnh vào khung hoặc bấm để chọn; dùng mũi tên để đổi thứ tự.">
+              <div onDragOver={(x) => { x.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={(x) => { x.preventDefault(); setDrag(false); addFiles([...x.dataTransfer.files]) }}
+                className={`grid grid-cols-2 gap-3 rounded-xl border-2 border-dashed p-3 transition sm:grid-cols-3 md:grid-cols-4 ${drag ? 'border-accent bg-accent/5' : 'border-transparent'}`}>
+                {imgs.map((u, i) => (
+                  <div key={u} className={`group relative overflow-hidden rounded-xl border ${i === 0 ? 'border-accent' : 'border-white/10'}`}>
+                    <img src={u} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                    {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-onaccent">Ảnh bìa</span>}
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent p-1.5 text-paper">
+                      <button type="button" onClick={() => move(i, -1)} aria-label="Dời trước" className="rounded p-1 hover:bg-white/20"><ArrowLeft size={15} /></button>
+                      {i > 0 && <button type="button" onClick={() => cover(i)} title="Đặt làm ảnh bìa" className="rounded p-1 hover:bg-white/20"><Star size={15} /></button>}
+                      <button type="button" onClick={() => set('images', imgs.filter((_, k) => k !== i))} aria-label="Xóa ảnh" className="rounded p-1 hover:bg-red-500/60"><Trash2 size={15} /></button>
+                      <button type="button" onClick={() => move(i, 1)} aria-label="Dời sau" className="rounded p-1 hover:bg-white/20"><ArrowRight size={15} /></button>
+                    </div>
+                  </div>))}
+                {imgs.length < MAX_IMAGES && (
+                  <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border-2 border-dashed border-white/20 text-center text-xs text-zinc-400 transition hover:border-accent hover:text-accent">
+                    <span><ImagePlus size={24} className="mx-auto mb-1" />{busy ? 'Đang tải…' : <>Thêm ảnh<br />hoặc kéo thả vào đây</>}</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(x) => { const f = [...(x.target.files || [])]; x.target.value = ''; addFiles(f) }} className="hidden" disabled={busy} />
+                  </label>)}
+              </div>
+            </Card>
+
+            <Card id="mo-ta" title="Mô tả & thông số">
+              <Field label="Mô tả chi tiết (xuống dòng để tách đoạn; dòng bắt đầu bằng “- ” thành gạch đầu dòng)"><textarea rows={7} value={e.details} onChange={(x) => set('details', x.target.value)} placeholder={'Món quà nhỏ xinh cho bàn học...\n- In nhựa PLA an toàn\n- Bề mặt mịn, không bavia'} className={inp} /></Field>
+              <div>
+                <p className="mb-2 text-sm text-zinc-300">Bảng thông số</p>
+                <div className="space-y-2">{e.specs.map((x, i) => (
+                  <div key={i} className="flex gap-2">
+                    <input value={x.k} onChange={(v) => setSpec(i, 'k', v.target.value)} placeholder={SPEC_HINT[i % 4]} aria-label="Tên thông số" className={`${inp} w-44 shrink-0`} />
+                    <input value={x.v} onChange={(v) => setSpec(i, 'v', v.target.value)} placeholder="Giá trị" aria-label="Giá trị" className={inp} />
+                    <button type="button" onClick={() => set('specs', e.specs.filter((_, j) => j !== i))} aria-label="Xóa thông số" className="p-2 text-zinc-400 hover:text-red-400"><Trash2 size={16} /></button>
+                  </div>))}</div>
+                <button type="button" onClick={() => set('specs', [...e.specs, { k: SPEC_HINT[e.specs.length] || '', v: '' }])} className="mt-2 flex items-center gap-1 text-sm font-medium text-accent"><Plus size={15} />Thêm thông số</button>
+              </div>
+            </Card>
+
+            <Card id="mau" title="Màu sắc khách được chọn" hint={e.colorIds.length ? `Đã chọn ${e.colorIds.length} màu.` : 'Chưa chọn màu nào = khách được chọn mọi màu đang bật.'}>
+              <div className="flex flex-wrap gap-2">
+                {colors.filter((c) => c.active).sort((a, b) => (a.sort || 0) - (b.sort || 0)).map((c) => (
+                  <button type="button" key={c.id} onClick={() => toggleColor(c.id)} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition ${e.colorIds.includes(c.id) ? 'border-accent bg-accent/10 text-white' : 'border-white/10 text-zinc-400 hover:border-white/30'}`}>
+                    <i className="h-4 w-4 rounded-full border border-white/20" style={{ background: c.hex }} />{c.name}{e.colorIds.includes(c.id) && <Check size={14} className="text-accent" />}</button>))}
+              </div>
+              {e.colorIds.length > 0 && <button type="button" onClick={() => set('colorIds', [])} className="text-xs text-zinc-400 hover:text-white">Bỏ chọn hết (cho chọn mọi màu)</button>}
+            </Card>
+
+            <Card id="san-xuat" title="Sản xuất" hint="Dùng để tự trừ kho nhựa khi hoàn thành đơn.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nhựa dùng cho 1 sản phẩm (gram)"><input type="number" min="0" value={e.grams} onChange={(x) => set('grams', x.target.value)} className={inp} /></Field>
+                <Field label="Loại nhựa"><select value={e.material} onChange={(x) => set('material', x.target.value)} className={inp}><option>PLA</option><option>PETG</option><option>ABS</option></select></Field>
+              </div>
+            </Card>
+            <p className="pb-6 text-center text-xs text-zinc-600">Mẹo: bấm Ctrl + S để lưu nhanh, Esc để đóng.</p>
+          </form>
+
+          {/* Xem trước + việc còn thiếu */}
+          <aside className="hidden xl:block">
+            <div className="sticky top-6 space-y-4">
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">Khách sẽ thấy</p>
+                <div className="pointer-events-none select-none"><ProductCard p={preview} /></div>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-ink-800 p-4">
+                <div className="mb-3 flex items-center justify-between text-sm"><b className="text-white">Độ hoàn thiện</b><span className={done === checks.length ? 'text-emerald-400' : 'text-amber-300'}>{done}/{checks.length}</span></div>
+                <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-white/10"><i className="block h-full rounded-full bg-accent transition-all" style={{ width: `${(done / checks.length) * 100}%` }} /></div>
+                <ul className="space-y-1.5 text-sm">{checks.map(([l, ok, id]) => (
+                  <li key={l}><button type="button" onClick={() => go(id)} className={`flex items-center gap-2 text-left ${ok ? 'text-zinc-500' : 'text-zinc-200 hover:text-accent'}`}>{ok ? <Check size={14} className="text-emerald-400" /> : <i className="mx-[3px] h-2 w-2 rounded-full bg-amber-400" />}{l}</button></li>))}</ul>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  )
+}

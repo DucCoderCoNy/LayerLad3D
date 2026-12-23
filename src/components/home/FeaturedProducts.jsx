@@ -5,13 +5,18 @@ import { useStore } from '../../lib/store.js'
 import { imagesOf } from '../../lib/product.js'
 import ProductCard from '../ProductCard.jsx'
 import { Thumb } from '../ui.jsx'
+import { useSeason } from '../../lib/season.js'
+import { Flag } from '../SeasonFx.jsx'
 
-export const SectionHead = ({ title, sub, to, more = 'Xem tất cả', eyebrow }) => (
+export function SectionHead({ title, sub, to, more = 'Xem tất cả', eyebrow }) {
+  const ss = useSeason(), mark = ss?.fx.accent && (ss.s.deco === 'flag' ? <Flag className="inline h-2.5 w-4 rounded-[2px]" /> : ss.s.deco)
+  return (
   <div className="mb-8 flex items-end justify-between gap-4">
-    <div>{eyebrow && <p className="mb-2 text-xs font-bold uppercase tracking-[.2em] text-accent">{eyebrow}</p>}<h2 className="font-display text-3xl font-bold text-white md:text-4xl">{title}</h2>{sub && <p className="mt-2 text-zinc-400 md:text-lg">{sub}</p>}</div>
+    <div>{eyebrow && <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-accent">{mark && <span className="text-sm tracking-normal">{mark}</span>}{eyebrow}</p>}<h2 className="font-display text-3xl font-bold text-white md:text-4xl">{title}</h2>{sub && <p className="mt-2 text-zinc-400 md:text-lg">{sub}</p>}</div>
     {to && <Link to={to} className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent hover:underline">{more}<ArrowRight size={15} /></Link>}
   </div>
-)
+  )
+}
 
 /** Danh mục: ô có ảnh sản phẩm đầu tiên của danh mục */
 export function Categories() {

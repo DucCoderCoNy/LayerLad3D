@@ -4,13 +4,15 @@ import { SITE } from '../data/site.js'
 import { POLICIES } from '../data/pages.js'
 import { Logo } from './Header.jsx'
 import { useStore } from '../lib/store.js'
+import { useSeason } from '../lib/season.js'
 
 export default function Footer() {
-  const [st] = useStore('settings'), [cats] = useStore('categories'), [products] = useStore('products')
+  const ss = useSeason(), [st] = useStore('settings'), [cats] = useStore('categories'), [products] = useStore('products')
   const shopCats = cats.filter((c) => products.some((p) => p.active && p.category === c.id)).slice(0, 5)
   const h = 'mb-4 text-sm font-semibold uppercase tracking-wider text-white', a = 'transition hover:text-accent'
   return (
-    <footer className="mt-20 border-t border-white/10 bg-ink-900">
+    <footer className="relative mt-20 border-t border-white/10 bg-ink-900">
+      {ss?.fx.accent && <i className="absolute inset-x-0 -top-px h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent" />}
       <div className="mx-auto grid max-w-site gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
         <div>
           <Logo />

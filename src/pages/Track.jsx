@@ -52,7 +52,7 @@ export default function Track() {
               <div><b className="text-lg text-white">{o.id}</b>{o.createdAt && <span className="ml-2 text-sm text-zinc-500">{new Date(o.createdAt).toLocaleDateString('vi-VN')}</span>}</div>
               <Badge map={ORDER_STATUS} v={o.status} />
             </div>
-            <Steps status={o.status} />
+            <Steps o={o} />
             <ShipBox o={o} />
             <ul className="divide-y divide-white/5">{(o.items || []).map((i, k) => (
               <li key={k} className="flex items-center gap-3 py-2.5">

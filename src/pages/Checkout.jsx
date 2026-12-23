@@ -7,11 +7,12 @@ import { formatVND } from '../data/products.js'
 import { findOrder, placeOrder, useStore } from '../lib/store.js'
 import { Field, btn, inp } from '../components/ui.jsx'
 import { useTitle } from '../lib/seo.js'
-import { ShipBox } from '../components/OrderTracking.jsx'
+import { ShipBox, Steps } from '../components/OrderTracking.jsx'
 import { PAYMENT_METHODS, qrUrl } from '../lib/payments.js'
 import { MAX_ADDR, addrsOf, hasAddr, upsertAddr } from '../lib/profile.js'
 import { depHours, depPct, depositOf } from '../lib/deposit.js'
 import DepositBox from '../components/DepositBox.jsx'
+import { noteText } from '../lib/product.js'
 
 /** Phí ship: miễn phí khi đơn đạt ngưỡng trong Cài đặt */
 export const shipOf = (st, subtotal, zone) => {
@@ -97,7 +98,7 @@ export default function Checkout() {
       </div>
       <aside className="h-fit rounded-2xl border border-white/10 bg-ink-800 p-6 md:col-span-2">
         <h2 className="mb-4 font-semibold text-white">Đơn hàng</h2>
-        <ul className="space-y-2 text-sm">{items.map((i) => <li key={i.key} className="flex justify-between gap-3"><span className="text-zinc-300">{i.name} ({i.color}) × {i.qty}{i.cfg?.estimate && <em className="block text-xs not-italic text-amber-300">Giá ước tính · {i.cfg.material} {i.cfg.layer}mm infill {i.cfg.infill}%</em>}</span><span>{formatVND(i.price * i.qty)}</span></li>)}</ul>
+        <ul className="space-y-2 text-sm">{items.map((i) => <li key={i.key} className="flex justify-between gap-3"><span className="text-zinc-300">{i.name} ({i.color}) × {i.qty}{noteText(i) && <em className="block text-xs not-italic text-accent">✎ {noteText(i)}</em>}{i.cfg?.estimate && <em className="block text-xs not-italic text-amber-300">Giá ước tính · {i.cfg.material} {i.cfg.layer}mm infill {i.cfg.infill}%</em>}</span><span>{formatVND(i.price * i.qty)}</span></li>)}</ul>
         {items.some((i) => i.cfg?.estimate) && <p className="mt-3 rounded-lg bg-amber-500/10 p-3 text-xs text-amber-200">Đơn có món in theo yêu cầu: giá chỉ là <b>ước tính</b>. LayerLab 3D có thể xác nhận lại giá sau khi kiểm tra file và sẽ liên hệ trước khi in.</p>}
         <div className="mt-4 space-y-1 border-t border-white/10 pt-4 text-sm">
           <div className="flex justify-between text-zinc-400"><span>Tạm tính</span><span>{formatVND(total)}</span></div>
@@ -128,6 +129,7 @@ export function OrderDone() {
       {o.status === 'deposit' && <div className="mt-6"><DepositBox o={o} /></div>}
       <p className="mt-1 text-sm text-zinc-500">Tra cứu tình trạng đơn tại <Link to="/tra-cuu" className="text-accent">Tra cứu đơn</Link> bằng số điện thoại đặt hàng.</p>
       {(o.items || []).some((i) => i.cfg?.estimate) && <p className="mx-auto mt-3 max-w-md rounded-lg bg-amber-500/10 p-3 text-xs text-amber-200">Giá món in theo yêu cầu là ước tính; LayerLab 3D sẽ xác nhận lại sau khi kiểm tra file.</p>}
+      {o.status !== 'deposit' && <div className="mt-8 text-left"><Steps o={o} /></div>}
       <div className="mt-6 text-left"><ShipBox o={o} /></div>
       {o.customer.payment === 'bank' && (
         <div className="mt-8 rounded-2xl border border-white/10 bg-ink-800 p-6">

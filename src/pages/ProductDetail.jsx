@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Truck, Wallet } fr
 import { formatVND } from '../data/products.js'
 import { useLoaded, useStore } from '../lib/store.js'
 import { findBySlug, useTitle } from '../lib/seo.js'
-import { colorsOf, imagesOf, priceRange, variantsOf } from '../lib/product.js'
+import { colorsOf, imagesOf, noteFieldsOf, priceRange, variantsOf } from '../lib/product.js'
 import { useCart } from '../context/CartContext.jsx'
 import ProductCard from '../components/ProductCard.jsx'
 import { Thumb } from '../components/ui.jsx'
@@ -35,8 +35,9 @@ export default function ProductDetail() {
   const p = findBySlug(products.filter((x) => x.active), id)
   const colors = useMemo(() => (p ? colorsOf(p, allColors) : []), [p, allColors])
   const vs = p ? variantsOf(p) : []
-  const [color, setColor] = useState(''), [qty, setQty] = useState(1), [pic, setPic] = useState(0), [vid, setVid] = useState(''), [warn, setWarn] = useState('')
-  useEffect(() => { setPic(0); setQty(1); setColor(''); setWarn(''); setVid('') }, [id])
+  const [color, setColor] = useState(''), [qty, setQty] = useState(1), [pic, setPic] = useState(0), [vid, setVid] = useState(''), [warn, setWarn] = useState(''), [nv, setNv] = useState({})
+  useEffect(() => { setPic(0); setQty(1); setColor(''); setWarn(''); setVid(''); setNv({}) }, [id])
+  const nfs = p ? noteFieldsOf(p) : []
   const imgs = p ? imagesOf(p) : []
   const v = vs.find((x) => x.id === vid) || (vs.length === 1 ? vs[0] : null)
   useEffect(() => { if (v?.image && imgs.includes(v.image)) setPic(imgs.indexOf(v.image)) }, [v?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -55,7 +56,10 @@ export default function ProductDetail() {
   const go = (d) => setPic((pic + d + imgs.length) % imgs.length)
   const add = (buy) => {
     if (vs.length && !v) return setWarn(`Vui lòng chọn ${(p.varLabel || 'phân loại').toLowerCase()}`)
-    addItem(p, chosen, qty, v); if (buy) { setOpen(false); nav('/checkout') }
+    const miss = nfs.find((f) => f.req && !(nv[f.id] || '').trim())
+    if (miss) { document.getElementById('nf-' + miss.id)?.focus(); return setWarn(`Vui lòng nhập "${miss.label}"`) }
+    const notes = nfs.map((f) => ({ label: f.label, value: (nv[f.id] || '').trim().slice(0, f.max) })).filter((n) => n.value)
+    addItem(p, chosen, qty, v, notes); if (buy) { setOpen(false); nav('/checkout') }
   }
   const perks = [
     [Truck, 'Giao hàng toàn quốc', st.freeShipOver ? `Miễn phí ship cho đơn từ ${formatVND(st.freeShipOver)}` : 'Đóng gói cẩn thận'],
@@ -110,6 +114,22 @@ export default function ProductDetail() {
                 <legend className="mb-2.5 text-sm text-zinc-400">Màu sắc: <b className="text-white">{chosen}</b></legend>
                 <div className="flex flex-wrap gap-2.5">{colors.map((c) => <button key={c.id} type="button" title={c.name} aria-label={c.name} aria-pressed={chosen === c.name} onClick={() => setColor(c.name)}
                   className={`h-9 w-9 rounded-full border-2 transition ${chosen === c.name ? 'border-accent ring-2 ring-accent/40 ring-offset-2 ring-offset-ink-950' : 'border-white/20 hover:scale-110'}`} style={{ background: c.hex }} />)}</div>
+              </fieldset>)}
+            {nfs.length > 0 && (
+              <fieldset className="space-y-3 rounded-2xl border border-accent/30 bg-accent/5 p-4">
+                <legend className="px-1 text-sm font-medium text-white">Nội dung in theo yêu cầu</legend>
+                {p.noteHint && <p className="text-xs text-zinc-400">{p.noteHint}</p>}
+                {nfs.map((f) => { const val = nv[f.id] || ''; return (
+                  <label key={f.id} className="block text-sm text-zinc-400">
+                    <span className="mb-1 flex justify-between"><span>{f.label}{f.req ? <b className="text-accent"> *</b> : <i className="not-italic text-zinc-500"> (không bắt buộc)</i>}</span><span className={val.length >= f.max ? 'text-amber-300' : 'text-zinc-500'}>{val.length}/{f.max}</span></span>
+                    <input id={'nf-' + f.id} value={val} maxLength={f.max} placeholder={f.ph || ''} onChange={(e) => { setNv({ ...nv, [f.id]: e.target.value }); setWarn('') }} className="w-full rounded-lg border border-white/10 bg-ink-900 px-3 py-2.5 text-white outline-none focus:border-accent" />
+                  </label>) })}
+                {nfs.some((f) => (nv[f.id] || '').trim()) && (
+                  <div className="rounded-xl border border-white/10 bg-ink-900 p-3">
+                    <p className="mb-1 text-[11px] uppercase tracking-wide text-zinc-500">Xem trước nội dung</p>
+                    {nfs.filter((f) => (nv[f.id] || '').trim()).map((f) => <p key={f.id} className="break-words font-display text-xl font-bold text-white">{nv[f.id].trim()}</p>)}
+                    <p className="mt-1 text-xs text-zinc-500">Màu: {chosen}. Shop in đúng chữ bạn nhập, nhớ kiểm tra chính tả và dấu.</p>
+                  </div>)}
               </fieldset>)}
             <div>
               <p className="mb-2.5 text-sm text-zinc-400">Số lượng</p>

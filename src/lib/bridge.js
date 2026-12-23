@@ -11,6 +11,7 @@ import { BLANK, DEFSET, calc, uid } from './workshop.js'
 import { addPayment, paidOf } from './receivables.js'
 import { histAdd, statusPatch } from './orderStatus.js'
 import { formatVND } from '../data/products.js'
+import { noteText } from './product.js'
 
 const n = (x) => Number(x) || 0
 
@@ -34,7 +35,7 @@ export function linkToWorkshop(order) {
   const items = order.items || []
   const w = addWorkshopOrder({
     ...mirror(order), webId: order.id, src: srcOf(order),
-    name: items.map((i) => `${i.name} ×${i.qty}`).join(', '), colors: [...new Set(items.map((i) => i.color).filter(Boolean))].join(', '),
+    name: items.map((i) => `${i.name} ×${i.qty}${noteText(i) ? ` [${noteText(i)}]` : ''}`).join(', '), colors: [...new Set(items.map((i) => i.color).filter(Boolean))].join(', '),
     g: Math.round(items.reduce((s, i) => s + (i.cfg?.grams || 0) * i.qty, 0)), h: +items.reduce((s, i) => s + (i.cfg?.hours || 0) * i.qty, 0).toFixed(1),
     status: paidOf(order) > 0 ? 'Đã cọc' : 'Chờ in', note: `Đơn bán hàng ${order.id}`, history: [{ t: Date.now(), text: `Tạo từ đơn bán hàng ${order.id}` }],
   })

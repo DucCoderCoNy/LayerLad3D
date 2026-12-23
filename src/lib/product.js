@@ -19,5 +19,10 @@ export function priceRange(p) {
 /** Giá thấp nhất (thẻ sản phẩm hiện "Từ …" nếu có nhiều mức giá) */
 export const minPrice = (p) => { const vs = variantsOf(p); return vs.length ? Math.min(...vs.map((v) => +v.price || 0)) : p.price }
 export const hasManyPrices = (p) => new Set(variantsOf(p).map((v) => +v.price || 0)).size > 1
+/** Ô ghi chú khách phải điền khi đặt (in tên, lời chúc…): [{ id, label, ph, max, req }] – tối đa 3 ô */
+export const MAX_NOTE_FIELDS = 3
+export const noteFieldsOf = (p) => (Array.isArray(p?.noteFields) ? p.noteFields.filter((f) => f?.label?.trim()).slice(0, MAX_NOTE_FIELDS) : [])
+/** Ghi chú của 1 món trong giỏ / đơn: "Tên cần in: Minh · Lời chúc: HPBD" */
+export const noteText = (i) => (Array.isArray(i?.notes) ? i.notes.filter((n) => n?.value).map((n) => `${n.label}: ${n.value}`).join(' · ') : '')
 /** Khách phải vào trang chi tiết để chọn (có phân loại, hoặc nhiều màu) thay vì thêm nhanh vào giỏ */
-export const needsChoice = (p, colors) => variantsOf(p).length > 0 || colorsOf(p, colors).length > 1
+export const needsChoice = (p, colors) => variantsOf(p).length > 0 || colorsOf(p, colors).length > 1 || noteFieldsOf(p).length > 0

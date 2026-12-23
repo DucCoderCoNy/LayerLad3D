@@ -5,14 +5,15 @@ import { uid, useStore } from '../../lib/store.js'
 import { uploadImage } from '../../lib/upload.js'
 import { productPath, slugify } from '../../lib/seo.js'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
+import { MAX_NOTE_FIELDS } from '../../lib/product.js'
 import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import ProductCard from '../../components/ProductCard.jsx'
 import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 
-export const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', details: '', specs: [], varLabel: '', variants: [], image: '', images: [], colorIds: [], grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
+export const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', details: '', specs: [], varLabel: '', variants: [], noteFields: [], noteHint: '', image: '', images: [], colorIds: [], grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
 const MAX_IMAGES = 8
 const SPEC_HINT = ['Chất liệu', 'Kích thước', 'Trọng lượng', 'Bảo hành']
-const SECTIONS = [['co-ban', 'Thông tin cơ bản'], ['gia-kho', 'Giá & tồn kho'], ['anh', 'Ảnh sản phẩm'], ['mo-ta', 'Mô tả & thông số'], ['mau', 'Màu sắc'], ['san-xuat', 'Sản xuất']]
+const SECTIONS = [['co-ban', 'Thông tin cơ bản'], ['gia-kho', 'Giá & tồn kho'], ['anh', 'Ảnh sản phẩm'], ['mo-ta', 'Mô tả & thông số'], ['ghi-chu', 'Ghi chú của khách'], ['mau', 'Màu sắc'], ['san-xuat', 'Sản xuất']]
 
 /** Công tắc bật/tắt dùng chung (Đang bán, Nổi bật…) */
 export const Switch = ({ on, onChange, label, small }) => (
@@ -32,7 +33,7 @@ const Card = ({ id, title, hint, children }) => (
 /** Form sửa / thêm sản phẩm toàn màn hình: chia mục, menu nhảy nhanh, xem trước thẻ sản phẩm, danh sách việc còn thiếu */
 export default function ProductEditor({ product, onClose }) {
   const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors')
-  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [] } : { ...EMPTY, category: cats[0]?.id || '' }), [product]) // eslint-disable-line
+  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [], noteFields: product.noteFields || [], noteHint: product.noteHint || '' } : { ...EMPTY, category: cats[0]?.id || '' }), [product]) // eslint-disable-line
   const [e, setE] = useState(init), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [drag, setDrag] = useState(false), [sec, setSec] = useState('co-ban')
   const body = useRef(null)
   const set = (k, v) => setE((c) => ({ ...c, [k]: v }))
@@ -67,6 +68,7 @@ export default function ProductEditor({ product, onClose }) {
   const cover = (i) => set('images', [imgs[i], ...imgs.filter((_, k) => k !== i)])
   const setVar = (i, k, v) => set('variants', e.variants.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
   const addVar = () => set('variants', [...e.variants, { id: uid('v'), name: '', price: e.price, stock: e.variants.length ? 0 : e.stock, image: '' }])
+  const setNote = (i, k, v) => set('noteFields', e.noteFields.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
   const setSpec = (i, k, v) => set('specs', e.specs.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
   const toggleColor = (id) => set('colorIds', e.colorIds.includes(id) ? e.colorIds.filter((x) => x !== id) : [...e.colorIds, id])
 
@@ -88,12 +90,14 @@ export default function ProductEditor({ product, onClose }) {
     ev?.preventDefault()
     if (!e.name.trim()) { go('co-ban'); return setErr('Chưa nhập tên sản phẩm') }
     if (hasVar && e.variants.some((v) => !v.name.trim())) { go('gia-kho'); return setErr('Có phân loại chưa đặt tên') }
+    if (e.noteFields.some((x) => !x.label.trim())) { go('ghi-chu'); return setErr('Có ô ghi chú chưa đặt tên') }
     const base = slugify(e.slug || e.name) || 'san-pham'
     let slug = base, n = 2
     while (products.some((x) => x.id !== e.id && x.slug === slug)) slug = `${base}-${n++}` // slug không trùng
     const variants = e.variants.map((v) => ({ ...v, name: v.name.trim(), price: Math.max(0, +v.price || 0), stock: Math.max(0, Math.floor(+v.stock || 0)), image: imgs.includes(v.image) ? v.image : '' }))
     const specs = e.specs.filter((x) => x.k.trim() && x.v.trim()).map((x) => ({ k: x.k.trim(), v: x.v.trim() }))
-    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, images: imgs, image: imgs[0] || '', variants, specs,
+    const noteFields = e.noteFields.slice(0, MAX_NOTE_FIELDS).map((x) => ({ id: x.id || uid('nf'), label: x.label.trim().slice(0, 40), ph: (x.ph || '').trim().slice(0, 60), max: Math.min(200, Math.max(1, Math.floor(+x.max || 30))), req: !!x.req }))
+    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, images: imgs, image: imgs[0] || '', variants, specs, noteFields, noteHint: noteFields.length ? (e.noteHint || '').trim().slice(0, 200) : '',
       ...(variants.length && { price: Math.min(...variants.map((v) => v.price)), stock: variants.reduce((t, v) => t + v.stock, 0) }) }
     const old = p.id && products.find((x) => x.id === p.id)
     if (old && old.stock !== p.stock) logMoves([prodMove(p, p.stock - old.stock, 'Điều chỉnh', p.stock, { note: 'Sửa tồn kho trong trang Sản phẩm' })])
@@ -208,6 +212,19 @@ export default function ProductEditor({ product, onClose }) {
                   </div>))}</div>
                 <button type="button" onClick={() => set('specs', [...e.specs, { k: SPEC_HINT[e.specs.length] || '', v: '' }])} className="mt-2 flex items-center gap-1 text-sm font-medium text-accent"><Plus size={15} />Thêm thông số</button>
               </div>
+            </Card>
+
+            <Card id="ghi-chu" title="Ghi chú của khách khi đặt" hint="Dùng cho sản phẩm in theo yêu cầu: khách phải điền nội dung (tên cần in, ngày, lời chúc…) trước khi bỏ vào giỏ. Tối đa 3 ô.">
+              <div className="space-y-3">{e.noteFields.map((x, i) => (
+                <div key={x.id || i} className="grid gap-2 rounded-xl border border-white/10 bg-ink-900/60 p-3 sm:grid-cols-[1fr_1fr_6rem_auto_auto] sm:items-end">
+                  <Field label={`Tên ô ${i + 1}`}><input value={x.label} onChange={(v) => setNote(i, 'label', v.target.value)} placeholder="VD: Tên cần in" className={inp} /></Field>
+                  <Field label="Chữ gợi ý"><input value={x.ph || ''} onChange={(v) => setNote(i, 'ph', v.target.value)} placeholder="VD: Minh Anh" className={inp} /></Field>
+                  <Field label="Tối đa ký tự"><input type="number" min="1" max="200" value={x.max} onChange={(v) => setNote(i, 'max', v.target.value)} className={inp} /></Field>
+                  <label className="flex items-center gap-2 pb-2 text-sm text-zinc-300"><Switch small on={x.req} onChange={(v) => setNote(i, 'req', v)} label="Bắt buộc" />Bắt buộc</label>
+                  <button type="button" onClick={() => set('noteFields', e.noteFields.filter((_, j) => j !== i))} aria-label="Xóa ô ghi chú" className="p-2 pb-2.5 text-zinc-400 hover:text-red-400"><Trash2 size={16} /></button>
+                </div>))}</div>
+              {e.noteFields.length < MAX_NOTE_FIELDS && <button type="button" onClick={() => set('noteFields', [...e.noteFields, { id: uid('nf'), label: e.noteFields.length ? '' : 'Tên cần in', ph: '', max: 20, req: !e.noteFields.length }])} className="flex items-center gap-1 text-sm font-medium text-accent"><Plus size={15} />Thêm ô ghi chú</button>}
+              {e.noteFields.length > 0 && <Field label="Hướng dẫn cho khách (tùy chọn)"><input value={e.noteHint} maxLength={200} onChange={(v) => set('noteHint', v.target.value)} placeholder="VD: Tên dài quá 12 ký tự thì chữ sẽ nhỏ, nên viết không dấu nếu muốn chữ dày" className={inp} /></Field>}
             </Card>
 
             <Card id="mau" title="Màu sắc khách được chọn" hint={e.colorIds.length ? `Đã chọn ${e.colorIds.length} màu.` : 'Chưa chọn màu nào = khách được chọn mọi màu đang bật.'}>

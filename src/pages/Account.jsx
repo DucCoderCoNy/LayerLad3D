@@ -15,6 +15,8 @@ import ProductCard from '../components/ProductCard.jsx'
 import { dueOf, paidOf } from '../lib/receivables.js'
 import { CANCEL_REASONS, REFUNDABLE, canCancel, cancelMyOrder, expireDeposits } from '../lib/deposit.js'
 import DepositBox from '../components/DepositBox.jsx'
+import { noteText } from '../lib/product.js'
+import { canEditNotes, notableItems, saveMyNotes } from '../lib/orderNotes.js'
 
 const TABS = [['overview', 'Tổng quan', LayoutDashboard], ['orders', 'Đơn hàng', Package], ['address', 'Sổ địa chỉ', MapPin], ['profile', 'Hồ sơ', UserRound], ['wish', 'Yêu thích', Heart], ['security', 'Bảo mật', Shield]]
 const ACTIVE = ['deposit', 'new', 'confirmed', 'preparing', 'printing', 'finishing']
@@ -108,7 +110,7 @@ function Overview({ user, mine, wish, go }) {
           {cur ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-white">{cur.id}</b><p className="text-xs text-zinc-500">{new Date(cur.createdAt).toLocaleString('vi-VN')} · {cur.items.length} món</p></div><div className="flex items-center gap-2"><Badge map={ORDER_STATUS} v={cur.status} /><b className="text-accent">{formatVND(cur.total)}</b></div></div>
-              <Steps status={cur.status} />
+              <Steps o={cur} />
               <DepositBox o={cur} compact />
               <ShipBox o={cur} />
               {running.length > 1 && <p className="text-sm text-zinc-500">Bạn còn {running.length - 1} đơn khác đang xử lý.</p>}
@@ -133,7 +135,7 @@ function Overview({ user, mine, wish, go }) {
 
 /* ---------- Đơn hàng ---------- */
 function Orders({ mine, myReqs, products }) {
-  const [open, setOpen] = useState(null), [flt, setFlt] = useState('all'), [q, setQ] = useState(''), [note, setNote] = useState(null), [cx, setCx] = useState(null)
+  const [open, setOpen] = useState(null), [flt, setFlt] = useState('all'), [q, setQ] = useState(''), [note, setNote] = useState(null), [cx, setCx] = useState(null), [ne, setNe] = useState(null)
   const { addItem } = useCart()
   const test = FILTERS.find((f) => f[0] === flt)[2]
   const list = mine.filter(test).filter((o) => !q.trim() || o.id.toLowerCase().includes(q.trim().toLowerCase()) || o.items.some((i) => i.name.toLowerCase().includes(q.trim().toLowerCase())))
@@ -144,7 +146,7 @@ function Orders({ mine, myReqs, products }) {
       const p = prodOf(i), v = p && i.variant ? variantsOf(p).find((x) => x.id === i.variant) : null
       const stock = v ? +v.stock : p?.stock
       if (!p || !p.active || (i.variant && !v) || !(stock > 0)) { miss++; return }
-      addItem(p, i.color || 'Trắng', Math.min(i.qty, stock), v); ok++
+      addItem(p, i.color || 'Trắng', Math.min(i.qty, stock), v, i.notes || []); ok++
     })
     setNote({ id: o.id, text: ok ? `Đã thêm ${ok} món vào giỏ${miss ? `, ${miss} món đã hết hàng hoặc ngừng bán` : ''}.` : 'Các món trong đơn này hiện đã hết hàng hoặc ngừng bán.' })
   }
@@ -169,12 +171,12 @@ function Orders({ mine, myReqs, products }) {
               </button>
               {on && (
                 <div className="space-y-4 border-t border-white/10 p-4 text-sm">
-                  {o.status !== 'cancelled' && <Steps status={o.status} />}
+                  {o.status !== 'cancelled' && <Steps o={o} />}
                   <DepositBox o={o} compact />
                   {o.status === 'cancelled' && <p className="rounded-xl bg-red-500/10 p-3 text-red-200">Đơn đã hủy{o.cancelledAt ? ` lúc ${new Date(o.cancelledAt).toLocaleString('vi-VN')}` : ''}{o.cancelBy === 'tự hủy' ? ' vì quá hạn chưa chuyển cọc' : o.cancelBy === 'khách tự hủy' ? ' theo yêu cầu của bạn' : ''}.
                     {o.refund?.state === 'pending' && <> Shop sẽ hoàn lại tiền cọc <b>{formatVND(o.refund.amount)}</b> cho bạn.</>}{o.refund?.state === 'done' && <> Đã hoàn lại {formatVND(o.refund.amount)}.</>}{o.refund?.state === 'kept' && <> Đơn đã vào in nên tiền cọc {formatVND(o.refund.amount)} không được hoàn.</>}</p>}
                   <ShipBox o={o} />
-                  <ul className="divide-y divide-white/5 rounded-xl border border-white/10">{o.items.map((i, k) => <li key={k} className="flex justify-between gap-3 px-3 py-2"><span className="text-zinc-300">{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}</span><span>{formatVND(i.price * i.qty)}</span></li>)}
+                  <ul className="divide-y divide-white/5 rounded-xl border border-white/10">{o.items.map((i, k) => <li key={k} className="flex justify-between gap-3 px-3 py-2"><span className="text-zinc-300">{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}{noteText(i) && <span className="mt-0.5 block text-xs text-accent">✎ {noteText(i)}</span>}</span><span>{formatVND(i.price * i.qty)}</span></li>)}
                     <li className="flex justify-between gap-3 px-3 py-2 text-zinc-500"><span>Phí giao hàng</span><span>{o.ship ? formatVND(o.ship) : 'Miễn phí'}</span></li>
                     <li className="flex justify-between gap-3 px-3 py-2 font-semibold text-white"><span>Tổng</span><span className="text-accent">{formatVND(o.total)}</span></li></ul>
                   <p className="flex flex-wrap items-center gap-2 text-zinc-500">Thanh toán: <Badge map={PAY_STATUS} v={payStatusOf(o)} />{paidOf(o) > 0 && dueOf(o) > 0 && <span className="text-zinc-300">đã trả {formatVND(paidOf(o))}, còn {formatVND(dueOf(o))}</span>}</p>
@@ -183,6 +185,7 @@ function Orders({ mine, myReqs, products }) {
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => rebuy(o)} className={`${btn} inline-flex items-center gap-2`}><RotateCcw size={16} />Mua lại</button>
                     <Link to={`/order/${o.id}`} className={btn2}>Trang đơn hàng / mã QR</Link>
+                    {canEditNotes(o, products) && <button onClick={() => setNe(o)} className={`${btn2} inline-flex items-center gap-2`}><Pencil size={16} />Sửa ghi chú in</button>}
                     {canCancel(o) && <button onClick={() => setCx(o)} className="ml-auto inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-red-300 hover:bg-red-500/10"><Ban size={16} />Hủy đơn</button>}
                   </div>
                 </div>)}
@@ -191,6 +194,7 @@ function Orders({ mine, myReqs, products }) {
         })}
         {list.length === 0 && <div className={`${card} py-12 text-center text-zinc-500`}>{mine.length ? 'Không có đơn nào khớp bộ lọc.' : <>Bạn chưa có đơn hàng nào. <Link to="/shop" className="text-accent hover:underline">Mua sắm ngay</Link></>}</div>}
       </div>
+      {ne && <NotesDialog o={ne} products={products} onClose={() => setNe(null)} onDone={() => { setNe(null); setNote({ id: ne.id, text: 'Đã lưu ghi chú mới.' }) }} />}
       {cx && <CancelDialog o={cx} onClose={() => setCx(null)} onDone={(t) => { setCx(null); setNote({ id: cx.id, text: t }) }} />}
       {myReqs.length > 0 && <>
         <h2 className="mb-3 mt-10 text-lg font-semibold text-white">Yêu cầu in theo yêu cầu</h2>
@@ -201,6 +205,35 @@ function Orders({ mine, myReqs, products }) {
           </div>))}</div>
       </>}
     </div>
+  )
+}
+
+/** Khách sửa ghi chú in (tên cần in…) khi đơn chưa được xác nhận */
+function NotesDialog({ o, products, onClose, onDone }) {
+  const rows = notableItems(o, products)
+  const valOf = (i, label) => i.notes?.find((n) => n.label === label)?.value || ''
+  const [v, setV] = useState(() => Object.fromEntries(rows.map(({ i, k, fields }) => [k, Object.fromEntries((fields.length ? fields : i.notes.map((n) => ({ label: n.label }))).map((f) => [f.label, valOf(i, f.label)]))])))
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const submit = async () => {
+    for (const { i, k, fields } of rows) for (const f of fields) if (f.req && !(v[k][f.label] || '').trim()) return setErr(`Vui lòng nhập "${f.label}" cho ${i.name}`)
+    const list = o.items.map((i, k) => (v[k] ? Object.entries(v[k]).map(([label, value]) => ({ label, value: String(value).trim() })).filter((n) => n.value) : i.notes || []))
+    setBusy(true); setErr('')
+    try { await saveMyNotes(o, list); onDone() } catch (e) { setErr(e.message); setBusy(false) }
+  }
+  return (
+    <Modal title="Sửa ghi chú in" onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        <p className="text-zinc-400">Bạn sửa được tới khi shop xác nhận đơn. Shop in đúng chữ bạn nhập, nhớ kiểm tra chính tả và dấu.</p>
+        {rows.map(({ i, k, fields }) => (
+          <fieldset key={k} className="space-y-2 rounded-xl border border-white/10 p-3"><legend className="px-1 font-medium text-white">{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}</legend>
+            {(fields.length ? fields : i.notes.map((n) => ({ label: n.label, max: 200 }))).map((f) => { const val = v[k][f.label] || ''; return (
+              <label key={f.label} className="block text-zinc-400"><span className="mb-1 flex justify-between"><span>{f.label}{f.req && <b className="text-accent"> *</b>}</span><span className="text-zinc-500">{val.length}/{f.max}</span></span>
+                <input value={val} maxLength={f.max} placeholder={f.ph || ''} onChange={(e) => setV({ ...v, [k]: { ...v[k], [f.label]: e.target.value } })} className={inp} /></label>) })}
+          </fieldset>))}
+        {err && <p className="text-red-400">{err}</p>}
+        <div className="flex justify-end gap-2"><button onClick={onClose} className={btn2}>Hủy</button><button disabled={busy} onClick={submit} className={btn}>{busy ? 'Đang lưu…' : 'Lưu ghi chú'}</button></div>
+      </div>
+    </Modal>
   )
 }
 

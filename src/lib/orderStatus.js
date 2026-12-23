@@ -26,7 +26,7 @@ export function moveProducts(o, dir, reason, note) {
 
 /** Tính phần cần cập nhật vào đơn khi đổi trạng thái (và làm luôn việc kho). Trả về { d, msg } – msg là câu thông báo cho admin (có thể rỗng). */
 export function statusPatch(o, status, label = 'đơn', why = '') {
-  const d = { status, history: histAdd(o, `Trạng thái: ${ORDER_STATUS[o.status]?.[0] || o.status} → ${ORDER_STATUS[status]?.[0] || status}${why}`) }
+  const d = { status, stAt: { ...(o.stAt || {}), [status]: Date.now() }, history: histAdd(o, `Trạng thái: ${ORDER_STATUS[o.status]?.[0] || o.status} → ${ORDER_STATUS[status]?.[0] || status}${why}`) }
   if (status === 'done') { if (!o.doneAt) d.doneAt = Date.now() } else if (o.doneAt) d.doneAt = 0
   if (status === 'cancelled' && !o.restocked) { moveProducts(o, 1, 'Hoàn lại', `Hủy ${label}`); d.restocked = true }
   if (status !== 'cancelled' && o.restocked) { moveProducts(o, -1, 'Xuất cho đơn web', `Khôi phục ${label} đã hủy`); d.restocked = false }

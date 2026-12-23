@@ -2,6 +2,7 @@
 // Dùng chung cho đơn Bán hàng và đơn Xưởng. Đơn xưởng nối với đơn Bán hàng thì lấy danh sách sản phẩm + dấu tích từ đơn Bán hàng
 // (tích ở bên nào cũng thấy ở bên kia). Đơn xưởng tạo riêng thì cả đơn là 1 dòng. Phiếu KHÔNG in tiền.
 import { getStore, write } from './store.js'
+import { noteText } from './product.js'
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const dmy = (s) => (s ? s.split('-').reverse().join('/') : '')
@@ -10,7 +11,7 @@ export const SIZES = { t76: ['Giấy nhiệt 76 × 130 mm', 76, 130], a7: ['A7 (
 /** Khoá của 1 dòng sản phẩm (để lưu dấu tích) */
 export const lineKey = (i) => i.key || `${i.id || ''}|${i.name}|${i.color || ''}`
 const cfgText = (c = {}) => [c.material, c.layer && `layer ${c.layer}mm`, c.infill != null && c.infill !== '' && `infill ${c.infill}%`, c.dims?.length && `${c.dims.join('×')}mm`, c.design && 'cần thiết kế'].filter(Boolean).join(' · ')
-const linesOf = (o) => (o.items || []).map((i) => ({ key: lineKey(i), name: i.name, color: i.color || '', qty: i.qty, opt: cfgText(i.cfg), note: i.cfg?.note || '', file: i.cfg?.fileName || '' }))
+const linesOf = (o) => (o.items || []).map((i) => ({ key: lineKey(i), name: i.name, color: i.color || '', qty: i.qty, opt: cfgText(i.cfg), note: [noteText(i), i.cfg?.note].filter(Boolean).join(' · '), file: i.cfg?.fileName || '' }))
 
 /** Phiếu từ đơn Bán hàng. wo = danh sách đơn xưởng (lấy hạn giao, gấp, máy nếu đơn đã chuyển xưởng) */
 export function ticketOfWeb(o, wo = [], printerName = () => '') {

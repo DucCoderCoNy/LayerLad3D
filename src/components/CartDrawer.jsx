@@ -3,6 +3,7 @@ import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext.jsx'
 import { formatVND } from '../data/products.js'
 import { Thumb, btn } from './ui.jsx'
+import { noteText } from '../lib/product.js'
 
 /** Giỏ hàng trượt từ cạnh phải */
 export default function CartDrawer() {
@@ -25,6 +26,7 @@ export default function CartDrawer() {
                 <div className="flex-1">
                   <p className="font-medium text-white">{i.name}</p>
                   <p className="text-xs text-zinc-500">Màu: {i.color}{i.cfg?.material && ` · ${i.cfg.material} · ${i.cfg.layer}mm · infill ${i.cfg.infill}%`}</p>
+                  {noteText(i) && <p className="mt-0.5 text-xs text-accent">✎ {noteText(i)}</p>}
                   {i.cfg?.estimate && <p className="text-[11px] text-amber-300">Giá ước tính – LayerLab sẽ xác nhận lại</p>}
                   <div className="mt-2 flex items-center gap-2">
                     <button onClick={() => setQty(i.key, i.qty - 1)} className="rounded-md bg-white/10 p-1"><Minus size={14} /></button>

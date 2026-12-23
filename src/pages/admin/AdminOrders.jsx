@@ -16,7 +16,7 @@ import { copyText } from '../../lib/clipboard.js'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
 import { PAY_METHODS, addPayment, dueOf, methodLabel, paidOf, resync, setPayments } from '../../lib/receivables.js'
 import { needsPriceConfirm, orderCost, templates, zaloLink } from '../../lib/orderTools.js'
-import { carriersOf } from '../../lib/payments.js'
+import { autoTrackUrl, carriersOf } from '../../lib/payments.js'
 import { timeLeft } from '../../lib/deposit.js'
 import DateRange from '../../components/DateRange.jsx'
 import { Badge, DataTable, FLOW, Modal, ORDER_STATUS, PAY_STATUS, btn, btn2, inp, payStatusOf, td } from '../../components/ui.jsx'
@@ -43,7 +43,7 @@ export default function AdminOrders() {
   const hist = (o, text) => [...(o.history || []), { t: Date.now(), text }].slice(-50)
 
   /** Đổi trạng thái đơn (Hủy → hoàn tồn kho; Hoàn thành → trừ nhựa 1 lần; rời Hoàn thành/Hủy → khôi phục). Logic chung ở src/lib/orderStatus.js */
-  const setStatus = (o, status) => { const { d, msg } = statusPatch(o, status, 'đơn web'); setMsg(msg); patch(o.id, d) }
+  const setStatus = (o, status) => { const { d, msg } = statusPatch(o, status, 'đơn web'); setMsg([msg, status === 'shipping' && !o.trackingCode && `Đơn ${o.id}: nhớ nhập mã vận đơn ở khung "Vận chuyển" để khách bấm theo dõi được.`].filter(Boolean).join(' ')); patch(o.id, d) }
   /** Đổi nhanh trạng thái thanh toán: "Đã thanh toán" = ghi nhận thu nốt phần còn thiếu; "Chưa thanh toán"/"Hoàn tiền" = xóa số đã thu (có ghi bút toán đảo để còn dấu vết) */
   const setPay = (o, ps) => {
     const from = PAY_STATUS[payStatusOf(o)][0], h = (t) => hist(o, `Thanh toán: ${from} → ${PAY_STATUS[ps][0]}${t || ''}`)
@@ -166,6 +166,11 @@ export default function AdminOrders() {
             <ul className="space-y-3">{o.items.map((i, k) => { const t = tk(o), key = t.lines[k].key, on = t.done.includes(key); return (
               <li key={i.key || k}>
                 <div className="flex justify-between gap-3"><label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={on} onChange={() => toggleLine(t, key)} aria-label={`Đã làm xong ${i.name}`} className="h-4 w-4 accent-emerald-500" /><span className={on ? 'text-zinc-500 line-through' : ''}>{i.name} ({i.color}) × {i.qty}</span></label><span>{formatVND(i.price * i.qty)}</span></div>
+                {i.notes?.some((n) => n.value) && (
+                  <div className="mt-1.5 space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5">
+                    {i.notes.filter((n) => n.value).map((n, j) => <p key={j} className="flex flex-wrap items-center gap-2 text-amber-100"><span className="text-xs text-zinc-400">{n.label}:</span><b className="select-all text-base text-white">{n.value}</b>
+                      <button type="button" onClick={() => copyText(n.value).then((ok) => setMsg(ok ? `Đã copy "${n.value}"` : 'Không copy được'))} title="Copy" className="rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white"><Copy size={13} /></button></p>)}
+                  </div>)}
                 {i.cfg?.material && (
                   <div className="mt-1 rounded-lg bg-ink-900 p-2 text-xs text-zinc-400">
                     {i.cfg.material} · layer {i.cfg.layer}mm · infill {i.cfg.infill}% · ~{i.cfg.grams}g · ~{i.cfg.hours}h / sp{i.cfg.dims?.length ? ` · ${i.cfg.dims.join('×')}mm` : ''}{i.cfg.design && ' · cần thiết kế'}
@@ -226,7 +231,7 @@ export default function AdminOrders() {
 /** Nhập thông tin vận chuyển để khách theo dõi: đơn vị, mã vận đơn, link tra cứu của đơn vị vận chuyển, ghi chú hiển thị cho khách */
 function ShipForm({ o, onSave }) {
   const [st] = useStore('settings')
-  const [f, setF] = useState({ shipProvider: o.shipProvider || '', trackingCode: o.trackingCode || '', trackingUrl: o.trackingUrl || '', shipNote: o.shipNote || '', shipCost: o.shipCost ?? '' })
+  const [f, setF] = useState({ shipProvider: o.shipProvider || 'SPX Express', trackingCode: o.trackingCode || '', trackingUrl: o.trackingUrl || '', shipNote: o.shipNote || '', shipCost: o.shipCost ?? '' })
   const [err, setErr] = useState(''), set = (k, v) => setF((c) => ({ ...c, [k]: v }))
   const save = () => {
     const url = f.trackingUrl.trim()
@@ -240,7 +245,8 @@ function ShipForm({ o, onSave }) {
         <label className="text-zinc-400">Đơn vị vận chuyển<select value={f.shipProvider} onChange={(e) => set('shipProvider', e.target.value)} className={`${inp} mt-1`}>{carriersOf(st).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
         <label className="text-zinc-400">Mã vận đơn<input value={f.trackingCode} onChange={(e) => set('trackingCode', e.target.value)} className={`${inp} mt-1`} /></label>
         <label className="text-zinc-400 sm:col-span-2">Phí ship thực trả cho đơn vị vận chuyển (₫) – chỉ để tính lãi, khách không thấy<input type="number" min="0" step="1000" value={f.shipCost} onChange={(e) => set('shipCost', e.target.value)} className={`${inp} mt-1`} placeholder={`Khách trả ${formatVND(o.ship || 0)}`} /></label>
-        <label className="text-zinc-400 sm:col-span-2">Link theo dõi đơn của đơn vị vận chuyển (dán link họ gửi cho bạn)<input value={f.trackingUrl} onChange={(e) => set('trackingUrl', e.target.value)} placeholder="https://…" className={`${inp} mt-1`} /></label>
+        <label className="text-zinc-400 sm:col-span-2">Link theo dõi đơn {autoTrackUrl(f.shipProvider, 'x') ? '(để trống = web tự tạo link theo mã vận đơn)' : '(dán link đơn vị vận chuyển gửi cho bạn)'}<input value={f.trackingUrl} onChange={(e) => set('trackingUrl', e.target.value)} placeholder={autoTrackUrl(f.shipProvider, f.trackingCode) || 'https://…'} className={`${inp} mt-1`} />
+          {!f.trackingUrl.trim() && autoTrackUrl(f.shipProvider, f.trackingCode) && <span className="mt-1 block text-xs text-emerald-400">Khách sẽ bấm vào: <a href={autoTrackUrl(f.shipProvider, f.trackingCode)} target="_blank" rel="noopener noreferrer" className="underline">{autoTrackUrl(f.shipProvider, f.trackingCode)}</a></span>}</label>
         <label className="text-zinc-400 sm:col-span-2">Ghi chú cho khách (tùy chọn)<input value={f.shipNote} maxLength={300} onChange={(e) => set('shipNote', e.target.value)} placeholder="VD: Đã bàn giao cho GHN lúc 15:00, dự kiến giao 2–3 ngày" className={`${inp} mt-1`} /></label>
       </div>
       {err && <p className="text-red-400">{err}</p>}

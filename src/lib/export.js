@@ -1,3 +1,4 @@
+import { noteText } from './product.js'
 // Xuất phiếu giao hàng (in / lưu PDF qua hộp thoại in của trình duyệt) và xuất Excel (CSV mở bằng Excel)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const vnd = (n) => new Intl.NumberFormat('vi-VN').format(n || 0) + '₫'
@@ -13,7 +14,7 @@ export function printSlips(orders, st) {
       <header><div><b class="shop">${esc(st.storeName)}</b><br>${esc(st.phone)}${st.address ? '<br>' + esc(st.address) : ''}</div><div class="id">PHIẾU GIAO HÀNG<br><b>${esc(o.id)}</b><br>${new Date(o.createdAt).toLocaleDateString('vi-VN')}</div></header>
       <div class="box"><small>NGƯỜI NHẬN</small><br><b class="big">${esc(c.name)}</b> · <b>${esc(c.phone)}</b><br>${esc(c.address)}</div>
       <table><thead><tr><th>Sản phẩm</th><th>Màu / tùy chọn</th><th>SL</th><th class="r">Thành tiền</th></tr></thead><tbody>
-        ${(o.items || []).map((i) => `<tr><td>${esc(i.name)}</td><td>${esc(i.color)}</td><td>${i.qty}</td><td class="r">${vnd(i.price * i.qty)}</td></tr>`).join('')}
+        ${(o.items || []).map((i) => `<tr><td>${esc(i.name)}${noteText(i) ? `<br><b>✎ ${esc(noteText(i))}</b>` : ''}</td><td>${esc(i.color)}</td><td>${i.qty}</td><td class="r">${vnd(i.price * i.qty)}</td></tr>`).join('')}
       </tbody></table>
       <p class="r">Phí giao hàng: ${o.ship ? vnd(o.ship) : 'Miễn phí'}</p>
       <div class="cod">${cod ? `THU HỘ (COD): <b>${vnd(cod)}</b>` : 'ĐÃ THANH TOÁN – KHÔNG THU TIỀN'}</div>

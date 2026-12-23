@@ -10,11 +10,12 @@ export function CartProvider({ children }) {
   useEffect(() => localStorage.setItem('ll3d:cart', JSON.stringify(items)), [items])
 
   /** v = phân loại khách chọn ({ id, name, price, image }) – sản phẩm có phân loại thì giá theo phân loại; server tính lại giá khi đặt */
-  const addItem = (p, color = 'Trắng', qty = 1, v = null) => {
+  /** notes = ghi chú khách điền cho sản phẩm in theo yêu cầu [{ label, value }] – khác ghi chú thì tách dòng */
+  const addItem = (p, color = 'Trắng', qty = 1, v = null, notes = []) => {
     setItems((cur) => {
-      const key = p.id + (v ? '|' + v.id : '') + '|' + color
+      const key = p.id + (v ? '|' + v.id : '') + '|' + color + (notes.length ? '|' + JSON.stringify(notes.map((n) => n.value)) : '')
       if (cur.some((i) => i.key === key)) return cur.map((i) => (i.key === key ? { ...i, qty: i.qty + qty } : i))
-      return [...cur, { key, id: p.id, name: v ? `${p.name} – ${v.name}` : p.name, price: v ? +v.price : p.price, image: v?.image || p.images?.[0] || p.image, hue: p.hue, color, qty, ...(v && { variant: v.id, vname: v.name }) }]
+      return [...cur, { key, id: p.id, name: v ? `${p.name} – ${v.name}` : p.name, price: v ? +v.price : p.price, image: v?.image || p.images?.[0] || p.image, hue: p.hue, color, qty, ...(v && { variant: v.id, vname: v.name }), ...(notes.length && { notes }) }]
     })
     setOpen(true)
   }

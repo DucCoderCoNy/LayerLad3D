@@ -4,6 +4,8 @@ import { payStatusOf } from '../components/ui.jsx'
 import { DEFSET, calc, plan, printerOf } from './workshop.js'
 import { dueOf, paidOf } from './receivables.js'
 import { RULE_DEFAULTS } from './rules.js'
+import { noteText } from './product.js'
+import { trackUrlOf } from '../components/OrderTracking.jsx'
 
 const HOUR = 36e5
 const needsPriceConfirm = (o) => !['cancelled', 'done'].includes(o.status) && o.items?.some((i) => i.cfg?.estimate)
@@ -56,12 +58,12 @@ export function templateVars(o, st) {
   const bank = `${st.bankHolder || ''} – STK ${st.bankAccount || ''} – nội dung: ${o.id}`
   return {
     ten: c.name || 'bạn', ma: o.id, cua_hang: st.storeName || 'LayerLab 3D', tong: formatVND(o.total), ship: formatVND(o.ship), da_thu: formatVND(paid), con_lai: formatVND(due), stk: bank,
-    mon: (o.items || []).map((i) => `• ${i.name}${i.color ? ` (${i.color})` : ''} × ${i.qty}`).join('\n'),
+    mon: (o.items || []).map((i) => `• ${i.name}${i.color ? ` (${i.color})` : ''} × ${i.qty}${noteText(i) ? ` – ${noteText(i)}` : ''}`).join('\n'),
     chi_tiet_tien: `Tổng thanh toán: ${formatVND(o.total)} (đã gồm ship ${formatVND(o.ship)}${o.discount > 0 ? `, đã giảm ${formatVND(o.discount)}` : ''}).${paid > 0 ? ` Đã nhận ${formatVND(paid)}, còn lại ${formatVND(due)}.` : ''}`,
     huong_dan_tt: c.payment === 'bank' ? `Bạn vui lòng chuyển khoản: ${bank}.` : 'Thanh toán khi nhận hàng (COD).',
     da_nhan_text: paid > 0 ? ` (đã nhận ${formatVND(paid)})` : '',
-    ma_van_don: o.trackingCode || '', don_vi_vc: o.shipProvider || '', link_theo_doi: o.trackingUrl || '',
-    dvvc_text: o.shipProvider ? ` qua ${o.shipProvider}` : '', mvd_text: o.trackingCode ? `, mã vận đơn: ${o.trackingCode}` : '', link_text: o.trackingUrl ? `\nTheo dõi hành trình: ${o.trackingUrl}` : '',
+    ma_van_don: o.trackingCode || '', don_vi_vc: o.shipProvider || '', link_theo_doi: trackUrlOf(o),
+    dvvc_text: o.shipProvider ? ` qua ${o.shipProvider}` : '', mvd_text: o.trackingCode ? `, mã vận đơn: ${o.trackingCode}` : '', link_text: trackUrlOf(o) ? `\nTheo dõi hành trình: ${trackUrlOf(o)}` : '',
     cod_text: c.payment === 'cod' && due > 0 ? ` Bạn thanh toán ${formatVND(due)} khi nhận hàng.` : '',
   }
 }

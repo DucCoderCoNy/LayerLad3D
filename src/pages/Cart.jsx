@@ -7,6 +7,7 @@ import { freeShipGap, isCustomItem } from '../lib/cartUtils.js'
 import { useTitle } from '../lib/seo.js'
 import { Thumb, btn } from '../components/ui.jsx'
 import RecentlyViewed from '../components/RecentlyViewed.jsx'
+import { noteText } from '../lib/product.js'
 
 /** Trang giỏ hàng đầy đủ (ngoài ngăn kéo giỏ nhanh) */
 export default function Cart() {
@@ -23,7 +24,7 @@ export default function Cart() {
           <li key={i.key} className="flex gap-4 rounded-2xl border border-white/10 bg-ink-800 p-4">
             <Thumb p={i} className="h-20 w-20 shrink-0 rounded-xl" />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-white">{i.name}</p><p className="text-sm text-zinc-500">{i.color}</p><p className="mt-1 text-accent">{formatVND(i.price)}</p>
+              <p className="font-semibold text-white">{i.name}</p><p className="text-sm text-zinc-500">{i.color}</p>{noteText(i) && <p className="text-sm text-accent">✎ {noteText(i)}</p>}<p className="mt-1 text-accent">{formatVND(i.price)}</p>
               <div className="mt-2 flex items-center gap-2">
                 <button aria-label="Giảm số lượng" onClick={() => setQty(i.key, i.qty - 1)} className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 hover:bg-white/20"><Minus size={14} /></button>
                 <span className="w-8 text-center text-white" aria-live="polite">{i.qty}</span>

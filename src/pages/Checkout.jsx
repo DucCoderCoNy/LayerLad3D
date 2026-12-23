@@ -15,6 +15,7 @@ import DepositBox from '../components/DepositBox.jsx'
 import { noteText } from '../lib/product.js'
 import PromoBox from '../components/PromoBox.jsx'
 import { forgetCode } from '../lib/promo.js'
+import { autoBankOn, useLivePay } from '../lib/sepay.js'
 
 /** Phí ship: miễn phí khi đơn đạt ngưỡng trong Cài đặt */
 export const shipOf = (st, subtotal, zone) => {
@@ -140,7 +141,7 @@ export function OrderDone() {
   const { id } = useParams()
   const [st] = useStore('settings')
   useStore('orders')
-  const o = findOrder(id)
+  const { o, justPaid, waiting } = useLivePay(findOrder(id), autoBankOn(st)) // SePay (migration 015): tự đổi khi shop nhận được tiền
   if (!o) return <div className="py-32 text-center text-zinc-400">Không tìm thấy đơn hàng.</div>
   return (
     <div className="mx-auto max-w-lg px-5 py-16 text-center">
@@ -148,15 +149,17 @@ export function OrderDone() {
       <h1 className="mt-4 font-display text-3xl font-bold text-white">{o.status === 'deposit' ? 'Đã nhận đơn – chờ đặt cọc' : 'Đặt hàng thành công'}</h1>
       <p className="mt-2 text-zinc-400">Mã đơn <b className="text-white">{o.id}</b>. {o.status === 'deposit' ? 'Chuyển cọc theo hướng dẫn bên dưới để shop bắt đầu làm đơn.' : 'Bên mình sẽ gọi xác nhận trong thời gian sớm nhất.'}</p>
       {o.status === 'deposit' && <div className="mt-6"><DepositBox o={o} /></div>}
+      {justPaid && <p className="mt-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 font-semibold text-emerald-300">✓ Shop đã nhận {o.payStatus === 'paid' ? 'đủ tiền thanh toán' : 'tiền cọc'}. Đơn đang được xử lý, cảm ơn bạn!</p>}
       <p className="mt-1 text-sm text-zinc-500">Tra cứu tình trạng đơn tại <Link to="/tra-cuu" className="text-accent">Tra cứu đơn</Link> bằng số điện thoại đặt hàng.</p>
       {(o.items || []).some((i) => i.cfg?.estimate) && <p className="mx-auto mt-3 max-w-md rounded-lg bg-amber-500/10 p-3 text-xs text-amber-200">Giá món in theo yêu cầu là ước tính; LayerLab 3D sẽ xác nhận lại sau khi kiểm tra file.</p>}
       {o.status !== 'deposit' && <div className="mt-8 text-left"><Steps o={o} /></div>}
       <div className="mt-6 text-left"><ShipBox o={o} /></div>
-      {o.customer.payment === 'bank' && (
+      {o.customer.payment === 'bank' && o.payStatus !== 'paid' && (
         <div className="mt-8 rounded-2xl border border-white/10 bg-ink-800 p-6">
           <img src={qrUrl(st, o.total, o.id)} alt="QR chuyển khoản" className="mx-auto w-64 rounded-xl bg-paper p-2" />
           <p className="mt-4 text-sm text-zinc-400">Quét QR để chuyển <b className="text-accent">{formatVND(o.total)}</b></p>
           <p className="text-sm text-zinc-500">{st.bankHolder} · STK {st.bankAccount}<br />Nội dung: <b className="text-white">{o.id}</b></p>
+          {waiting && <p className="mt-2 text-xs text-emerald-300">Hệ thống tự xác nhận trong khoảng 1 phút sau khi bạn chuyển, trang này tự cập nhật.</p>}
         </div>
       )}
       <Link to="/shop" className="mt-8 inline-block text-accent hover:underline">Tiếp tục mua sắm</Link>

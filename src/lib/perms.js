@@ -19,7 +19,7 @@ export const ROLE_LABEL = { customer: 'Khách', staff: 'Thành viên xưởng', 
 
 // Bộ sưu tập → các khu được ghi. 'wc' (thu chi): người không có quyền Tài chính chỉ được THÊM khoản tự động (tiền thu đơn, mua nhựa…)
 export const COL_AREAS = {
-  orders: ['sales', 'workshop'], requests: ['sales'], customers: ['sales'], promos: ['sales'],
+  orders: ['sales', 'workshop'], requests: ['sales'], customers: ['sales'], promos: ['sales'], banktx: ['sales', 'finance'],
   products: ['products', 'sales', 'workshop', 'stock'], categories: ['products'], colors: ['products'],
   wo: ['workshop', 'sales'], printers: ['workshop', 'stock'], printprofiles: ['workshop'], wlog: ['workshop'], pjobs: ['workshop', 'stock'],
   ws: ['stock', 'workshop', 'sales'], wmove: ['stock', 'workshop', 'sales'], suppliers: ['stock'],
@@ -53,7 +53,7 @@ export const permSummary = (perms) => AREAS.filter((a) => lv(perms, a.key) > 0).
 
 // Tên dễ hiểu của từng bộ sưu tập dữ liệu (dùng cho Nhật ký thao tác và Khôi phục dữ liệu)
 export const COL_LABEL = {
-  orders: 'Đơn hàng', requests: 'Yêu cầu báo giá', customers: 'Khách hàng', promos: 'Khuyến mãi', products: 'Sản phẩm', categories: 'Danh mục', colors: 'Màu nhựa',
+  orders: 'Đơn hàng', requests: 'Yêu cầu báo giá', customers: 'Khách hàng', promos: 'Khuyến mãi', banktx: 'Tiền vào (SePay)', products: 'Sản phẩm', categories: 'Danh mục', colors: 'Màu nhựa',
   wo: 'Đơn xưởng', printers: 'Máy in', printprofiles: 'Thông số in', wlog: 'Nhật ký in lỗi', pjobs: 'Lần in máy thật', ws: 'Kho', wmove: 'Xuất nhập kho',
   suppliers: 'Nhà cung cấp', wset: 'Cài đặt xưởng', wc: 'Thu chi', recurring: 'Chi phí định kỳ', posts: 'Bài viết', showcase: 'Thư viện', settings: 'Cài đặt web', profiles: 'Tài khoản & quyền', records: 'Khôi phục dữ liệu',
 }

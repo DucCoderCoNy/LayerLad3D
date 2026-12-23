@@ -11,6 +11,7 @@ import { restorePack } from '../../lib/supplies.js'
 import { moveProducts, statusPatch } from '../../lib/orderStatus.js'
 import { dayKey, inRange } from '../../lib/finance.js'
 import ManualOrder from './ManualOrder.jsx'
+import BankTxPanel from './BankTxPanel.jsx'
 import { safeUrl } from '../../components/OrderTracking.jsx'
 import { copyText } from '../../lib/clipboard.js'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
@@ -131,6 +132,7 @@ export default function AdminOrders() {
         <h1 className="font-display text-3xl font-bold text-white">Đơn hàng</h1>
         <div className="flex flex-wrap gap-2"><button onClick={() => setManual(true)} className={btn}>+ Tạo đơn thủ công</button><button onClick={() => printSlips(shown, st)} className={btn2}>In phiếu giao ({shown.length})</button><button onClick={() => printSummary(shown.filter((x) => ACTIVE.includes(x.status)).map(tk), shop)} className={btn2} title="Gộp mọi sản phẩm chưa làm xong của các đơn đang hiển thị (Mới → Hoàn thiện)">Phiếu tổng hợp việc cần làm</button><button onClick={exportXls} className={btn2}>Xuất Excel (CSV)</button></div>
       </div>
+      <BankTxPanel open={(id) => { setSel(id); setEdit(false) }} />
       <div className="space-y-3 rounded-2xl border border-white/10 bg-ink-800 p-4">
         <DateRange value={range} onChange={(r) => { setRange(r); setPage(1) }} />
         <div className="flex flex-wrap gap-2">

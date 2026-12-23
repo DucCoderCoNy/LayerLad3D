@@ -6,6 +6,7 @@ import { qrUrl } from '../../lib/payments.js'
 import { checkImageStorage } from '../../lib/upload.js'
 import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import TelegramBox from './TelegramBox.jsx'
+import SepayBox from './SepayBox.jsx'
 import { RULE_DEFAULTS } from '../../lib/rules.js'
 import { CHANNELS } from '../../lib/channelOrders.js'
 import { SHIPPING_PROVIDERS } from '../../lib/payments.js'
@@ -139,7 +140,10 @@ export default function AdminSettings() {
           </Group>
           <Group title="Đặt cọc đơn thanh toán khi nhận hàng (COD)">
             {input('depositPct', 'Tiền cọc (% tổng đơn, 0 = không cần cọc)', { num: true, def: 20 })}{input('depositHours', 'Hạn chuyển cọc (giờ)', { num: true, def: 24 })}
-            <p className="text-xs text-zinc-500">Khách chọn COD sẽ thấy mã QR chuyển cọc (làm tròn lên nghìn đồng). Đơn ở trạng thái "Chờ đặt cọc" cho tới khi bạn bấm "Đã nhận cọc" trong chi tiết đơn; quá hạn chưa cọc thì đơn tự hủy và hoàn tồn kho. Đơn tạo thủ công không cần cọc.</p>
+            <p className="text-xs text-zinc-500">Khách chọn COD sẽ thấy mã QR chuyển cọc (làm tròn lên nghìn đồng). Đơn ở trạng thái "Chờ đặt cọc" cho tới khi bạn bấm "Đã nhận cọc" trong chi tiết đơn (hoặc SePay tự xác nhận khi tiền về – khung bên dưới); quá hạn chưa cọc thì đơn tự hủy và hoàn tồn kho. Đơn tạo thủ công không cần cọc.</p>
+          </Group>
+          <Group title="Tự xác nhận chuyển khoản (SePay · MB Bank)" wide hint="Khách chuyển khoản đúng nội dung (mã đơn) → SePay báo về web → đơn tự ghi tiền: đơn chờ cọc đủ tiền tự chuyển sang “Mới”, đơn chuyển khoản đủ tiền thành “Đã thanh toán”. Khoản nào không tìm thấy đơn hiện ở Đơn hàng → Tiền vào chưa khớp đơn.">
+            <SepayBox on={f.autoBank} setOn={(v) => set('autoBank', v)} account={f.bankAccount} />
           </Group>
           <Group title="Phí giao hàng">
             {input('shipFee', 'Phí giao hàng chung (₫)', { num: true })}{input('freeShipOver', 'Miễn phí ship từ (₫)', { num: true })}

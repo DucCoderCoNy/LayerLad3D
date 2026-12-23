@@ -6,7 +6,7 @@
 //  • Bán hàng đổi tổng tiền / khoản thu / tên, SĐT khách → đơn xưởng cập nhật giá, đã thu, khách. Hủy đơn bán → đơn xưởng Huỷ (khôi phục → Chờ in). Xóa đơn bán → xóa đơn xưởng.
 //  • Xưởng đổi trạng thái: Đang in → Đang in · Hoàn thành → Hoàn thiện · Đã giao → Hoàn thành · Huỷ → hỏi rồi hủy đơn bán. Xóa đơn xưởng → đơn bán tách khỏi xưởng (tiền vẫn ở đơn bán).
 // Đơn chuyển xưởng theo cách cũ (có o.wo nhưng không có woId) giữ nguyên như trước, không đồng bộ.
-import { getStore, onWrite, write } from './store.js'
+import { getStore, myRole, onRemote, onWrite, write } from './store.js'
 import { BLANK, DEFSET, calc, uid } from './workshop.js'
 import { addPayment, paidOf } from './receivables.js'
 import { histAdd, statusPatch } from './orderStatus.js'
@@ -108,4 +108,6 @@ export function startOrderSync() {
   if (started) return
   started = true
   onWrite((k, old, nv) => { if (k === 'orders') fromOrders(old || [], nv || []); else if (k === 'wo') fromWo(old || [], nv || []) })
+  // Máy chủ tự ghi tiền vào đơn (SePay – migration 015) → đơn xưởng đang nối cập nhật "đã thu". Chỉ máy admin làm (thành viên có thể không có quyền sửa đơn xưởng)
+  onRemote((k, old, nv) => { if (k === 'orders' && myRole() === 'admin') fromOrders(old || [], nv || []) })
 }

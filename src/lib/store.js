@@ -28,6 +28,7 @@ const SEED = {
   suppliers: [],            // nhà cung cấp (Admin: Kho → Tổng quan kho)
   recurring: [],            // chi phí định kỳ hàng tháng (thuê chỗ, internet…) – Admin: Thu chi → Chi phí định kỳ
   wlog: [],                 // nhật ký in lỗi / phế phẩm của xưởng (Admin: Tổng quan xưởng)
+  banktx: [],               // tiền vào tài khoản do SePay báo (migration 015): đã tự khớp đơn / chưa khớp – Admin: Đơn hàng
   promos: [],               // chương trình / mã khuyến mãi (Admin: Bán hàng → Khuyến mãi); khách chỉ thấy mã công khai qua promo_list()
   customers: [],            // ghi chú nội bộ theo khách (id = số điện thoại chuẩn hóa); lịch sử mua tính từ đơn hàng
   orders: [],
@@ -45,7 +46,7 @@ const SEED = {
   },
 }
 const OBJ = ['settings', 'wset']                 // bộ sưu tập dạng 1 object (lưu id 'main')
-const DESC = ['orders', 'requests', 'wo', 'wc', 'pjobs', 'alog']  // mới nhất lên đầu
+const DESC = ['orders', 'requests', 'wo', 'wc', 'pjobs', 'alog', 'banktx']  // mới nhất lên đầu
 export const KEYS = Object.keys(SEED).filter((k) => !(supa && k === 'users')) // users chỉ có ở chế độ local
 // Chế độ server: khách chỉ tải dữ liệu công khai; đơn/yêu cầu của chính mình khi đã đăng nhập; phần còn lại chỉ admin (tránh tải thừa + RLS vẫn chặn ở server)
 const PUBLIC_KEYS = ['products', 'categories', 'posts', 'showcase', 'colors', 'settings']
@@ -100,6 +101,9 @@ export async function reloadAll() { if (!supa) return; await Promise.all(keysFor
  *  Chỉ chạy với thay đổi do máy này ghi, không chạy với cập nhật realtime từ máy khác (máy kia đã tự đồng bộ). */
 const writeHooks = new Set()
 export const onWrite = (fn) => { writeHooks.add(fn); return () => writeHooks.delete(fn) }
+/** Hàm được gọi khi máy chủ báo một bộ sưu tập đổi (realtime) – vd máy chủ tự ghi tiền SePay vào đơn, không qua máy nào (k, cũ, mới) */
+const remoteHooks = new Set()
+export const onRemote = (fn) => { remoteHooks.add(fn); return () => remoteHooks.delete(fn) }
 
 /** Ghi giá trị mới cho 1 bộ sưu tập (cập nhật giao diện ngay, rồi đồng bộ lên server) */
 export function write(k, v) {
@@ -203,6 +207,7 @@ if (supa) {
   supa.channel('records').on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, (p) => {
     const row = p.eventType === 'DELETE' ? p.old : p.new, k = row?.collection
     if (!k || !keysFor().includes(k)) return
+    const before = read(k)
     if (OBJ.includes(k)) { if (p.eventType !== 'DELETE') cache[k] = { ...SEED[k], ...p.new.data } }
     else {
       const arr = [...read(k)], i = arr.findIndex((x) => x.id === row.id)
@@ -212,6 +217,7 @@ if (supa) {
       cache[k] = arr
     }
     emit()
+    remoteHooks.forEach((fn) => { try { fn(k, before, read(k)) } catch (e) { console.error(e) } })
   }).subscribe()
   document.addEventListener('visibilitychange', () => !document.hidden && reloadAll())
 }

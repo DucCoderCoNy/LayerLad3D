@@ -4,6 +4,7 @@ import { formatVND } from '../data/products.js'
 import { useStore } from '../lib/store.js'
 import { qrUrl } from '../lib/payments.js'
 import { timeLeft } from '../lib/deposit.js'
+import { autoBankOn } from '../lib/sepay.js'
 
 /** Khung chuyển tiền cọc cho đơn COD đang "Chờ đặt cọc": mã QR đúng số tiền + nội dung, đếm ngược hạn cọc */
 export default function DepositBox({ o, compact = false }) {
@@ -24,7 +25,7 @@ export default function DepositBox({ o, compact = false }) {
             <p className="mt-1 text-zinc-300">{st.bankHolder} · STK <b className="select-all text-white">{st.bankAccount}</b></p>
             <p>Số tiền: <b className="text-accent">{formatVND(o.depositDue)}</b></p>
             <p>Nội dung: <b className="select-all text-white">{memo}</b></p>
-            <p className="mt-2 text-xs text-zinc-500">Shop xác nhận cọc trong giờ làm việc, trạng thái đơn sẽ chuyển sang "Mới".</p>
+            {autoBankOn(st) ? <p className="mt-2 text-xs text-emerald-300">Chuyển đúng số tiền và nội dung, hệ thống tự xác nhận trong khoảng 1 phút.</p> : <p className="mt-2 text-xs text-zinc-500">Shop xác nhận cọc trong giờ làm việc, trạng thái đơn sẽ chuyển sang "Mới".</p>}
           </div>
         </div>
       ) : <p className="mt-3 text-sm text-zinc-400">Shop sẽ liên hệ để gửi thông tin chuyển cọc.</p>}

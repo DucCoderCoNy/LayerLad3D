@@ -1,6 +1,7 @@
-// Cấu hình Cloudflare (Workers – web tĩnh): đưa thư mục dist lên, mọi đường dẫn lạ mở index.html (web 1 trang)
 {
   "name": "layerlad3d",
   "compatibility_date": "2025-06-01",
-  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+  // worker/index.js chỉ xử lý /api/* (SePay báo tiền vào); các trang còn lại trả thẳng từ dist/
+  "main": "worker/index.js",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] }
 }

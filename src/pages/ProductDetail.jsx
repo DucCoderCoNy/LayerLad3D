@@ -35,7 +35,7 @@ export default function ProductDetail() {
   })
   const promos = usePublicPromos(), [copied, setCopied] = useState('')
   // Thanh mua hàng dính đáy màn hình (điện thoại) khi nút mua chính đã cuộn khuất
-  const buyRef = useRef(null), [bar, setBar] = useState(false)
+  const buyRef = useRef(null), [bar, setBar] = useState(false), touch = useRef(null)
   useEffect(() => {
     let raf = 0
     const f = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const el = buyRef.current; setBar(!!el && el.getBoundingClientRect().bottom < 0) }) }
@@ -79,12 +79,14 @@ export default function ProductDetail() {
       <div className="grid gap-8 md:grid-cols-2 lg:gap-12">
         {/* Ảnh mô tả */}
         <div className="md:sticky md:top-24 md:self-start">
-          <div className="group relative overflow-hidden rounded-3xl border border-white/10 bg-ink-900">
+          <div className="group relative touch-pan-y overflow-hidden rounded-3xl border border-white/10 bg-ink-900"
+            onTouchStart={(e) => { touch.current = e.touches[0].clientX }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); touch.current = null; if (imgs.length > 1 && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1) }}>
             <Thumb p={{ ...p, image: imgs[pic] }} className="aspect-square w-full" />
             {imgs.length > 1 && <>
               <button onClick={() => go(-1)} aria-label="Ảnh trước" className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-ink-950/70 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100"><ChevronLeft size={20} /></button>
               <button onClick={() => go(1)} aria-label="Ảnh sau" className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-ink-950/70 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100"><ChevronRight size={20} /></button>
-              <span className="absolute bottom-3 right-3 rounded-full bg-ink-950/70 px-2.5 py-1 text-xs text-white backdrop-blur">{pic + 1}/{imgs.length}</span>
+              <span className="absolute bottom-3 right-3 rounded-full bg-ink-950/70 px-2.5 py-1 text-xs text-white backdrop-blur max-md:hidden">{pic + 1}/{imgs.length}</span>
+              <span className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5 md:hidden" aria-hidden="true">{imgs.map((_, i) => <i key={i} className={`h-1.5 rounded-full shadow transition-all ${i === pic ? 'w-5 bg-paper' : 'w-1.5 bg-paper/50'}`} />)}</span>
             </>}
           </div>
           {imgs.length > 1 && (
@@ -105,9 +107,9 @@ export default function ProductDetail() {
           {deals.length > 0 && (
             <ul className="mt-4 space-y-2">{deals.map((x) => { const c = normCode(x.code); return (
               <li key={c} className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-accent/50 bg-accent/5 px-3 py-2 text-sm">
-                <Gift size={16} className="shrink-0 text-accent" /><span className="min-w-0 flex-1 text-zinc-200"><b className="text-white">{offText(x)}</b> · <span className="text-zinc-400">{condText(x)}</span></span>
+                <Gift size={16} className="shrink-0 text-accent" /><span className="min-w-0 flex-1 basis-40 text-zinc-200"><b className="text-white">{offText(x)}</b> · <span className="text-zinc-400">{condText(x)}</span></span>
                 {x.auto ? <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">Tự động áp dụng</span>
-                  : <button type="button" onClick={() => copy(c)} title="Sao chép mã – tự điền khi thanh toán" className="rounded-md border border-accent px-2 py-0.5 text-xs font-bold tracking-wider text-accent hover:bg-accent/10">{copied === c ? 'Đã sao chép ✓' : `Mã ${c}`}</button>}
+                  : <button type="button" onClick={() => copy(c)} title="Sao chép mã – tự điền khi thanh toán" className="shrink-0 rounded-md border border-accent px-2 py-0.5 text-xs font-bold tracking-wider text-accent hover:bg-accent/10">{copied === c ? 'Đã sao chép ✓' : `Mã ${c}`}</button>}
               </li>) })}</ul>)}
           {p.desc && <p className="mt-4 whitespace-pre-line leading-relaxed text-zinc-400">{p.desc}</p>}
 
@@ -186,7 +188,7 @@ export default function ProductDetail() {
         </section>)}
 
       {/* Thanh mua hàng dính đáy màn hình trên điện thoại */}
-      <div className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900/95 px-4 py-3 backdrop-blur transition-transform duration-300 md:hidden ${bar ? 'translate-y-0' : 'translate-y-full'}`} aria-hidden={!bar}>
+      <div className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900/95 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-transform duration-300 md:hidden ${bar ? 'translate-y-0' : 'translate-y-full'}`} aria-hidden={!bar}>
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1"><p className="truncate text-xs text-zinc-400">{v ? v.name : p.name}</p><p className="font-display text-lg font-bold text-accent">{v ? formatVND(v.price) : priceRange(p)}</p></div>
           <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(false)} aria-label="Thêm vào giỏ hàng" className="rounded-xl border border-accent px-3 py-2.5 text-sm font-semibold text-accent disabled:opacity-40">Thêm vào giỏ</button>

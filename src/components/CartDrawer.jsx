@@ -41,7 +41,7 @@ export default function CartDrawer() {
             ))}
           </ul>
         )}
-        <div className="border-t border-white/10 p-5">
+        <div className="border-t border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="mb-4 flex justify-between text-lg"><span className="text-zinc-400">Tạm tính</span><b className="text-white">{formatVND(total)}</b></div>
           {items.length > 0 && <PromoNudge items={items} className="mb-4" />}
           <Link to="/checkout" onClick={() => setOpen(false)} className={`${btn} block text-center ${items.length ? '' : 'pointer-events-none opacity-50'}`}>Thanh toán</Link>

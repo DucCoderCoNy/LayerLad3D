@@ -27,14 +27,14 @@ export default function ProductCard({ p }) {
         </div>
       </Link>
       <HeartBtn id={p.id} name={p.name} />
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
         <p className="text-xs text-zinc-500">{cats.find((c) => c.id === p.category)?.label || '\u00a0'}</p>
         <Link to={productPath(p)} className="mt-1 line-clamp-2 font-medium leading-snug text-white transition group-hover:text-accent">{p.name}</Link>
         {cs.length > 1 && <div className="mt-2 flex items-center gap-1" aria-label={`${cs.length} màu`}>{cs.slice(0, 6).map((c) => <i key={c.id} title={c.name} className="h-3.5 w-3.5 rounded-full border border-white/20" style={{ background: c.hex }} />)}{cs.length > 6 && <span className="text-[11px] text-zinc-500">+{cs.length - 6}</span>}</div>}
-        <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-          <p className="font-display text-lg font-bold text-accent">{hasManyPrices(p) && <span className="mr-1 text-xs font-normal text-zinc-500">Từ</span>}{formatVND(minPrice(p))}</p>
+        <div className="mt-auto flex items-end justify-between gap-2 pt-3 sm:gap-3">
+          <p className="font-display text-base font-bold text-accent sm:text-lg">{hasManyPrices(p) && <span className="mr-1 text-xs font-normal text-zinc-500">Từ</span>}{formatVND(minPrice(p))}</p>
           <button disabled={out} onClick={add} aria-label={choose ? `Chọn phân loại ${p.name}` : `Thêm ${p.name} vào giỏ`} title={choose ? 'Chọn phân loại' : 'Thêm vào giỏ'}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-white transition hover:bg-accent hover:text-onaccent disabled:opacity-40 disabled:hover:bg-white/10 disabled:hover:text-white">
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent transition sm:h-9 sm:w-9 sm:bg-white/10 sm:text-white hover:bg-accent hover:text-onaccent disabled:opacity-40 disabled:hover:bg-white/10 disabled:hover:text-white">
             <Plus size={18} />
           </button>
         </div>

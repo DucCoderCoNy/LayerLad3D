@@ -32,14 +32,7 @@ export default function Shop() {
   const count = (id) => active.filter((p) => id === 'all' || p.category === id).length
   const tabs = [{ id: 'all', label: 'Tất cả' }, ...cats.filter((c) => count(c.id) > 0)]
   const chip = (on) => `whitespace-nowrap rounded-full border px-4 py-2 text-sm transition ${on ? 'border-accent bg-accent font-semibold text-onaccent' : 'border-white/10 text-zinc-300 hover:border-white/30 hover:text-white'}`
-  return (
-    <div className="mx-auto max-w-site px-5 py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-white md:text-4xl">{activeCat ? activeCat.label : 'Cửa hàng'}</h1>
-          <p className="mt-1 text-sm text-zinc-500">{loaded ? `${list.length} sản phẩm` : '\u00a0'}{q && <> cho “<b className="text-zinc-300">{q}</b>”</>}</p>
-        </div>
-        <div className="flex w-full gap-2 sm:w-auto">
+  const tools = (<>
           <div className="relative flex-1 sm:w-64">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
             <input value={q} onChange={(e) => upd('q', e.target.value)} placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm" className="h-10 w-full rounded-xl border border-white/10 bg-ink-900 pl-9 pr-9 text-sm text-white outline-none focus:border-accent" />
@@ -48,12 +41,24 @@ export default function Shop() {
           <select value={sort} onChange={(e) => upd('sort', e.target.value)} aria-label="Sắp xếp" className="h-10 rounded-xl border border-white/10 bg-ink-900 px-3 text-sm text-white outline-none focus:border-accent">
             {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
+  </>)
+  return (
+    <div className="mx-auto max-w-site px-5 py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-white md:text-4xl">{activeCat ? activeCat.label : 'Cửa hàng'}</h1>
+          <p className="mt-1 text-sm text-zinc-500">{loaded ? `${list.length} sản phẩm` : '\u00a0'}{q && <> cho “<b className="text-zinc-300">{q}</b>”</>}</p>
+        </div>
+        <div className="hidden gap-2 md:flex">{tools}</div>
+      </div>
+      {/* Điện thoại: tìm kiếm + sắp xếp + danh mục dính ở đầu màn hình khi cuộn */}
+      <div className="sticky top-16 z-20 -mx-5 mt-4 bg-ink-950/95 px-5 pb-2 pt-2 backdrop-blur transition-[top] duration-300 md:static md:mx-0 md:mt-6 md:bg-transparent md:p-0 md:backdrop-blur-none [.hdr-hidden_&]:max-md:top-0">
+        <div className="flex gap-2 md:hidden">{tools}</div>
+        <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mt-0">
+        {tabs.map((c) => <button key={c.id} onClick={() => upd('cat', c.id === 'all' ? '' : c.id)} className={chip(cat === c.id)}>{c.label} <span className="opacity-60">{count(c.id)}</span></button>)}
         </div>
       </div>
-      <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1">
-        {tabs.map((c) => <button key={c.id} onClick={() => upd('cat', c.id === 'all' ? '' : c.id)} className={chip(cat === c.id)}>{c.label} <span className="opacity-60">{count(c.id)}</span></button>)}
-      </div>
-      <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">{shown.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:mt-8 md:grid-cols-3 lg:grid-cols-4">{shown.map((p) => <ProductCard key={p.id} p={p} />)}</div>
       {!loaded && <p className="py-20 text-center text-zinc-500">Đang tải sản phẩm…</p>}
       {loaded && list.length === 0 && <div className="py-20 text-center text-zinc-500"><p>Không tìm thấy sản phẩm phù hợp.</p>{(q || cat !== 'all') && <button onClick={() => setSp({}, { replace: true })} className="mt-3 text-sm text-accent hover:underline">Xem tất cả sản phẩm</button>}</div>}
       {pages > 1 && (

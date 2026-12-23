@@ -193,10 +193,10 @@ export function HeroSky() {
   const s = ss.s, fw = s.sky === 'fw' || (s.id === 'noel' && /Năm mới|năm mới/.test(countdown(s) || '')), cols = s.lights || ['#facc15']
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      <div className="fd-drift absolute -left-24 top-10 h-80 w-80 rounded-full bg-accent/20 blur-3xl" />
-      <div className="fd-drift absolute right-[-6rem] top-1/3 h-96 w-96 rounded-full bg-neon/10 blur-3xl" style={{ animationDelay: '-7s' }} />
+      <div className="fd-drift absolute -left-24 top-10 h-80 w-80 rounded-full bg-accent/20 blur-3xl max-sm:hidden" />
+      <div className="fd-drift absolute right-[-6rem] top-1/3 h-96 w-96 rounded-full bg-neon/10 blur-3xl max-sm:hidden" style={{ animationDelay: '-7s' }} />
       {fw && [[14, 22], [48, 12], [80, 26], [30, 58], [66, 50]].map(([x, y], k) => (
-        <span key={k} className="absolute opacity-80" style={{ left: `${x}%`, top: `${y}%` }}>
+        <span key={k} className={`absolute opacity-80 ${k > 2 ? 'max-sm:hidden' : ''}`} style={{ left: `${x}%`, top: `${y}%` }}>
           {Array.from({ length: 14 }, (_, i) => <i key={i} className="fd-spark" style={{ '--a': `${i * (360 / 14)}deg`, '--r': `${56 + (k % 3) * 16}px`, color: cols[(k + i) % cols.length], animationDelay: `${k * 1.1}s` }} />)}
         </span>))}
     </div>

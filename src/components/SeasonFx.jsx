@@ -34,7 +34,7 @@ export default function SeasonFx() {
 
   const bits = useMemo(() => {
     if (!s) return []
-    const n = typeof window !== 'undefined' && window.innerWidth < 640 ? 8 : 15
+    const n = typeof window !== 'undefined' && window.innerWidth < 640 ? 5 : 15
     // 3 lớp: xa (nhỏ, mờ, chậm) · giữa · gần (to, rõ, nhanh hơn) → có chiều sâu mà vẫn thưa
     return Array.from({ length: n }, (_, i) => {
       const layer = i % 3

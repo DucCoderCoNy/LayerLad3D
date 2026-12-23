@@ -13,9 +13,9 @@ export default function Process() {
   ]
   return (
     <section className="relative z-10 mx-auto -mt-8 max-w-site px-5">
-      <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 shadow-xl shadow-black/20 lg:grid-cols-4">
+      <ul className="flex snap-x snap-mandatory gap-px overflow-x-auto rounded-2xl border border-white/10 bg-white/10 shadow-xl shadow-black/20 [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:overflow-hidden lg:grid-cols-4">
         {items.map(([I, t, d]) => (
-          <li key={t} className="flex items-start gap-3 bg-ink-800 p-5 md:p-6">
+          <li key={t} className="flex w-[78%] shrink-0 snap-start items-start gap-3 bg-ink-800 p-4 sm:w-auto sm:p-5 md:p-6">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent"><I size={22} /></span>
             <div><p className="font-semibold text-white">{t}</p><p className="mt-0.5 text-sm leading-relaxed text-zinc-500">{d}</p></div>
           </li>))}

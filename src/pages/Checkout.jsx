@@ -47,6 +47,7 @@ export default function Checkout() {
   const [promo, setPromo] = useState({ res: { disc: null, ship: null }, codes: [] }) // mã khuyến mãi (máy chủ tính lại khi đặt)
   const pd = promo.res.disc, ps = promo.res.ship, off = Math.min((pd?.off || 0) + (ps?.off || 0), total + ship), grand = total + ship - off
   const dep = f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, grand) : 0 // đơn COD phải cọc trước, tính trên số tiền sau giảm (máy chủ tính lại)
+  useEffect(() => { document.documentElement.classList.add('checkout-bar'); return () => document.documentElement.classList.remove('checkout-bar') }, [])
   const set = (k) => (e) => { if (k === 'address') setPick(null); setF({ ...f, [k]: e.target.value }) }
 
   if (items.length === 0) return <div className="py-32 text-center text-zinc-400">Giỏ hàng trống. <Link to="/shop" className="text-accent">Đến cửa hàng</Link></div>
@@ -68,7 +69,7 @@ export default function Checkout() {
       .catch((x) => { setErr(x.message); setBusy(false) })
   }
   return (
-    <form onSubmit={submit} className="mx-auto grid max-w-site gap-10 px-5 py-12 md:grid-cols-5">
+    <form onSubmit={submit} className="mx-auto grid max-w-site gap-10 px-5 py-8 max-md:pb-28 md:grid-cols-5 md:py-12">
       <div className="min-w-0 space-y-4 md:col-span-3">
         <h1 className="font-display text-3xl font-bold text-white">Thanh toán</h1>
         {book.length > 0 && (
@@ -82,9 +83,9 @@ export default function Checkout() {
               </button>))}</div>
           </div>
         )}
-        <Field label="Họ và tên"><input required value={f.name} onChange={set('name')} className={inp} /></Field>
-        <Field label="Số điện thoại"><input required value={f.phone} onChange={set('phone')} className={inp} /></Field>
-        <Field label="Địa chỉ giao hàng"><textarea required rows={2} value={f.address} onChange={set('address')} className={inp} /></Field>
+        <Field label="Họ và tên"><input required autoComplete="name" value={f.name} onChange={set('name')} className={inp} /></Field>
+        <Field label="Số điện thoại"><input required type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} className={inp} /></Field>
+        <Field label="Địa chỉ giao hàng"><textarea required rows={2} autoComplete="street-address" value={f.address} onChange={set('address')} className={inp} /></Field>
         {isNew && <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="accent-orange-500" />Lưu địa chỉ này vào sổ địa chỉ cho lần sau</label>}
         {!user && <p className="text-sm text-zinc-500"><Link to="/login" className="text-accent hover:underline">Đăng nhập</Link> để lưu địa chỉ và theo dõi đơn dễ hơn.</p>}
         {st.shipZones?.length > 0 && <Field label="Khu vực giao hàng"><select value={zone} onChange={set('zone')} className={inp}>{st.shipZones.map((z) => <option key={z.id} value={z.id}>{z.name} – {formatVND(z.fee)}</option>)}</select></Field>}
@@ -101,7 +102,7 @@ export default function Checkout() {
         <PromoBox items={items} ship={ship} phone={f.phone} onChange={setPromo} />
         {dep > 0 && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">Đơn thanh toán khi nhận hàng cần <b>đặt cọc {depPct(st)}% = {formatVND(dep)}</b> qua chuyển khoản (có mã QR sau khi đặt). Shop nhận cọc thì mới bắt đầu làm đơn; phần còn lại {formatVND(grand - dep)} trả khi nhận hàng. Sau {depHours(st)} giờ chưa cọc, đơn tự hủy.</p>}
       </div>
-      <aside className="h-fit rounded-2xl border border-white/10 bg-ink-800 p-6 md:col-span-2">
+      <aside id="tom-tat-don" className="h-fit scroll-mt-20 rounded-2xl border border-white/10 bg-ink-800 p-6 md:sticky md:top-24 md:col-span-2">
         <h2 className="mb-4 font-semibold text-white">Đơn hàng</h2>
         <ul className="space-y-2 text-sm">{items.map((i) => <li key={i.key} className="flex justify-between gap-3"><span className="text-zinc-300">{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}{noteText(i) && <em className="block text-xs not-italic text-accent">✎ {noteText(i)}</em>}{i.cfg?.estimate && <em className="block text-xs not-italic text-amber-300">Giá ước tính · {i.cfg.material} {i.cfg.layer}mm infill {i.cfg.infill}%</em>}</span><span>{formatVND(i.price * i.qty)}</span></li>)}</ul>
         {items.some((i) => i.cfg?.estimate) && <p className="mt-3 rounded-lg bg-amber-500/10 p-3 text-xs text-amber-200">Đơn có món in theo yêu cầu: giá chỉ là <b>ước tính</b>. LayerLab 3D có thể xác nhận lại giá sau khi kiểm tra file và sẽ liên hệ trước khi in.</p>}
@@ -116,6 +117,18 @@ export default function Checkout() {
         </div>
         {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
         {closed && <p className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{st.closedMessage || 'Cửa hàng đang tạm ngưng nhận đơn.'}{st.reopenDate && ` Dự kiến mở lại: ${st.reopenDate.split('-').reverse().join('/')}.`}</p>}
+        {/* Điện thoại: thanh tổng tiền + Đặt hàng luôn ở đáy màn hình */}
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900/95 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+          {err && <p className="mb-2 text-sm text-red-400">{err}</p>}
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={() => document.getElementById('tom-tat-don')?.scrollIntoView({ behavior: 'smooth' })} className="min-w-0 flex-1 text-left">
+              <span className="block text-xs text-zinc-400">Tổng cộng{off > 0 && <span className="text-emerald-400"> · tiết kiệm {formatVND(off)}</span>}</span>
+              <b className="font-display text-lg text-accent">{formatVND(grand)}</b>{dep > 0 && <span className="ml-1 text-xs text-amber-300">cọc {formatVND(dep)}</span>}
+              <span className="block text-[11px] text-zinc-500 underline">Xem chi tiết</span>
+            </button>
+            <button disabled={busy || closed} className={`${btn} shrink-0 px-5 py-3 disabled:opacity-50`}>{busy ? 'Đang gửi…' : closed ? 'Tạm ngưng' : dep > 0 ? 'Đặt & chuyển cọc' : 'Đặt hàng'}</button>
+          </div>
+        </div>
         <button disabled={busy || closed} className={`${btn} mt-5 w-full disabled:opacity-50`}>{busy ? 'Đang gửi…' : closed ? 'Tạm ngưng nhận đơn' : dep > 0 ? 'Đặt hàng & chuyển cọc' : 'Đặt hàng'}</button>
       </aside>
     </form>

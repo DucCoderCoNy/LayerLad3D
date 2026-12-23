@@ -131,3 +131,11 @@ html[data-festival="halloween"][data-fx-accent][data-mode="light"] { --accent: 2
   .season-fall, .season-deco { animation: none; }
   .season-fall { display: none; }
 }
+
+/* ĐIỆN THOẠI: ô nhập cỡ chữ >= 16px để iPhone không tự phóng to trang khi bấm vào ô */
+@media (max-width: 767px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
+  html { -webkit-tap-highlight-color: transparent; }
+}
+/* Khoảng trống an toàn ở đáy (thanh vuốt iPhone) cho thanh điều hướng dưới */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }

@@ -4,12 +4,14 @@ import { ContactCta, LatestPosts, Reviews } from '../components/home/Extras.jsx'
 import Process from '../components/home/Process.jsx'
 import { useTitle } from '../lib/seo.js'
 import Reveal from '../components/Reveal.jsx'
+import PromoDeals from '../components/home/PromoDeals.jsx'
 
 export default function Home() {
   useTitle()
   return (
     <>
       <Hero />
+      <PromoDeals />
       <Process />
       <Reveal><Categories /></Reveal>
       <Reveal><FeaturedProducts /></Reveal>

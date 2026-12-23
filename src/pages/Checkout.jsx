@@ -13,6 +13,8 @@ import { MAX_ADDR, addrsOf, hasAddr, upsertAddr } from '../lib/profile.js'
 import { depHours, depPct, depositOf } from '../lib/deposit.js'
 import DepositBox from '../components/DepositBox.jsx'
 import { noteText } from '../lib/product.js'
+import PromoBox from '../components/PromoBox.jsx'
+import { forgetCode } from '../lib/promo.js'
 
 /** Phí ship: miễn phí khi đơn đạt ngưỡng trong Cài đặt */
 export const shipOf = (st, subtotal, zone) => {
@@ -42,7 +44,9 @@ export default function Checkout() {
   }, [user?.id, book.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const isNew = !!user && f.address.trim().length >= 8 && !hasAddr(book, f.address) && book.length < MAX_ADDR
   const zone = f.zone || st.shipZones?.[0]?.id || '', ship = shipOf(st, total, zone)
-  const dep = f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, total + ship) : 0 // đơn COD phải cọc trước (máy chủ tính lại)
+  const [promo, setPromo] = useState({ res: { disc: null, ship: null }, codes: [] }) // mã khuyến mãi (máy chủ tính lại khi đặt)
+  const pd = promo.res.disc, ps = promo.res.ship, off = Math.min((pd?.off || 0) + (ps?.off || 0), total + ship), grand = total + ship - off
+  const dep = f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, grand) : 0 // đơn COD phải cọc trước, tính trên số tiền sau giảm (máy chủ tính lại)
   const set = (k) => (e) => { if (k === 'address') setPick(null); setF({ ...f, [k]: e.target.value }) }
 
   if (items.length === 0) return <div className="py-32 text-center text-zinc-400">Giỏ hàng trống. <Link to="/shop" className="text-accent">Đến cửa hàng</Link></div>
@@ -55,17 +59,17 @@ export default function Checkout() {
     if (f.address.trim().length < 8) return setErr('Vui lòng nhập địa chỉ đầy đủ')
     const id = 'DH' + Date.now().toString(36).toUpperCase().slice(-5) + Math.random().toString(36).slice(2, 5).toUpperCase()
     setBusy(true)
-    placeOrder({ id, userId: user?.id || null, customer: { ...f, zone }, items: items.map(({ image, ...i }) => i), subtotal: total, ship, total: total + ship, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
+    placeOrder({ id, userId: user?.id || null, customer: { ...f, zone }, items: items.map(({ image, ...i }) => i), subtotal: total, ship, discount: off, promoCodes: promo.codes, total: grand, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
       .then(async () => {
         // Lưu địa chỉ mới vào sổ (lỗi cũng không chặn đơn đã đặt)
         if (isNew && keep) await saveProfile({ addresses: upsertAddr(book, { label: book.length ? 'Khác' : 'Nhà riêng', name: f.name.trim(), phone: f.phone.trim(), address: f.address.trim(), zone, def: !book.length }) }).catch(() => {})
-        clear(); nav('/order/' + id)
+        forgetCode(); clear(); nav('/order/' + id)
       })
       .catch((x) => { setErr(x.message); setBusy(false) })
   }
   return (
     <form onSubmit={submit} className="mx-auto grid max-w-site gap-10 px-5 py-12 md:grid-cols-5">
-      <div className="space-y-4 md:col-span-3">
+      <div className="min-w-0 space-y-4 md:col-span-3">
         <h1 className="font-display text-3xl font-bold text-white">Thanh toán</h1>
         {book.length > 0 && (
           <div>
@@ -94,7 +98,8 @@ export default function Checkout() {
             </label>
           ))}
         </fieldset>
-        {dep > 0 && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">Đơn thanh toán khi nhận hàng cần <b>đặt cọc {depPct(st)}% = {formatVND(dep)}</b> qua chuyển khoản (có mã QR sau khi đặt). Shop nhận cọc thì mới bắt đầu làm đơn; phần còn lại {formatVND(total + ship - dep)} trả khi nhận hàng. Sau {depHours(st)} giờ chưa cọc, đơn tự hủy.</p>}
+        <PromoBox items={items} ship={ship} phone={f.phone} onChange={setPromo} />
+        {dep > 0 && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">Đơn thanh toán khi nhận hàng cần <b>đặt cọc {depPct(st)}% = {formatVND(dep)}</b> qua chuyển khoản (có mã QR sau khi đặt). Shop nhận cọc thì mới bắt đầu làm đơn; phần còn lại {formatVND(grand - dep)} trả khi nhận hàng. Sau {depHours(st)} giờ chưa cọc, đơn tự hủy.</p>}
       </div>
       <aside className="h-fit rounded-2xl border border-white/10 bg-ink-800 p-6 md:col-span-2">
         <h2 className="mb-4 font-semibold text-white">Đơn hàng</h2>
@@ -103,8 +108,11 @@ export default function Checkout() {
         <div className="mt-4 space-y-1 border-t border-white/10 pt-4 text-sm">
           <div className="flex justify-between text-zinc-400"><span>Tạm tính</span><span>{formatVND(total)}</span></div>
           <div className="flex justify-between text-zinc-400"><span>Phí giao hàng</span><span>{ship ? formatVND(ship) : 'Miễn phí'}</span></div>
-          <div className="flex justify-between pt-2 text-lg font-bold text-white"><span>Tổng</span><span className="text-accent">{formatVND(total + ship)}</span></div>
-          {dep > 0 && <><div className="flex justify-between pt-1 text-amber-300"><span>Cọc trước ({depPct(st)}%)</span><b>{formatVND(dep)}</b></div><div className="flex justify-between text-zinc-400"><span>Trả khi nhận hàng</span><span>{formatVND(total + ship - dep)}</span></div></>}
+          {pd && <div className="flex justify-between text-emerald-400"><span>{pd.auto ? pd.name : `Mã ${pd.code}`}</span><span>−{formatVND(pd.off)}</span></div>}
+          {ps && <div className="flex justify-between text-emerald-400"><span>{ps.auto ? ps.name : `Mã ${ps.code}`} (phí ship)</span><span>−{formatVND(ps.off)}</span></div>}
+          <div className="flex justify-between pt-2 text-lg font-bold text-white"><span>Tổng</span><span className="text-accent">{off > 0 && <s className="mr-2 text-sm font-normal text-zinc-500">{formatVND(total + ship)}</s>}{formatVND(grand)}</span></div>
+          {off > 0 && <p className="text-right text-xs text-emerald-400">Bạn tiết kiệm {formatVND(off)}</p>}
+          {dep > 0 && <><div className="flex justify-between pt-1 text-amber-300"><span>Cọc trước ({depPct(st)}%)</span><b>{formatVND(dep)}</b></div><div className="flex justify-between text-zinc-400"><span>Trả khi nhận hàng</span><span>{formatVND(grand - dep)}</span></div></>}
         </div>
         {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
         {closed && <p className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{st.closedMessage || 'Cửa hàng đang tạm ngưng nhận đơn.'}{st.reopenDate && ` Dự kiến mở lại: ${st.reopenDate.split('-').reverse().join('/')}.`}</p>}

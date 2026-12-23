@@ -17,6 +17,7 @@ export function printSlips(orders, st) {
         ${(o.items || []).map((i) => `<tr><td>${esc(i.name)}${noteText(i) ? `<br><b>✎ ${esc(noteText(i))}</b>` : ''}</td><td>${esc(i.color)}</td><td>${i.qty}</td><td class="r">${vnd(i.price * i.qty)}</td></tr>`).join('')}
       </tbody></table>
       <p class="r">Phí giao hàng: ${o.ship ? vnd(o.ship) : 'Miễn phí'}</p>
+      ${o.discount > 0 ? `<p class="r">Giảm giá${o.promos?.length ? ` (${esc(o.promos.map((x) => x.code).join(', '))})` : ''}: −${vnd(o.discount)}</p>` : ''}
       <div class="cod">${cod ? `THU HỘ (COD): <b>${vnd(cod)}</b>` : 'ĐÃ THANH TOÁN – KHÔNG THU TIỀN'}</div>
       ${c.note ? `<p><small>Ghi chú của khách:</small> ${esc(c.note)}</p>` : ''}
       ${st.slipFooter ? `<p class="foot">${esc(st.slipFooter)}</p>` : ''}

@@ -47,6 +47,7 @@ const AdminColors = L(() => import('./pages/admin/AdminColors.jsx'))
 const AdminPrinters = L(() => import('./pages/admin/AdminPrinters.jsx'))
 const AdminCalendar = L(() => import('./pages/admin/AdminCalendar.jsx'))
 const AdminCustomers = L(() => import('./pages/admin/AdminCustomers.jsx'))
+const AdminPromos = L(() => import('./pages/admin/AdminPromos.jsx'))
 const QuickView = L(() => import('./pages/admin/QuickView.jsx'))
 const AdminActivity = L(() => import('./pages/admin/AdminActivity.jsx'))
 const AdminRestore = L(() => import('./pages/admin/AdminRestore.jsx'))
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="printers" element={<AdminPrinters />} />
           <Route path="calendar" element={<AdminCalendar />} />
           <Route path="customers" element={<AdminCustomers />} />
+          <Route path="promos" element={<AdminPromos />} />
           <Route path="nhanh" element={<QuickView />} />
           <Route path="stock" element={<WorkshopStock />} />
           <Route path="q/:id" element={<StockQuick />} />

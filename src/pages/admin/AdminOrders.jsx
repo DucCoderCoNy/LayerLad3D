@@ -180,6 +180,7 @@ export default function AdminOrders() {
                   </div>)}
               </li>) })}</ul>
             <div className="flex justify-between border-t border-white/10 pt-2 font-bold text-white"><span>Tổng (gồm ship {formatVND(o.ship)}{o.discount > 0 && `, giảm ${formatVND(o.discount)}`})</span><span className="text-accent">{formatVND(o.total)}</span></div>
+            {o.promos?.length > 0 && <p className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">Mã khuyến mãi:{o.promos.map((x) => <span key={x.code} className="rounded-full border border-dashed border-emerald-500/50 bg-emerald-500/10 px-2 py-0.5 font-semibold tracking-wider text-emerald-300">{x.code} −{formatVND(x.off)}{x.auto ? ' · tự động' : ''}</span>)}</p>}
             <button onClick={() => setEdit(true)} className={btn2}>Sửa đơn (số lượng, giá, ship, giảm giá, ngày đơn)</button>
             {edit && <EditOrder key={o.id + o.total} o={o} onCancel={() => setEdit(false)} onSave={(e) => saveEdit(o, e)} />}
             {(() => { const w = linkedWoOf(o, wo); return o.woId ? <p className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-xs text-violet-200">{w ? <>Đã chuyển sang xưởng · trạng thái xưởng: <b>{w.status}</b> · giá {formatVND(w.price)} · đã thu {formatVND(w.paid)}. Giá, tiền thu và trạng thái được đồng bộ 2 chiều; tiền chỉ tính 1 lần ở đơn này.</> : 'Đơn xưởng nối với đơn này không còn.'}</p>

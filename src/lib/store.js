@@ -7,6 +7,7 @@ import { POSTS } from '../data/posts.js'
 import { DEFSET } from './workshop.js'
 import { slugify } from './slug.js'
 import { DEFAULT_COLORS } from '../data/colors.js'
+import { evalPromo, withPromo } from './promo.js'
 import { areaOf, canWriteCol, FIN_KEYS, lv } from './perms.js'
 
 const URL = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -27,6 +28,7 @@ const SEED = {
   suppliers: [],            // nhà cung cấp (Admin: Kho → Tổng quan kho)
   recurring: [],            // chi phí định kỳ hàng tháng (thuê chỗ, internet…) – Admin: Thu chi → Chi phí định kỳ
   wlog: [],                 // nhật ký in lỗi / phế phẩm của xưởng (Admin: Tổng quan xưởng)
+  promos: [],               // chương trình / mã khuyến mãi (Admin: Bán hàng → Khuyến mãi); khách chỉ thấy mã công khai qua promo_list()
   customers: [],            // ghi chú nội bộ theo khách (id = số điện thoại chuẩn hóa); lịch sử mua tính từ đơn hàng
   orders: [],
   requests: [],
@@ -156,6 +158,8 @@ export const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 8)
 /** Đặt hàng: remote -> hàm place_order trên server (tính lại giá, trừ kho). local -> ghi trực tiếp */
 export async function placeOrder(o) {
   if (!supa) {
+    // Mã khuyến mãi: tính lại như trigger orders_0promo (014) – không tin số giảm gửi lên
+    if (!o.manual && !o.external && !['admin', 'staff'].includes(role)) o = withPromo(o, evalPromo({ items: o.items, ship: o.ship, phone: o.customer?.phone, codes: o.promoCodes, strict: true }))
     const st = read('settings'), pct = st.depositPct == null || st.depositPct === '' ? 20 : Math.max(0, Math.min(100, +st.depositPct || 0)) // giống trigger orders_deposit (012)
     if (o.status === 'new' && (o.customer?.payment || 'cod') === 'cod' && !o.manual && !o.external && pct > 0 && !['admin', 'staff'].includes(role)) {
       const due = Math.min(o.total, Math.ceil((o.total * pct) / 100 / 1000) * 1000), until = o.createdAt + (+st.depositHours > 0 ? +st.depositHours : 24) * 3600000

@@ -3,6 +3,7 @@ import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 import { useCart } from '../context/CartContext.jsx'
 import { formatVND } from '../data/products.js'
 import { Thumb, btn } from './ui.jsx'
+import PromoNudge from './PromoNudge.jsx'
 import { noteText } from '../lib/product.js'
 
 /** Giỏ hàng trượt từ cạnh phải */
@@ -42,6 +43,7 @@ export default function CartDrawer() {
         )}
         <div className="border-t border-white/10 p-5">
           <div className="mb-4 flex justify-between text-lg"><span className="text-zinc-400">Tạm tính</span><b className="text-white">{formatVND(total)}</b></div>
+          {items.length > 0 && <PromoNudge items={items} className="mb-4" />}
           <Link to="/checkout" onClick={() => setOpen(false)} className={`${btn} block text-center ${items.length ? '' : 'pointer-events-none opacity-50'}`}>Thanh toán</Link>
         </div>
       </aside>

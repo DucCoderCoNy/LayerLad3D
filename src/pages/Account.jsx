@@ -178,6 +178,7 @@ function Orders({ mine, myReqs, products }) {
                   <ShipBox o={o} />
                   <ul className="divide-y divide-white/5 rounded-xl border border-white/10">{o.items.map((i, k) => <li key={k} className="flex justify-between gap-3 px-3 py-2"><span className="text-zinc-300">{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}{noteText(i) && <span className="mt-0.5 block text-xs text-accent">✎ {noteText(i)}</span>}</span><span>{formatVND(i.price * i.qty)}</span></li>)}
                     <li className="flex justify-between gap-3 px-3 py-2 text-zinc-500"><span>Phí giao hàng</span><span>{o.ship ? formatVND(o.ship) : 'Miễn phí'}</span></li>
+                    {o.discount > 0 && <li className="flex justify-between gap-3 px-3 py-2 text-emerald-400"><span>Giảm giá{o.promos?.length ? ` (${o.promos.map((x) => x.code).join(', ')})` : ''}</span><span>−{formatVND(o.discount)}</span></li>}
                     <li className="flex justify-between gap-3 px-3 py-2 font-semibold text-white"><span>Tổng</span><span className="text-accent">{formatVND(o.total)}</span></li></ul>
                   <p className="flex flex-wrap items-center gap-2 text-zinc-500">Thanh toán: <Badge map={PAY_STATUS} v={payStatusOf(o)} />{paidOf(o) > 0 && dueOf(o) > 0 && <span className="text-zinc-300">đã trả {formatVND(paidOf(o))}, còn {formatVND(dueOf(o))}</span>}</p>
                   <p className="text-zinc-500">Giao đến: <span className="text-zinc-300">{o.customer?.name} · {o.customer?.phone} · {o.customer?.address}</span></p>

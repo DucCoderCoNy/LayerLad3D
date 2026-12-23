@@ -5,6 +5,7 @@ import Footer from './Footer.jsx'
 import FloatingContact from './FloatingContact.jsx'
 import CartDrawer from './CartDrawer.jsx'
 import AnnouncementBar from './AnnouncementBar.jsx'
+import PromoTicker from './PromoTicker.jsx'
 import SeasonFx from './SeasonFx.jsx'
 import FestivalDecoration from './FestivalDecoration.jsx'
 
@@ -13,7 +14,7 @@ export default function Layout() {
   useEffect(() => window.scrollTo(0, 0), [pathname])
   return (
     <div className="flex min-h-screen flex-col">
-      <AnnouncementBar /><Header /><main className="relative isolate flex-1"><FestivalDecoration /><Outlet /></main><Footer /><CartDrawer /><FloatingContact /><SeasonFx />
+      <AnnouncementBar /><PromoTicker /><Header /><main className="relative isolate flex-1"><FestivalDecoration /><Outlet /></main><Footer /><CartDrawer /><FloatingContact /><SeasonFx />
     </div>
   )
 }

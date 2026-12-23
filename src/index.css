@@ -118,7 +118,13 @@ html[data-festival="halloween"][data-fx-accent][data-mode="light"] { --accent: 2
 @keyframes fd-blink { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
 .fd-bulb { animation: fd-blink 1.8s ease-in-out infinite; box-shadow: 0 0 8px 1px currentColor; }
 
+/* Dòng chữ chạy khuyến mãi (PromoTicker): nội dung lặp 2 lần, chạy nửa chiều dài rồi quay lại liền mạch; rê chuột thì dừng */
+@keyframes ll3d-marquee { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
+.promo-marquee { animation: ll3d-marquee var(--dur, 30s) linear infinite; }
+.promo-ticker:hover .promo-marquee, .promo-ticker:focus-within .promo-marquee { animation-play-state: paused; }
+
 @media (prefers-reduced-motion: reduce) {
+  .promo-marquee { animation: none; }
   .fd-sway, .fd-twinkle, .fd-bob, .fd-flap, .fd-glow, .fd-drift, .fd-bulb { animation: none; }
   .fd-spark { display: none; }
   .reveal { opacity: 1; transform: none; transition: none; }

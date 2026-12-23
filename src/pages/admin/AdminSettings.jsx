@@ -27,7 +27,7 @@ const isUrl = (u) => { try { return /^https?:$/.test(new URL(u).protocol) } catc
 const SAMPLE = { id: 'DH123ABC', createdAt: Date.now(), status: 'new', total: 185000, subtotal: 160000, ship: 25000, discount: 0, customer: { name: 'Minh', phone: '0900000000', payment: 'bank' }, items: [{ name: 'Móc khóa tên Alex', color: 'Đen', qty: 2 }, { name: 'In theo yêu cầu: gia-do.stl', color: 'Trắng', qty: 1, cfg: { estimate: true } }], trackingCode: 'GHN123456', shipProvider: 'GHN', trackingUrl: 'https://donhang.ghn.vn/?order_code=GHN123456' }
 
 // Phải khai báo NGOÀI hàm render, nếu không mỗi lần gõ phím ô nhập bị tạo lại và mất con trỏ
-const Group = ({ title, hint, children }) => <fieldset className="space-y-3 rounded-2xl border border-white/10 bg-ink-800 p-5"><legend className="px-2 font-semibold text-accent">{title}</legend>{children}{hint && <p className="text-xs text-zinc-500">{hint}</p>}</fieldset>
+const Group = ({ title, hint, children, wide }) => <fieldset className={`space-y-3 rounded-2xl border border-white/10 bg-ink-800 p-5 ${wide ? 'xl:col-span-2' : ''}`}><legend className="px-2 font-semibold text-accent">{title}</legend>{children}{hint && <p className="text-xs text-zinc-500">{hint}</p>}</fieldset>
 
 /** Cài đặt hệ thống chia thành các tab. Mọi thay đổi chỉ áp dụng khi bấm "Lưu cài đặt"; có kiểm tra dữ liệu trước khi lưu và cảnh báo nếu rời trang khi chưa lưu. */
 export default function AdminSettings() {
@@ -97,7 +97,7 @@ export default function AdminSettings() {
   }
 
   return (
-    <div className="max-w-3xl space-y-5 pb-24">
+    <div className="max-w-7xl space-y-5 pb-24">
       <h1 className="font-display text-3xl font-bold text-white">Cài đặt hệ thống</h1>
       <div className="flex gap-1 overflow-x-auto border-b border-white/10" role="tablist">
         {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap px-4 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold text-white' : 'text-zinc-400 hover:text-white'}`}>{l}{errs.some((e) => e.tab === k) && <i className="ml-1.5 inline-block h-2 w-2 rounded-full bg-red-400" />}</button>)}
@@ -105,7 +105,7 @@ export default function AdminSettings() {
       {errs.length > 0 && <ul className="space-y-1 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{errs.map((e, i) => <li key={i}><button type="button" onClick={() => setTab(e.tab)} className="text-left underline-offset-2 hover:underline">• {e.msg} <span className="text-red-300/60">({TABS.find((t) => t[0] === e.tab)[1]})</span></button></li>)}</ul>}
 
       {tab === 'shop' && (
-        <div className="space-y-5">
+        <div className="grid items-start gap-5 xl:grid-cols-2">
           <Group title="Thông tin cửa hàng">{input('storeName', 'Tên cửa hàng')}{input('phone', 'Số điện thoại')}{input('email', 'Email', { type: 'email' })}{input('address', 'Địa chỉ (tùy chọn)')}{input('hours', 'Giờ làm việc')}</Group>
           <Group title="Liên hệ nhanh (nút nổi, trang Liên hệ)">{input('zalo', 'Link Zalo', { ph: 'https://zalo.me/số-điện-thoại' })}{input('messenger', 'Link Messenger – để trống nếu không dùng', { ph: 'https://m.me/tên-trang' })}</Group>
           <Group title="Kênh bán & đơn vị vận chuyển riêng" hint="Mỗi dòng một tên. Hiện thêm ở form Lên đơn ngoài web, bộ lọc đơn và ô Vận chuyển của đơn. Không cần nhập lại các mục mặc định ở dưới.">
@@ -118,7 +118,7 @@ export default function AdminSettings() {
         </div>)}
 
       {tab === 'pay' && (
-        <div className="space-y-5">
+        <div className="grid items-start gap-5 xl:grid-cols-2">
           <Group title="Tài khoản nhận chuyển khoản (VietQR)" hint="Số tài khoản và tên chủ tài khoản phải đúng thì mã QR mới nhận tiền. Luôn bấm “Xem thử QR” rồi quét bằng app ngân hàng để kiểm tra trước khi bán.">
             <Field label="Ngân hàng"><select value={bankSel} onChange={(e) => set('bankId', e.target.value === 'other' ? '' : e.target.value)} className={inp}>{BANKS.map(([b, n]) => <option key={b} value={b}>{n} ({b})</option>)}<option value="other">Khác – nhập mã BIN</option></select></Field>
             {bankSel === 'other' && input('bankId', 'Mã ngân hàng (BIN, 6 chữ số)', { ph: '970xxx' })}
@@ -141,18 +141,18 @@ export default function AdminSettings() {
         </div>)}
 
       {tab === 'price' && (
-        <div className="space-y-5">
+        <div className="grid items-start gap-5 xl:grid-cols-2">
           <Group title="Giá in theo yêu cầu" hint="Server tự tính lại giá theo các số này khi khách đặt hàng.">{input('pricePerGram', 'Giá / gram nhựa (₫)', { num: true })}{input('pricePerHour', 'Giá / giờ in (₫)', { num: true })}{input('designFee', 'Phí thiết kế / chỉnh file (₫)', { num: true })}{input('minCustomPrice', 'Giá tối thiểu / 1 món in theo yêu cầu (₫)', { num: true })}</Group>
           <Group title="Hệ số theo vật liệu & layer" hint="1 = giá gốc; 1.1 = đắt hơn 10%; 0.85 = rẻ hơn 15%.">
             <div className="grid gap-3 sm:grid-cols-2">{[['materialMult|PLA', 'Nhựa PLA', 1], ['materialMult|PETG', 'Nhựa PETG', 1.1], ['materialMult|ABS', 'Nhựa ABS', 1.2], ['layerMult|0.12', 'Layer 0.12 mm', 1.3], ['layerMult|0.16', 'Layer 0.16 mm', 1.15], ['layerMult|0.2', 'Layer 0.20 mm', 1], ['layerMult|0.28', 'Layer 0.28 mm', 0.85]].map(([k, l, d]) => input(k, l, { num: true, step: '0.05', def: d }))}</div>
           </Group>
           <Group title="Công cụ tùy biến">{input('keychainBase', 'Móc khóa: giá đế (₫)', { num: true })}{input('keychainPerChar', 'Móc khóa: giá mỗi ký tự (₫)', { num: true })}{input('ttBase', 'Thời khóa biểu: giá nền (₫)', { num: true })}{input('ttPerCell', 'Thời khóa biểu: giá mỗi ô (₫)', { num: true })}</Group>
-          <p className="text-sm text-zinc-500">Giá vốn và thông số máy/điện của xưởng nằm ở <Link to="/admin/costing" className="text-accent">Giá vốn & sao lưu</Link>.</p>
+          <p className="text-sm text-zinc-500 xl:col-span-2">Giá vốn và thông số máy/điện của xưởng nằm ở <Link to="/admin/costing" className="text-accent">Giá vốn & sao lưu</Link>.</p>
         </div>)}
 
       {tab === 'notice' && (
-        <div className="space-y-5">
-          <TelegramBox />
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <div className="xl:col-span-2"><TelegramBox /></div>
           <Group title="Tạm ngưng nhận đơn" hint="Khi bật: thanh đỏ hiện trên mọi trang, nút Đặt hàng bị khóa. Khách vẫn xem web và thêm vào giỏ được. Lưu ý: đây là khóa trên giao diện web, chưa chặn ở phía server.">
             <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={!!f.shopClosed} onChange={(e) => set('shopClosed', e.target.checked)} className="accent-orange-500" />Tạm ngưng nhận đơn mới</label>
             <Field label="Lời nhắn cho khách"><input value={f.closedMessage || ''} maxLength={200} onChange={(e) => set('closedMessage', e.target.value)} placeholder="Xưởng nghỉ Tết, tạm ngưng nhận đơn mới." className={inp} /></Field>
@@ -168,18 +168,18 @@ export default function AdminSettings() {
             </div>
             {f.announceText && <div className={`rounded-lg px-4 py-2 text-center text-sm font-medium ${{ info: 'bg-sky-600 text-paper', promo: 'bg-accent text-onaccent', warn: 'bg-red-600 text-paper' }[f.announceTone || 'info']}`}>{f.announceText}{f.announceLink && <span className="ml-2 underline">Xem ngay →</span>}</div>}
           </Group>
-          <SeasonSettings value={f.season || {}} onChange={(v) => set('season', v)} />
+          <div className="xl:col-span-2"><SeasonSettings value={f.season || {}} onChange={(v) => set('season', v)} /></div>
         </div>)}
 
       {tab === 'rules' && (
-        <Group title="Ngưỡng cảnh báo" hint="Các cảnh báo này hiện ở “Việc cần làm hôm nay” (Tổng quan) và danh sách khách hàng. Để trống = dùng mặc định.">
-          {[['rules|bankHours', 'Nhắc đơn chuyển khoản chưa thấy tiền sau (giờ)', RULE_DEFAULTS.bankHours], ['rules|shippingDays', 'Cảnh báo đơn “Đang giao” quá (ngày)', RULE_DEFAULTS.shippingDays], ['rules|lapsedDays', 'Khách “lâu chưa mua” sau (ngày)', RULE_DEFAULTS.lapsedDays], ['rules|lowStock', 'Sản phẩm “sắp hết hàng” khi tồn kho ≤', RULE_DEFAULTS.lowStock]].map(([k, l, d]) => input(k, l, { num: true, ph: `Mặc định ${d}` }))}
+        <Group wide title="Ngưỡng cảnh báo" hint="Các cảnh báo này hiện ở “Việc cần làm hôm nay” (Tổng quan) và danh sách khách hàng. Để trống = dùng mặc định.">
+          <div className="grid gap-3 md:grid-cols-2">{[['rules|bankHours', 'Nhắc đơn chuyển khoản chưa thấy tiền sau (giờ)', RULE_DEFAULTS.bankHours], ['rules|shippingDays', 'Cảnh báo đơn “Đang giao” quá (ngày)', RULE_DEFAULTS.shippingDays], ['rules|lapsedDays', 'Khách “lâu chưa mua” sau (ngày)', RULE_DEFAULTS.lapsedDays], ['rules|lowStock', 'Sản phẩm “sắp hết hàng” khi tồn kho ≤', RULE_DEFAULTS.lowStock]].map(([k, l, d]) => input(k, l, { num: true, ph: `Mặc định ${d}` }))}</div>
         </Group>)}
 
       {tab === 'msg' && (
-        <div className="space-y-4">
-          <p className="text-sm text-zinc-400">Mẫu tin nhắn dùng ở chi tiết đơn hàng (nút Copy / Zalo). Dùng <b className="text-white">{'{biến}'}</b> để tự điền thông tin đơn. Để trống hoặc bấm “Khôi phục” để dùng mẫu mặc định.</p>
-          <div className="flex flex-wrap gap-1.5">{TEMPLATE_VARS.map(([k, l]) => <button type="button" key={k} title={l} onClick={() => set(`msgTemplates|${act}`, `${f.msgTemplates?.[act] ?? TEMPLATE_DEFS.find((x) => x[0] === act)[2]}{${k}}`)} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-zinc-300 hover:bg-white/20">{`{${k}}`}</button>)}</div>
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <p className="text-sm text-zinc-400 xl:col-span-2">Mẫu tin nhắn dùng ở chi tiết đơn hàng (nút Copy / Zalo). Dùng <b className="text-white">{'{biến}'}</b> để tự điền thông tin đơn. Để trống hoặc bấm “Khôi phục” để dùng mẫu mặc định.</p>
+          <div className="flex flex-wrap gap-1.5 xl:col-span-2">{TEMPLATE_VARS.map(([k, l]) => <button type="button" key={k} title={l} onClick={() => set(`msgTemplates|${act}`, `${f.msgTemplates?.[act] ?? TEMPLATE_DEFS.find((x) => x[0] === act)[2]}{${k}}`)} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-zinc-300 hover:bg-white/20">{`{${k}}`}</button>)}</div>
           {TEMPLATE_DEFS.map(([k, label, def]) => (
             <Group key={k} title={label}>
               <textarea rows={4} value={f.msgTemplates?.[k] ?? def} onFocus={() => setAct(k)} onChange={(e) => set(`msgTemplates|${k}`, e.target.value)} className={`${inp} font-mono text-xs`} aria-label={`Mẫu ${label}`} />
@@ -189,7 +189,7 @@ export default function AdminSettings() {
         </div>)}
 
       {tab === 'account' && (
-        <div className="space-y-5">
+        <div className="grid items-start gap-5 xl:grid-cols-2">
           <Group title="Tài khoản đang đăng nhập"><p className="text-sm text-zinc-300">{user?.name || '—'} · {user?.email || '—'} · vai trò <b className="text-white">{user?.role === 'admin' ? 'Quản trị' : user?.role || '—'}</b></p>
             {supa && <button type="button" onClick={async () => { await supa.auth.signOut({ scope: 'global' }); logout() }} className={btn2}>Đăng xuất khỏi mọi thiết bị</button>}</Group>
           <Group title="Đổi mật khẩu" hint={supa ? 'Mật khẩu mới có hiệu lực ngay. Nên dùng mật khẩu dài, không trùng với tài khoản khác.' : 'Chế độ demo (1 máy): mật khẩu chỉ lưu trong trình duyệt này.'}>
@@ -213,7 +213,7 @@ export default function AdminSettings() {
         </div>)}
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink-900/95 px-5 py-3 backdrop-blur md:left-60">
-        <div className="mx-auto flex max-w-3xl items-center gap-3">
+        <div className="flex max-w-7xl items-center gap-3">
           <span className={`text-sm ${dirty ? 'text-amber-300' : saved ? 'text-emerald-400' : 'text-zinc-500'}`}>{dirty ? '● Có thay đổi chưa lưu' : saved ? '✓ Đã lưu' : 'Chưa có thay đổi'}</span>
           <button type="button" disabled={!dirty} onClick={() => { setF(st); setErrs([]) }} className={`${btn2} ml-auto disabled:opacity-40`}>Hoàn tác</button>
           <button type="button" disabled={!dirty} onClick={save} className={`${btn} disabled:opacity-40`}>Lưu cài đặt</button>

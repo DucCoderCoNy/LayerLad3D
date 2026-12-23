@@ -14,7 +14,7 @@ export default function SeasonSettings({ value: c, onChange }) {
   return (
     <fieldset className="space-y-4 rounded-2xl border border-white/10 bg-ink-800 p-5">
       <legend className="px-2 font-semibold text-accent">Hiệu ứng dịp lễ (trang khách)</legend>
-      <p className="text-sm text-zinc-400">Tới dịp lễ, trang khách tự đổi màu, có vật rơi nhẹ, lời chúc ở trang chủ và hình trang trí cạnh logo. Trang Admin không đổi.
+      <p className="text-sm text-zinc-400">Tới dịp lễ, trang khách tự đổi màu nền + màu nhấn (riêng cho giao diện sáng và tối), có họa tiết góc ở đầu trang chủ, vật rơi nhẹ, lời chúc và hình trang trí cạnh logo. Trang Admin không đổi.
         {' '}Hiện tại: <b className="text-white">{now ? now.name : 'không có dịp nào'}</b>.</p>
       <div className="grid gap-4 rounded-xl bg-ink-900 p-4 md:grid-cols-2">
         <label className="block text-sm text-zinc-300">Chế độ

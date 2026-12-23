@@ -48,6 +48,43 @@ html.light .shadow-xl, html.light .shadow-2xl { --tw-shadow-color: rgb(15 23 42 
   }
 }
 
+
+/* ===== CHỦ ĐỀ LỄ HỘI (trang khách) =====
+   <html data-mode="light|dark" data-festival="tet|noel|…" data-fx-bg data-fx-accent>  – src/components/SeasonFx.jsx gắn khi tới dịp.
+   data-fx-bg: đổi nền + chữ; data-fx-accent: đổi màu nhấn. Mỗi dịp 2 bảng màu (tối / sáng). Thêm dịp mới: thêm 1 khối ở đây + 1 dòng trong src/lib/season.js */
+html[data-festival="tet"][data-fx-bg][data-mode="dark"] { --ink-950: 26 10 13; --ink-900: 36 14 18; --ink-800: 49 19 24; --ink-700: 78 31 37; --white: 253 242 233; --neon: 250 204 21; --zinc-300: 236 214 200; --zinc-400: 204 172 160; --zinc-500: 160 126 118; }
+html[data-festival="tet"][data-fx-accent][data-mode="dark"] { --accent: 234 179 8; --accent-soft: 250 204 21; --onaccent: 26 10 13; --accent-ink: 234 179 8; }
+html[data-festival="tet"][data-fx-bg][data-mode="light"] { --ink-950: 255 247 245; --ink-900: 255 251 250; --ink-800: 255 255 255; --ink-700: 250 222 216; --white: 69 10 20; --neon: 202 138 4; --zinc-300: 96 45 45; --zinc-400: 118 66 64; --zinc-500: 146 98 94; }
+html[data-festival="tet"][data-fx-accent][data-mode="light"] { --accent: 220 38 38; --accent-soft: 239 68 68; --onaccent: 255 255 255; --accent-ink: 185 28 28; }
+html[data-festival="noel"][data-fx-bg][data-mode="dark"] { --ink-950: 13 15 18; --ink-900: 19 22 27; --ink-800: 27 31 38; --ink-700: 42 48 58; --white: 248 250 252; --neon: 34 197 94; }
+html[data-festival="noel"][data-fx-accent][data-mode="dark"] { --accent: 239 68 68; --accent-soft: 248 113 113; --onaccent: 255 255 255; --accent-ink: 239 68 68; }
+html[data-festival="noel"][data-fx-bg][data-mode="light"] { --ink-950: 244 247 251; --ink-900: 249 251 253; --ink-800: 255 255 255; --ink-700: 222 230 240; --white: 15 23 42; --neon: 21 128 61; }
+html[data-festival="noel"][data-fx-accent][data-mode="light"] { --accent: 220 38 38; --accent-soft: 239 68 68; --onaccent: 255 255 255; --accent-ink: 185 28 28; }
+html[data-festival="trungthu"][data-fx-bg][data-mode="dark"] { --ink-950: 11 16 38; --ink-900: 16 22 50; --ink-800: 23 31 66; --ink-700: 40 50 92; --white: 241 245 255; --neon: 251 191 36; --zinc-300: 205 212 235; --zinc-400: 165 175 205; --zinc-500: 125 135 170; }
+html[data-festival="trungthu"][data-fx-accent][data-mode="dark"] { --accent: 245 158 11; --accent-soft: 251 191 36; --onaccent: 11 16 38; --accent-ink: 245 158 11; }
+html[data-festival="trungthu"][data-fx-bg][data-mode="light"] { --ink-950: 255 251 235; --ink-900: 255 253 245; --ink-800: 255 255 255; --ink-700: 245 230 190; --white: 60 35 10; --neon: 217 119 6; --zinc-300: 85 62 40; --zinc-400: 105 80 55; --zinc-500: 130 100 70; }
+html[data-festival="trungthu"][data-fx-accent][data-mode="light"] { --accent: 217 119 6; --accent-soft: 245 158 11; --onaccent: 255 255 255; --accent-ink: 180 83 9; }
+html[data-festival="valentine"][data-fx-bg][data-mode="dark"] { --ink-950: 26 10 20; --ink-900: 36 14 28; --ink-800: 49 19 39; --ink-700: 77 31 59; --white: 253 242 248; --neon: 244 114 182; --zinc-300: 240 214 228; --zinc-400: 205 170 190; --zinc-500: 165 128 150; }
+html[data-festival="valentine"][data-fx-accent][data-mode="dark"] { --accent: 236 72 153; --accent-soft: 244 114 182; --onaccent: 255 255 255; --accent-ink: 236 72 153; }
+html[data-festival="valentine"][data-fx-bg][data-mode="light"] { --ink-950: 255 245 249; --ink-900: 255 250 252; --ink-800: 255 255 255; --ink-700: 251 215 230; --white: 80 10 40; --neon: 219 39 119; --zinc-300: 100 45 70; --zinc-400: 120 66 92; --zinc-500: 150 100 125; }
+html[data-festival="valentine"][data-fx-accent][data-mode="light"] { --accent: 219 39 119; --accent-soft: 236 72 153; --onaccent: 255 255 255; --accent-ink: 190 24 93; }
+html[data-festival="pn83"][data-fx-bg][data-mode="dark"], html[data-festival="pn2010"][data-fx-bg][data-mode="dark"] { --ink-950: 24 10 16; --ink-900: 34 14 23; --ink-800: 46 19 31; --ink-700: 72 30 48; --white: 255 241 245; --neon: 251 113 133; --zinc-300: 240 212 220; --zinc-400: 205 168 180; --zinc-500: 165 126 140; }
+html[data-festival="pn83"][data-fx-accent][data-mode="dark"], html[data-festival="pn2010"][data-fx-accent][data-mode="dark"] { --accent: 244 63 94; --accent-soft: 251 113 133; --onaccent: 255 255 255; --accent-ink: 244 63 94; }
+html[data-festival="pn83"][data-fx-bg][data-mode="light"], html[data-festival="pn2010"][data-fx-bg][data-mode="light"] { --ink-950: 255 241 242; --ink-900: 255 248 249; --ink-800: 255 255 255; --ink-700: 254 205 211; --white: 76 5 25; --neon: 225 29 72; --zinc-300: 100 40 55; --zinc-400: 120 62 78; --zinc-500: 150 98 112; }
+html[data-festival="pn83"][data-fx-accent][data-mode="light"], html[data-festival="pn2010"][data-fx-accent][data-mode="light"] { --accent: 225 29 72; --accent-soft: 244 63 94; --onaccent: 255 255 255; --accent-ink: 190 18 60; }
+html[data-festival="gp304"][data-fx-bg][data-mode="dark"], html[data-festival="qk29"][data-fx-bg][data-mode="dark"] { --ink-950: 22 8 8; --ink-900: 32 11 11; --ink-800: 44 15 15; --ink-700: 70 24 24; --white: 255 245 235; --neon: 250 204 21; --zinc-300: 238 214 200; --zinc-400: 205 172 160; --zinc-500: 165 128 118; }
+html[data-festival="gp304"][data-fx-accent][data-mode="dark"], html[data-festival="qk29"][data-fx-accent][data-mode="dark"] { --accent: 250 204 21; --accent-soft: 253 224 71; --onaccent: 22 8 8; --accent-ink: 250 204 21; }
+html[data-festival="gp304"][data-fx-bg][data-mode="light"], html[data-festival="qk29"][data-fx-bg][data-mode="light"] { --ink-950: 255 248 240; --ink-900: 255 252 248; --ink-800: 255 255 255; --ink-700: 254 215 200; --white: 69 10 10; --neon: 202 138 4; --zinc-300: 96 40 36; --zinc-400: 118 62 56; --zinc-500: 146 96 90; }
+html[data-festival="gp304"][data-fx-accent][data-mode="light"], html[data-festival="qk29"][data-fx-accent][data-mode="light"] { --accent: 218 37 29; --accent-soft: 239 68 68; --onaccent: 255 255 255; --accent-ink: 185 28 28; }
+html[data-festival="tn16"][data-fx-bg][data-mode="dark"] { --ink-950: 9 18 33; --ink-900: 13 25 45; --ink-800: 18 33 58; --ink-700: 30 50 85; --white: 240 249 255; --neon: 250 204 21; --zinc-300: 205 225 240; --zinc-400: 160 185 210; --zinc-500: 120 145 172; }
+html[data-festival="tn16"][data-fx-accent][data-mode="dark"] { --accent: 56 189 248; --accent-soft: 125 211 252; --onaccent: 9 18 33; --accent-ink: 56 189 248; }
+html[data-festival="tn16"][data-fx-bg][data-mode="light"] { --ink-950: 240 249 255; --ink-900: 248 252 255; --ink-800: 255 255 255; --ink-700: 205 232 250; --white: 12 40 70; --neon: 234 88 12; --zinc-300: 40 65 95; --zinc-400: 62 88 118; --zinc-500: 95 120 150; }
+html[data-festival="tn16"][data-fx-accent][data-mode="light"] { --accent: 2 132 199; --accent-soft: 14 165 233; --onaccent: 255 255 255; --accent-ink: 3 105 161; }
+html[data-festival="halloween"][data-fx-bg][data-mode="dark"] { --ink-950: 18 10 26; --ink-900: 26 14 37; --ink-800: 36 20 50; --ink-700: 58 32 78; --white: 250 245 255; --neon: 168 85 247; --zinc-300: 222 210 238; --zinc-400: 180 165 205; --zinc-500: 140 125 168; }
+html[data-festival="halloween"][data-fx-accent][data-mode="dark"] { --accent: 249 115 22; --accent-soft: 251 146 60; --onaccent: 18 10 26; --accent-ink: 249 115 22; }
+html[data-festival="halloween"][data-fx-bg][data-mode="light"] { --ink-950: 250 245 255; --ink-900: 253 250 255; --ink-800: 255 255 255; --ink-700: 233 213 255; --white: 46 16 70; --neon: 126 34 206; --zinc-300: 70 42 95; --zinc-400: 92 64 118; --zinc-500: 122 96 150; }
+html[data-festival="halloween"][data-fx-accent][data-mode="light"] { --accent: 234 88 12; --accent-soft: 249 115 22; --onaccent: 255 255 255; --accent-ink: 194 65 12; }
+
 /* Hiện dần khi cuộn tới (components/Reveal.jsx) */
 .reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
 .reveal.in { opacity: 1; transform: none; }

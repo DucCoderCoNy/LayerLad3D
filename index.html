@@ -6,7 +6,7 @@
     <meta name="description" content="LayerLab 3D: đồ dùng và quà tặng in 3D từ nhựa PLA, PETG. Nhiều mẫu, nhiều màu, giao toàn quốc." />
     <meta name="theme-color" content="#0a0c0f" />
     <!-- Áp dụng giao diện sáng/tối TRƯỚC khi trang hiện để không bị nháy màu (xem src/lib/theme.js) -->
-    <script>try { var t = localStorage.getItem('ll3d:theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); if (t === 'light') document.documentElement.classList.add('light') } catch (e) {}</script>
+    <script>try { var t = localStorage.getItem('ll3d:theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); if (t === 'light') document.documentElement.classList.add('light'); document.documentElement.dataset.mode = t } catch (e) {}</script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="LayerLab 3D – Đồ dùng & quà tặng in 3D" />

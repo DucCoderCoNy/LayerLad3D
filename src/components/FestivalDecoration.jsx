@@ -1,0 +1,165 @@
+import { useLocation } from 'react-router-dom'
+import { useSeason } from '../lib/season.js'
+
+/* Họa tiết góc màn hình theo dịp lễ (trang khách) – vẽ bằng SVG, rất nhẹ, không bắt chuột.
+   Chỉ hiện ở đầu TRANG CHỦ (các trang khác có tiêu đề, bộ lọc sát góc nên dễ rối), nằm sau nội dung, cuộn đi theo trang.
+   Thêm dịp mới: viết 1 hàm vẽ góc trái (khung 360×300) rồi thêm vào CORNER bên dưới; góc phải tự lật gương. */
+
+const GOLD = '#d4a017', rad = (a) => (a * Math.PI) / 180
+
+// ---------- Các mảnh vẽ dùng chung ----------
+const Sparkle = ({ x, y, s = 1, c = GOLD, o = 0.9 }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0-9 1.8-1.8 9 0 1.8 1.8 0 9-1.8 1.8-9 0-1.8-1.8z" fill={c} opacity={o} />
+
+const Flower = ({ x, y, r = 7, c = '#facc15', core = '#b45309' }) => (
+  <g transform={`translate(${x} ${y})`}>
+    {[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={Math.cos(rad(a - 90)) * r * 0.85} cy={Math.sin(rad(a - 90)) * r * 0.85} r={r * 0.6} fill={c} />)}
+    <circle r={r * 0.32} fill={core} />
+  </g>
+)
+
+/** Đèn lồng treo: dây từ (x, top) dài len rồi tới thân đèn */
+const Lantern = ({ x, top = 0, len = 40, s = 1, c = '#dc2626', glow = '#fde047' }) => (
+  <g>
+    <line x1={x} y1={top} x2={x} y2={top + len} stroke="#92400e" strokeWidth="1.2" opacity=".75" />
+    <g transform={`translate(${x} ${top + len}) scale(${s})`}>
+      <ellipse cx="0" cy="25" rx="30" ry="26" fill={glow} opacity=".18" />
+      <rect x="-9" y="0" width="18" height="5" rx="1.5" fill="#f59e0b" />
+      <ellipse cx="0" cy="25" rx="21" ry="20" fill={c} />
+      <ellipse cx="0" cy="25" rx="13" ry="20" fill="none" stroke="#7f1d1d" strokeOpacity=".35" />
+      <ellipse cx="0" cy="25" rx="5" ry="20" fill="none" stroke="#7f1d1d" strokeOpacity=".35" />
+      <ellipse cx="-4" cy="21" rx="9" ry="10" fill={glow} opacity=".45" />
+      <rect x="-9" y="44" width="18" height="5" rx="1.5" fill="#f59e0b" />
+      <path d="M0 49v5M-3 54h6l-1 15h-4z" stroke="#f59e0b" strokeWidth="1" fill="#dc2626" />
+    </g>
+  </g>
+)
+
+/** Mây cát tường (nét cong) */
+const Cloud = ({ x, y, s = 1, c = GOLD, o = 0.55 }) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" opacity={o}>
+    <path d="M-38 10h76M-30 10a12 12 0 0 1 4-20 15 15 0 0 1 28-6 13 13 0 0 1 24 8 10 10 0 0 1 8 18" />
+    <path d="M-12 -2a6 6 0 1 1 8 4M14 0a5 5 0 1 0-6-4" />
+  </g>
+)
+
+/** Cành cây cong + hoa */
+const Branch = ({ flowers, c1, c2 }) => (
+  <g>
+    <path d="M-10 46C40 40 70 70 120 62S200 30 250 52 320 78 350 70" fill="none" stroke="#5b2b1a" strokeWidth="5" strokeLinecap="round" />
+    <path d="M70 60c10-22 28-30 46-34M160 50c6 24 22 36 40 42M230 50c10-18 24-24 38-24M110 64c-4 22 4 40 18 50" fill="none" stroke="#5b2b1a" strokeWidth="2.6" strokeLinecap="round" />
+    {flowers.map(([x, y, r], i) => <Flower key={i} x={x} y={y} r={r} c={i % 3 === 1 ? c2 : c1} core="#9a3412" />)}
+  </g>
+)
+const BLOSSOM = [[30, 42, 8], [62, 52, 6], [96, 64, 9], [116, 26, 7], [128, 112, 6], [150, 54, 8], [186, 40, 6], [200, 92, 8], [228, 50, 9], [266, 26, 6], [290, 64, 7], [330, 72, 6], [176, 70, 5]]
+
+/** Lá kim + cành thông */
+function Pine({ x1, y1, cx, cy, x2, y2, w = 1 }) {
+  const pts = []
+  for (let t = 0; t <= 1.0001; t += 0.025) {
+    const x = (1 - t) ** 2 * x1 + 2 * (1 - t) * t * cx + t * t * x2, y = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * cy + t * t * y2
+    const L = (14 - t * 6 + ((t * 97) % 1) * 4) * w
+    pts.push(<path key={t} d={`M${x} ${y}l${L * 0.55} ${-L * 0.75}M${x} ${y}l${L * 0.55} ${L * 0.75}M${x} ${y}l${-L * 0.2} ${L * 0.9}`} stroke={Math.round(t * 40) % 2 ? '#166534' : '#16a34a'} strokeWidth="2.2" strokeLinecap="round" />)
+  }
+  return <g><path d={`M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`} fill="none" stroke="#3f2a1d" strokeWidth="3" />{pts}</g>
+}
+const Bauble = ({ x, y, len, r = 9, c = '#dc2626' }) => (
+  <g><line x1={x} y1={y} x2={x} y2={y + len} stroke={GOLD} strokeWidth="1" /><rect x={x - 3} y={y + len - 2} width="6" height="4" fill={GOLD} />
+    <circle cx={x} cy={y + len + r} r={r} fill={c} /><circle cx={x - r * 0.35} cy={y + len + r * 0.6} r={r * 0.28} fill="#fff" opacity=".6" /></g>
+)
+
+const Heart = ({ x, y, s = 1, c = '#ec4899' }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 4C0-2-9-2-9 4c0 5 9 10 9 13 0-3 9-8 9-13 0-6-9-6-9 0z" fill={c} />
+
+/** Cờ đỏ sao vàng đuôi nheo treo dây */
+const Pennant = ({ x, y, s = 1 }) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}><path d="M-11 0h22L0 30z" fill="#da251d" />
+    <path transform="translate(0 10) scale(.5)" d="M0-9 2.6-3.4 8.6-2.8 4.1 1.3 5.3 7.3 0 4.3-5.3 7.3-4.1 1.3-8.6-2.8-2.6-3.4z" fill="#ffcd00" /></g>
+)
+const Balloon = ({ x, y, c, s = 1 }) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}><path d="M0 34c-4 14 6 26-2 44" fill="none" stroke="#94a3b8" strokeWidth="1" />
+    <ellipse cx="0" cy="0" rx="20" ry="25" fill={c} /><path d="M-3 24h6l-3 6z" fill={c} /><ellipse cx="-7" cy="-9" rx="5" ry="8" fill="#fff" opacity=".4" /></g>
+)
+const Bat = ({ x, y, s = 1 }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 0c-4-6-10-8-16-6 3 2 4 5 3 8-4-3-9-3-13 0 6 1 10 5 12 10 3-4 8-6 14-4 6-2 11 0 14 4 2-5 6-9 12-10-4-3-9-3-13 0-1-3 0-6 3-8-6-2-12 0-16 6z" fill="#1e1030" stroke="#7e22ce" strokeWidth=".8" />
+
+// ---------- Từng dịp: vẽ góc TRÁI trong khung 360×300 ----------
+const tet = () => (<g>
+  <g fill="none" stroke={GOLD} strokeWidth="2" opacity=".85"><path d="M12 220V12h208M26 190V26h164" /><path d="M12 64h32V44h20V12M44 44h20" /></g>
+  <Branch flowers={BLOSSOM} c1="#f9a8b8" c2="#facc15" />
+  <Lantern x={70} top={58} len={26} s={1} />
+  <Lantern x={250} top={52} len={34} s={0.75} />
+  <Cloud x={300} y={150} s={0.9} />
+</g>)
+
+const trungthu = () => (<g>
+  <path d="M-10 26Q180 104 370 18" fill="none" stroke="#b45309" strokeWidth="1.6" opacity=".8" />
+  <Lantern x={56} top={40} len={28} s={1.2} c="#dc2626" />
+  <Lantern x={160} top={62} len={24} s={0.95} c="#ea580c" />
+  <Lantern x={272} top={60} len={22} s={0.8} c="#dc2626" />
+  <Sparkle x={220} y={150} s={1.4} c="#fde68a" /><Sparkle x={240} y={60} s={1.1} c="#fde68a" /><Sparkle x={320} y={130} s={0.8} c="#fde68a" />
+  <Cloud x={300} y={190} s={1} c="#94a3b8" o={0.35} />
+</g>)
+
+const noel = () => (<g>
+  <Pine x1={-10} y1={14} cx={150} cy={10} x2={330} y2={70} w={1.1} />
+  <Pine x1={-10} y1={70} cx={80} cy={70} x2={170} y2={150} w={0.85} />
+  <Bauble x={70} y={22} len={34} r={11} c="#dc2626" />
+  <Bauble x={150} y={20} len={56} r={9} c="#eab308" />
+  <Bauble x={240} y={38} len={26} r={10} c="#dc2626" />
+  <Bauble x={120} y={110} len={22} r={8} c="#16a34a" />
+  <Sparkle x={300} y={150} s={1.2} c="#bae6fd" /><Sparkle x={220} y={120} s={0.9} c="#bae6fd" />
+</g>)
+
+const valentine = () => (<g>
+  <path d="M-10 20Q170 100 370 24" fill="none" stroke="#f9a8d4" strokeWidth="1.4" opacity=".8" />
+  {[[40, 36, 1.4], [100, 56, 1], [160, 66, 1.6], [220, 62, 1.1], [290, 46, 1.3]].map(([x, y, s], i) => (
+    <g key={i}><line x1={x} y1={y} x2={x} y2={y + 26 + i * 6} stroke="#f9a8d4" strokeWidth="1" /><Heart x={x} y={y + 24 + i * 6} s={s} c={i % 2 ? '#f43f5e' : '#ec4899'} /></g>))}
+  <Sparkle x={250} y={150} c="#fbcfe8" /><Sparkle x={330} y={110} s={0.8} c="#fbcfe8" />
+</g>)
+
+const flower = () => (<g>
+  <Branch flowers={BLOSSOM} c1="#fb7185" c2="#fda4af" />
+  <Heart x={290} y={130} s={1.1} c="#f43f5e" /><Heart x={210} y={150} s={0.8} c="#fb7185" />
+  <Sparkle x={330} y={170} c="#fecdd3" />
+</g>)
+
+const flag = () => (<g>
+  <path d="M-10 18Q170 96 370 20" fill="none" stroke="#92400e" strokeWidth="1.4" />
+  {[20, 70, 120, 170, 220, 270, 320].map((x, i) => { const t = (x + 10) / 380, y = (1 - t) ** 2 * 18 + 2 * (1 - t) * t * 96 + t * t * 20; return <Pennant key={i} x={x} y={y} s={1.05} /> })}
+  <path d="M-10 80Q120 140 260 90" fill="none" stroke="#92400e" strokeWidth="1.2" opacity=".8" />
+  {[30, 90, 150, 210].map((x, i) => { const t = (x + 10) / 270, y = (1 - t) ** 2 * 80 + 2 * (1 - t) * t * 140 + t * t * 90; return <Pennant key={i} x={x} y={y} s={0.8} /> })}
+  <Sparkle x={300} y={160} s={1.4} c="#ffcd00" /><Sparkle x={330} y={110} c="#ffcd00" />
+</g>)
+
+const tn16 = () => (<g>
+  <Balloon x={60} y={56} c="#38bdf8" s={1.2} /><Balloon x={120} y={50} c="#facc15" /><Balloon x={170} y={100} c="#f472b6" s={1.1} /><Balloon x={250} y={60} c="#4ade80" s={0.9} />
+  {[[210, 150, '#f97316'], [300, 120, '#a78bfa'], [320, 170, '#38bdf8'], [250, 30, '#facc15']].map(([x, y, c], i) => <rect key={i} x={x} y={y} width="8" height="4" rx="1" fill={c} transform={`rotate(${i * 35} ${x} ${y})`} />)}
+  <Sparkle x={320} y={60} c="#fde047" />
+</g>)
+
+const halloween = () => (<g>
+  <g fill="none" stroke="#a78bfa" strokeWidth="1" opacity=".55">
+    {[0, 22, 45, 68, 90].map((a) => <line key={a} x1="0" y1="0" x2={Math.cos(rad(a)) * 170} y2={Math.sin(rad(a)) * 170} />)}
+    {[40, 80, 120, 160].map((r) => <path key={r} d={`M${r} 0 ${[22, 45, 68, 90].map((a) => `Q${Math.cos(rad(a - 11)) * r * 0.86} ${Math.sin(rad(a - 11)) * r * 0.86} ${Math.cos(rad(a)) * r} ${Math.sin(rad(a)) * r}`).join(' ')}`} />)}
+  </g>
+  <line x1="210" y1="0" x2="210" y2="96" stroke="#a78bfa" strokeWidth="1" /><circle cx="210" cy="104" r="8" fill="#1e1030" stroke="#a78bfa" />
+  <Bat x={280} y={60} s={1.3} /><Bat x={230} y={140} s={0.9} /><Bat x={320} y={170} s={0.7} />
+</g>)
+
+const CORNER = { tet, trungthu, noel, valentine, pn83: flower, pn2010: flower, gp304: flag, qk29: flag, tn16, halloween }
+const MOON = { trungthu: 'bg-[radial-gradient(circle_at_38%_35%,#fffbeb,#fde68a_45%,#f59e0b)] shadow-[0_0_120px_40px_rgba(251,191,36,.35)]', halloween: 'bg-[radial-gradient(circle_at_38%_35%,#faf5ff,#e9d5ff_50%,#a78bfa)] shadow-[0_0_110px_30px_rgba(168,85,247,.35)]' }
+
+/** Họa tiết góc theo dịp đang chạy. Đặt trong <main className="relative isolate"> để nằm sau nội dung. */
+export default function FestivalDecoration() {
+  const ss = useSeason(), Draw = ss && CORNER[ss.s.id], { pathname } = useLocation()
+  if (!Draw || !ss.fx.corner || pathname !== '/') return null
+  const svg = (cls) => <svg viewBox="0 0 360 300" className={`absolute top-0 w-[130px] sm:w-[210px] lg:w-[300px] xl:w-[340px] ${cls}`} aria-hidden="true"><Draw /></svg>
+  return (
+    <div className="festival-deco pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] select-none overflow-hidden" aria-hidden="true">
+      {MOON[ss.s.id] && (
+        <div className={`absolute left-[54%] top-[-80px] hidden h-60 w-60 rounded-full opacity-90 lg:block ${MOON[ss.s.id]}`}>
+          <i className="absolute left-[30%] top-[55%] h-8 w-10 rounded-full bg-black/5" /><i className="absolute left-[58%] top-[40%] h-5 w-6 rounded-full bg-black/5" />
+        </div>)}
+      {svg('left-0')}
+      {svg('right-0 -scale-x-100')}
+    </div>
+  )
+}

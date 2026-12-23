@@ -47,7 +47,7 @@ export default function Hero() {
         {show.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {show.map((p, i) => (
-              <Link key={p.id} to={productPath(p)} className={`group relative overflow-hidden rounded-2xl border border-white/10 bg-ink-800 ${i % 2 ? 'translate-y-6' : ''}`}>
+              <Link key={p.id} to={productPath(p)} className={`group relative overflow-hidden rounded-2xl border bg-ink-800 ${ss?.fx.accent ? 'border-accent/40 shadow-xl shadow-accent/20' : 'border-white/10'} ${i % 2 ? 'translate-y-6' : ''}`}>
                 <Thumb p={{ ...p, image: imagesOf(p)[0] }} className="aspect-square w-full transition duration-500 group-hover:scale-105" />
                 <span className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-lg bg-ink-950/80 px-2.5 py-1.5 text-xs backdrop-blur">
                   <span className="truncate font-medium text-white">{p.name}</span>

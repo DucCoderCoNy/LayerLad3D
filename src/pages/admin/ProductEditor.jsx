@@ -103,7 +103,7 @@ export default function ProductEditor({ product, onClose }) {
     if (old && old.stock !== p.stock) logMoves([prodMove(p, p.stock - old.stock, 'Điều chỉnh', p.stock, { note: 'Sửa tồn kho trong trang Sản phẩm' })])
     const nid = uid('sp')
     if (!p.id && p.stock > 0) logMoves([prodMove({ ...p, id: nid }, p.stock, 'Nhập kho', p.stock, { note: 'Tồn kho khi tạo sản phẩm' })])
-    setProducts((c) => (p.id ? c.map((x) => (x.id === p.id ? p : x)) : [{ ...p, id: nid }, ...c])); onClose()
+    setProducts((c) => (p.id ? c.map((x) => (x.id === p.id ? p : x)) : [{ ...p, id: nid, createdAt: Date.now() }, ...c])); onClose()
   }
   const preview = { ...e, id: e.id || 'preview', images: imgs, image: imgs[0] || '', price: vPrice, stock: vStock }
 

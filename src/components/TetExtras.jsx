@@ -126,7 +126,7 @@ const GIFT = {
 GIFT.gp304 = { ...GIFT.qk29, wishes: GP_WISHES, icon: '🕊️', aria: 'Mở quà mừng 30/4', title: 'Quà mừng 30/4 – 1/5', again: 'Mở quà khác 🕊️', thanks: 'Cảm ơn bạn đã ghé thăm shop dịp 30/4!',
   btn: 'border-[#ffcd00] from-[#da251d] via-[#b91c1c] to-[#1d6fd1] text-[#ffcd00] shadow-[0_10px_26px_rgba(29,111,209,.5),0_0_16px_rgba(255,205,0,.35)]', box: 'from-[#da251d] via-[#7f1d1d] to-[#1e3a8a]' }
 
-function Lixi({ code, kind }) {
+function Lixi({ code, kind, cls = '' }) {
   const g = GIFT[kind], WISHES = g.wishes
   const [open, setOpen] = useState(false), [wish, setWish] = useState(''), [copied, setCopied] = useState(false)
   useEffect(() => { if (!open) return; const h = (e) => e.key === 'Escape' && setOpen(false); addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [open])
@@ -138,7 +138,7 @@ function Lixi({ code, kind }) {
   return (
     <>
       <button type="button" onClick={show} aria-label={g.aria} title={g.aria}
-        className={`tet-lixi fixed left-3 z-30 flex h-16 w-12 flex-col items-center justify-center rounded-xl border-2 bg-gradient-to-b ${g.btn} hover:scale-110 bottom-[calc(8rem+env(safe-area-inset-bottom))] md:left-5 md:bottom-[5.5rem] md:h-20 md:w-16 max-md:[.has-buybar_&]:hidden max-md:[.checkout-bar_&]:hidden`}>
+        className={`tet-lixi fixed left-3 z-30 flex h-16 w-12 flex-col items-center justify-center rounded-xl border-2 bg-gradient-to-b ${g.btn} hover:scale-110 bottom-[calc(8rem+env(safe-area-inset-bottom))] md:left-5 md:bottom-[5.5rem] md:h-20 md:w-16 max-md:[.has-buybar_&]:hidden max-md:[.checkout-bar_&]:hidden ${cls}`}>
         <span className="text-2xl leading-none md:text-3xl">{g.icon}</span><span className="mt-0.5 whitespace-nowrap text-[9px] font-extrabold tracking-wide md:text-[11px]">{g.label}</span>
       </button>
       {open && (
@@ -403,7 +403,7 @@ export default function TetExtras() {
       <Fireworks home={home} auto={f.auto} cols={f.cols} />
       {fx.couplet && f.sides}
       {fx.scene && home && <f.Scene />}
-      {fx.lixi && <Lixi key={id} kind={id} code={st.season?.[key] || ''} />}
+      {fx.lixi && <Lixi key={id} kind={id} code={st.season?.[key] || ''} cls={pathname === '/shop' ? 'lg:hidden' : ''} />}
     </>
   )
 }

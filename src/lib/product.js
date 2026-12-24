@@ -36,7 +36,7 @@ export const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u0
 export function matchProduct(p, q, cats = []) {
   const words = fold(q).split(/\s+/).filter(Boolean)
   if (!words.length) return true
-  const hay = fold([p.name, cats.find((c) => c.id === p.category)?.label, p.desc, ...variantsOf(p).map((v) => v.name)].join(' '))
+  const hay = fold([p.name, cats.find((c) => c.id === p.category)?.label, p.desc, ...variantsOf(p).map((v) => v.name), ...(p.specs || []).map((x) => `${x?.k || ''} ${x?.v || ''}`)].join(' '))
   return words.every((w) => hay.includes(w))
 }
 /** Điểm xếp hạng gợi ý tìm kiếm: tên bắt đầu bằng từ khóa > tên chứa từ khóa > khớp chỗ khác */

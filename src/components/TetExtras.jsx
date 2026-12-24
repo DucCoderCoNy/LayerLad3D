@@ -138,7 +138,7 @@ function Lixi({ code, kind, cls = '' }) {
   return (
     <>
       <button type="button" onClick={show} aria-label={g.aria} title={g.aria}
-        className={`tet-lixi fixed left-3 z-30 flex h-16 w-12 flex-col items-center justify-center rounded-xl border-2 bg-gradient-to-b ${g.btn} hover:scale-110 bottom-[calc(8rem+env(safe-area-inset-bottom))] md:left-5 md:bottom-[5.5rem] md:h-20 md:w-16 max-md:[.has-buybar_&]:hidden max-md:[.checkout-bar_&]:hidden ${cls}`}>
+        className={`tet-lixi fixed left-3 z-30 flex h-16 w-12 flex-col items-center justify-center rounded-xl border-2 bg-gradient-to-b ${g.btn} hover:scale-110 bottom-[calc(8rem+env(safe-area-inset-bottom))] md:left-5 md:bottom-[5.5rem] md:h-20 md:w-16 max-md:[.has-buybar_&]:hidden md:[.has-buybar_&]:bottom-[10.5rem] max-md:[.checkout-bar_&]:hidden ${cls}`}>
         <span className="text-2xl leading-none md:text-3xl">{g.icon}</span><span className="mt-0.5 whitespace-nowrap text-[9px] font-extrabold tracking-wide md:text-[11px]">{g.label}</span>
       </button>
       {open && (

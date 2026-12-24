@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChevronRight, Menu as MenuIcon, X, ClipboardCheck, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, TicketPercent, Users, Wallet } from 'lucide-react'
-import { supa, useStore } from '../../lib/store.js'
+import { supa, useLoaded, useStore } from '../../lib/store.js'
+import { syncSold } from '../../lib/sold.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn } from '../../components/ui.jsx'
 import { startOrderSync } from '../../lib/bridge.js'
@@ -87,6 +88,11 @@ export default function AdminLayout() {
     if (!canSee) return
     const run = () => expireDeposits().catch(() => {}); run(); const t = setInterval(run, 600000); return () => clearInterval(t)
   }, [canSee])
+  const loaded = useLoaded(), [prods] = useStore('products')
+  useEffect(() => { // đơn đổi → cập nhật lượt bán thực tế lên sản phẩm (chờ 1,5 giây cho dữ liệu tải xong; chưa có đơn nào thì không đụng tới)
+    if (!loaded || !orders.length || user?.role !== 'admin') return
+    const t = setTimeout(syncSold, 1500); return () => clearTimeout(t)
+  }, [loaded, orders, prods.length, user?.role])
   useEffect(() => { // có đơn mới → kêu "ting" + hiện số đơn trên tiêu đề tab
     document.title = fresh ? `(${fresh}) Đơn mới – Quản trị` : 'Quản trị – LayerLab 3D'
     if (seen.current !== null && orders.length > seen.current && sound) {

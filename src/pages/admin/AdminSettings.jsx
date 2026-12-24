@@ -178,6 +178,10 @@ export default function AdminSettings() {
             <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={!f.printNoteOff} onChange={(e) => set('printNoteOff', !e.target.checked)} className="accent-orange-500" />Hiện khung lưu ý ở trang sản phẩm</label>
             {!f.printNoteOff && <Field label="Nội dung (mỗi dòng 1 ý, tối đa 8 dòng)"><textarea rows={4} maxLength={800} value={f.printNote || ''} onChange={(e) => set('printNote', e.target.value)} placeholder={PRINT_NOTE_DEFAULT} className={inp} /></Field>}
           </Group>
+          <Group title="Lượt bán & giao hàng (trang sản phẩm)" hint="Lượt bán = bán thực tế tự đếm từ đơn + số “đã bán ngoài hệ thống” bạn ghi trong từng sản phẩm. Chưa đủ ngưỡng thì ẩn để sản phẩm mới không hiện “Đã bán 1”.">
+            {input('soldMin', 'Hiện lượt bán khi đạt từ (lượt, 0 = luôn hiện)', { num: true, def: 10 })}
+            {input('shipEta', 'Thời gian giao dự kiến', { ph: '2–4 ngày' })}
+          </Group>
           <div className="xl:col-span-2"><SeasonSettings value={f.season || {}} onChange={(v) => set('season', v)} /></div>
         </div>)}
 

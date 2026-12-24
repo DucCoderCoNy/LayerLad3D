@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Expand, Gift, Info, Minus, Plus, Share2, ShieldCheck, Truck, Wallet } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Expand, Gift, Info, MessageCircle, Minus, Plus, Share2, ShieldCheck, Truck, Wallet } from 'lucide-react'
 import { formatVND } from '../data/products.js'
 import { useLoaded, useStore } from '../lib/store.js'
 import { findBySlug, useTitle } from '../lib/seo.js'
-import { colorsOf, imagesOf, noteFieldsOf, priceRange, printNotesOf, variantsOf } from '../lib/product.js'
+import { colorsOf, imagesOf, needsChoice, noteFieldsOf, priceRange, printNotesOf, variantsOf } from '../lib/product.js'
+import { shownSold, soldText } from '../lib/sold.js'
+import { copyText } from '../lib/clipboard.js'
+import { SITE } from '../data/site.js'
 import { condText, copyCode, eligibleOf, normCode, offText, usePublicPromos } from '../lib/promo.js'
 import ProductDescription from '../components/ProductDescription.jsx'
 import ImageViewer from '../components/ImageViewer.jsx'
@@ -20,13 +24,13 @@ const chip = (on, off) => `rounded-xl border px-4 py-2 text-sm transition ${off 
 export default function ProductDetail() {
   const { id } = useParams(), nav = useNavigate()
   const [products] = useStore('products'), [allColors] = useStore('colors'), [cats] = useStore('categories'), [st] = useStore('settings')
-  const { addItem, setOpen } = useCart()
+  const { addItem, setOpen, total: cartTotal } = useCart()
   const loaded = useLoaded()
   const p = findBySlug(products.filter((x) => x.active), id)
   const colors = useMemo(() => (p ? colorsOf(p, allColors) : []), [p, allColors])
   const vs = p ? variantsOf(p) : []
-  const [color, setColor] = useState(''), [qty, setQty] = useState(1), [pic, setPic] = useState(0), [vid, setVid] = useState(''), [warn, setWarn] = useState(''), [nv, setNv] = useState({})
-  useEffect(() => { setPic(0); setQty(1); setColor(''); setWarn(''); setVid(''); setNv({}) }, [id])
+  const [color, setColor] = useState(''), [qty, setQty] = useState(1), [pic, setPic] = useState(0), [vid, setVid] = useState(''), [warn, setWarn] = useState(''), [nv, setNv] = useState({}), [adds, setAdds] = useState([]), [asked, setAsked] = useState(false)
+  useEffect(() => { setPic(0); setQty(1); setColor(''); setWarn(''); setVid(''); setNv({}); setAdds([]) }, [id])
   const nfs = p ? noteFieldsOf(p) : []
   const imgs = p ? imagesOf(p) : []
   const v = vs.find((x) => x.id === vid) || (vs.length === 1 ? vs[0] : null)
@@ -52,6 +56,8 @@ export default function ProductDetail() {
 
   const chosen = color || colors[0]?.name || ''
   const stock = v ? +v.stock || 0 : p.stock, out = stock <= 0
+  // Thường mua kèm: admin chọn (p.addons), chỉ lấy món đang bán, còn hàng, không cần chọn phân loại / màu
+  const addons = (p.addons || []).map((x) => products.find((y) => y.id === x && y.active && y.stock > 0 && y.id !== p.id && !needsChoice(y, allColors))).filter(Boolean).slice(0, 4)
   const related = products.filter((x) => x.active && x.category === p.category && x.id !== p.id).slice(0, 4)
   const cat = cats.find((c) => c.id === p.category)
   const go = (d) => setPic((pic + d + imgs.length) % imgs.length)
@@ -60,9 +66,16 @@ export default function ProductDetail() {
     const miss = nfs.find((f) => f.req && !(nv[f.id] || '').trim())
     if (miss) { document.getElementById('nf-' + miss.id)?.focus(); return setWarn(`Vui lòng nhập "${miss.label}"`) }
     const notes = nfs.map((f) => ({ label: f.label, value: (nv[f.id] || '').trim().slice(0, f.max) })).filter((n) => n.value)
-    addItem(p, chosen, qty, v, notes); if (buy) { setOpen(false); nav('/checkout') }
+    addItem(p, chosen, qty, v, notes)
+    for (const x of addons) if (adds.includes(x.id)) addItem(x, colorsOf(x, allColors)[0]?.name || '', 1)
+    if (buy) { setOpen(false); nav('/checkout') }
   }
   const price = v ? +v.price : vs.length ? Math.min(...vs.map((x) => +x.price || 0)) : p.price
+  const sub = price * qty + addons.filter((x) => adds.includes(x.id)).reduce((t, x) => t + x.price, 0), left = st.freeShipOver ? st.freeShipOver - cartTotal - sub : 0
+  const zones = (st.shipZones || []).filter((z) => +z.fee >= 0), shipFrom = zones.length ? Math.min(...zones.map((z) => +z.fee)) : +st.shipFee || 0
+  const sold = shownSold(p, st), zalo = st.zalo || SITE.zalo
+  const ask = () => { copyText(`Mình muốn hỏi về sản phẩm: ${p.name}\n${location.href}`); setAsked(true); setTimeout(() => setAsked(false), 4000) }
+  const secs = [p.details && ['sec-desc', 'Mô tả'], p.specs?.length > 0 && ['sec-specs', 'Thông số'], printNotesOf(st).length > 0 && ['sec-notes', 'Lưu ý'], related.length > 0 && ['sec-related', 'Gợi ý']].filter(Boolean)
   const deals = promos.filter((x) => eligibleOf(x, [{ id: p.id, price, qty: 1 }], products) > 0).slice(0, 3)
   const copy = async (c) => { await copyCode(c); setCopied(c); setTimeout(() => setCopied(''), 2000) }
   const notes3d = printNotesOf(st)
@@ -73,7 +86,7 @@ export default function ProductDetail() {
   }
   const barAdd = (buy) => { if ((vs.length && !v) || nfs.some((f) => f.req && !(nv[f.id] || '').trim())) buyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); add(buy) }
   const perks = [
-    [Truck, 'Giao hàng toàn quốc', st.freeShipOver ? `Miễn phí ship cho đơn từ ${formatVND(st.freeShipOver)}` : 'Đóng gói cẩn thận'],
+    [Truck, `Giao hàng toàn quốc · dự kiến ${st.shipEta || '2–4 ngày'}`, [shipFrom > 0 && `Phí ship từ ${formatVND(shipFrom)}`, st.freeShipOver ? `Miễn phí cho đơn từ ${formatVND(st.freeShipOver)}` : 'Đóng gói cẩn thận'].filter(Boolean).join(' · ')],
     [Wallet, 'Thanh toán linh hoạt', 'Khi nhận hàng (COD) hoặc chuyển khoản'],
     [ShieldCheck, 'Hỗ trợ tận tình', 'Hỏi đáp nhanh qua Zalo / điện thoại'],
   ]
@@ -113,6 +126,7 @@ export default function ProductDetail() {
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <p className="font-display text-3xl font-bold text-accent">{v ? formatVND(v.price) : priceRange(p)}</p>
             <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${out ? 'bg-red-500/15 text-red-300' : stock <= 5 ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{out ? 'Tạm hết hàng' : stock <= 5 ? `Chỉ còn ${stock}` : 'Còn hàng'}</span>
+            {sold > 0 && <span className="text-sm text-zinc-400">Đã bán <b className="text-white">{soldText(sold)}</b></span>}
             <span className="text-sm"><HeartBtn id={p.id} name={p.name} label /></span>
             <button type="button" onClick={share} className="flex items-center gap-1 text-sm text-zinc-400 hover:text-white"><Share2 size={15} />{shared || 'Chia sẻ'}</button>
           </div>
@@ -165,6 +179,21 @@ export default function ProductDetail() {
                 {!out && (v || !vs.length) && <span className="text-sm text-zinc-500">Còn {stock} sản phẩm</span>}
               </div>
             </div>
+            {addons.length > 0 && !out && (
+              <fieldset>
+                <legend className="mb-2.5 text-sm text-zinc-400">Thường mua kèm <span className="text-zinc-500">(tick để thêm cùng lúc)</span></legend>
+                <div className="grid gap-2 sm:grid-cols-2">{addons.map((x) => { const on = adds.includes(x.id); return (
+                  <label key={x.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-2 transition ${on ? 'border-accent bg-accent/10' : 'border-white/10 hover:border-white/30'}`}>
+                    <input type="checkbox" checked={on} onChange={() => setAdds(on ? adds.filter((y) => y !== x.id) : [...adds, x.id])} className="h-4 w-4 shrink-0 accent-orange-500" />
+                    <Thumb p={{ ...x, image: imagesOf(x)[0] }} className="h-11 w-11 shrink-0 rounded-lg" />
+                    <span className="min-w-0 flex-1"><span className="line-clamp-1 text-sm text-white">{x.name}</span><span className="text-sm font-semibold text-accent">+{formatVND(x.price)}</span></span>
+                  </label>) })}</div>
+              </fieldset>)}
+            {!out && (v || !vs.length) && (
+              <div className="rounded-xl bg-white/[.04] px-4 py-3 text-sm">
+                <p className="flex flex-wrap items-baseline justify-between gap-2 text-zinc-400"><span>Tạm tính{qty > 1 && ` (${qty} × ${formatVND(price)})`}{adds.length > 0 && ` + ${adds.length} món kèm`}</span><b className="font-display text-lg text-white">{formatVND(sub)}</b></p>
+                {st.freeShipOver > 0 && <p className={`mt-1 text-xs ${left > 0 ? 'text-zinc-500' : 'text-emerald-400'}`}>{left > 0 ? <>Mua thêm <b className="text-zinc-300">{formatVND(left)}</b> để được miễn phí ship{cartTotal > 0 && ' (đã tính cả giỏ hàng)'}</> : <><Check size={13} className="mr-1 inline" />Đơn này được miễn phí ship</>}</p>}
+              </div>)}
           </div>
 
           {warn && <p className="mt-4 text-sm text-red-400" role="alert">{warn}</p>}
@@ -173,44 +202,54 @@ export default function ProductDetail() {
             <button disabled={out} onClick={() => add(true)} className="rounded-xl bg-accent px-5 py-3.5 font-semibold text-onaccent transition hover:bg-accent-soft disabled:opacity-40">Mua ngay</button>
           </div>
 
+          <a href={zalo} target="_blank" rel="noreferrer" onClick={ask} className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-medium text-zinc-200 transition hover:border-white/40 hover:text-white">
+            <MessageCircle size={17} className="text-[#0068ff]" />{asked ? 'Đã sao chép link sản phẩm – dán vào Zalo để hỏi shop' : 'Hỏi shop về sản phẩm này (Zalo)'}
+          </a>
+
           <ul className="mt-8 grid gap-3 rounded-2xl border border-white/10 bg-ink-800/60 p-5">
             {perks.map(([I, t, d]) => <li key={t} className="flex items-start gap-3"><I size={20} className="mt-0.5 shrink-0 text-accent" /><div><p className="text-sm font-medium text-white">{t}</p><p className="text-xs text-zinc-500">{d}</p></div></li>)}
           </ul>
         </div>
       </div>
 
+      {secs.length > 1 && (
+        <nav aria-label="Các phần của trang" className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-5 mt-12 flex gap-1 overflow-x-auto border-b border-white/10 bg-ink-950/95 px-5 backdrop-blur transition-[top] duration-300 [scrollbar-width:none] md:top-[4rem] [.hdr-hidden_&]:max-md:top-[env(safe-area-inset-top)]">
+          {secs.map(([h, l]) => <a key={h} href={'#' + h} onClick={(e) => { e.preventDefault(); document.getElementById(h)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="shrink-0 border-b-2 border-transparent px-4 py-3 text-sm font-medium text-zinc-400 transition hover:border-accent hover:text-white">{l}</a>)}
+        </nav>)}
+
       {/* Mô tả sản phẩm (khung nổi bật) + thông số + lưu ý hàng in 3D */}
       {(p.details || p.specs?.length > 0 || notes3d.length > 0) && (
-        <section className={`mt-14 grid scroll-mt-24 gap-6 lg:gap-8 ${p.details ? 'lg:grid-cols-3' : 'sm:grid-cols-2'}`}>
-          {p.details && <div className="min-w-0 lg:col-span-2"><ProductDescription text={p.details} /></div>}
+        <section className={`${secs.length > 1 ? 'mt-8' : 'mt-14'} grid gap-6 lg:gap-8 ${p.details ? 'lg:grid-cols-3' : 'sm:grid-cols-2'}`}>
+          {p.details && <div id="sec-desc" className="min-w-0 scroll-mt-36 lg:col-span-2"><ProductDescription text={p.details} /></div>}
           <div className={p.details ? 'space-y-6 lg:sticky lg:top-24 lg:self-start' : 'contents'}>
             {p.specs?.length > 0 && (
-              <div className="rounded-3xl border border-white/10 bg-ink-800 p-6 shadow-xl shadow-black/10">
+              <div id="sec-specs" className="scroll-mt-36 rounded-3xl border border-white/10 bg-ink-800 p-6 shadow-xl shadow-black/10">
                 <h2 className="mb-4 flex items-center gap-3 font-display text-xl font-bold text-white"><span className="h-6 w-1.5 rounded-full bg-accent" />Thông số</h2>
                 <dl className="overflow-hidden rounded-2xl border border-white/10 text-sm">
                   {p.specs.map((x, i) => <div key={i} className="grid grid-cols-[42%_1fr] border-b border-white/5 last:border-0"><dt className="bg-white/[.04] px-4 py-3 text-zinc-400">{x.k}</dt><dd className="px-4 py-3 font-medium text-white">{x.v}</dd></div>)}
                 </dl>
               </div>)}
             {notes3d.length > 0 && (
-              <div className="rounded-3xl border border-amber-500/30 bg-amber-500/[.07] p-6">
+              <div id="sec-notes" className="scroll-mt-36 rounded-3xl border border-amber-500/30 bg-amber-500/[.07] p-6">
                 <h2 className="mb-3 flex items-center gap-2 font-semibold text-white"><Info size={18} className="text-amber-400" />Lưu ý hàng in 3D</h2>
                 <ul className="space-y-2 text-sm leading-relaxed text-zinc-300">{notes3d.map((t, i) => <li key={i} className="flex gap-2.5"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />{t}</li>)}</ul>
               </div>)}
           </div>
         </section>)}
 
-      {/* Thanh mua hàng dính đáy màn hình trên điện thoại */}
-      <div className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900/95 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-transform duration-300 md:hidden ${bar ? 'translate-y-0' : 'translate-y-full'}`} aria-hidden={!bar}>
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1"><p className="truncate text-xs text-zinc-400">{v ? v.name : p.name}</p><p className="font-display text-lg font-bold text-accent">{v ? formatVND(v.price) : priceRange(p)}</p></div>
-          <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(false)} aria-label="Thêm vào giỏ hàng" className="rounded-xl border border-accent px-3 py-2.5 text-sm font-semibold text-accent disabled:opacity-40">Thêm vào giỏ</button>
-          <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(true)} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-onaccent disabled:opacity-40">Mua ngay</button>
+      {/* Thanh mua hàng dính đáy màn hình (điện thoại + máy tính) khi nút mua chính đã cuộn khuất – đưa ra <body> vì <main> là isolate (chân trang sẽ đè lên) */}
+      {createPortal(<div className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900/95 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-transform duration-300 md:py-3 ${bar ? 'translate-y-0' : 'translate-y-full'}`} aria-hidden={!bar}>
+        <div className="mx-auto flex max-w-site items-center gap-3 md:px-1">
+          {imgs[0] && <img src={v?.image || imgs[0]} alt="" className="hidden h-12 w-12 shrink-0 rounded-lg object-cover md:block" />}
+          <div className="min-w-0 flex-1"><p className="truncate text-xs text-zinc-400 md:text-sm md:text-white">{p.name}{v && <span className="md:text-zinc-400"> – {v.name}</span>}</p><p className="font-display text-lg font-bold text-accent">{v ? formatVND(v.price) : priceRange(p)}{sold > 0 && <span className="ml-2 hidden font-sans text-xs font-normal text-zinc-500 md:inline">Đã bán {soldText(sold)}</span>}</p></div>
+          <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(false)} aria-label="Thêm vào giỏ hàng" className="rounded-xl border border-accent px-3 py-2.5 text-sm font-semibold text-accent disabled:opacity-40 md:px-5">Thêm vào giỏ</button>
+          <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(true)} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-onaccent disabled:opacity-40 md:px-8">Mua ngay</button>
         </div>
-      </div>
+      </div>, document.body)}
 
       {viewer && <ImageViewer imgs={imgs} start={pic} alt={p.name} onClose={() => setViewer(false)} />}
       {related.length > 0 && (
-        <section className="mt-16">
+        <section id="sec-related" className="mt-16 scroll-mt-36">
           <div className="mb-6 flex items-end justify-between"><h2 className="font-display text-2xl font-bold text-white">Có thể bạn cũng thích</h2>{cat && <Link to={`/shop?cat=${cat.id}`} className="text-sm text-accent hover:underline">Xem thêm</Link>}</div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{related.map((r) => <ProductCard key={r.id} p={r} />)}</div>
         </section>)}

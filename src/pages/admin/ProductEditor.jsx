@@ -5,7 +5,8 @@ import { uid, useStore } from '../../lib/store.js'
 import { uploadImage } from '../../lib/upload.js'
 import { productPath, slugify } from '../../lib/seo.js'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
-import { MAX_NOTE_FIELDS } from '../../lib/product.js'
+import { MAX_NOTE_FIELDS, needsChoice } from '../../lib/product.js'
+import { shownSold, soldMinOf } from '../../lib/sold.js'
 import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import ProductCard from '../../components/ProductCard.jsx'
 import { Field, btn, btn2, inp } from '../../components/ui.jsx'
@@ -13,7 +14,7 @@ import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 export const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', details: '', specs: [], varLabel: '', variants: [], noteFields: [], noteHint: '', image: '', images: [], colorIds: [], noColor: false, grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
 const MAX_IMAGES = 8
 const SPEC_HINT = ['Chất liệu', 'Kích thước', 'Trọng lượng', 'Bảo hành']
-const SECTIONS = [['co-ban', 'Thông tin cơ bản'], ['gia-kho', 'Giá & tồn kho'], ['anh', 'Ảnh sản phẩm'], ['mo-ta', 'Mô tả & thông số'], ['ghi-chu', 'Ghi chú của khách'], ['mau', 'Màu sắc'], ['san-xuat', 'Sản xuất']]
+const SECTIONS = [['co-ban', 'Thông tin cơ bản'], ['gia-kho', 'Giá & tồn kho'], ['anh', 'Ảnh sản phẩm'], ['mo-ta', 'Mô tả & thông số'], ['ghi-chu', 'Ghi chú của khách'], ['mau', 'Màu sắc'], ['ban-kem', 'Lượt bán & mua kèm'], ['san-xuat', 'Sản xuất']]
 
 /** Công tắc bật/tắt dùng chung (Đang bán, Nổi bật…) */
 export const Switch = ({ on, onChange, label, small }) => (
@@ -32,8 +33,8 @@ const Card = ({ id, title, hint, children }) => (
 
 /** Form sửa / thêm sản phẩm toàn màn hình: chia mục, menu nhảy nhanh, xem trước thẻ sản phẩm, danh sách việc còn thiếu */
 export default function ProductEditor({ product, onClose }) {
-  const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors')
-  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [], noteFields: product.noteFields || [], noteHint: product.noteHint || '' } : { ...EMPTY, category: cats[0]?.id || '' }), [product]) // eslint-disable-line
+  const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors'), [st] = useStore('settings'), [addQ, setAddQ] = useState('')
+  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [], noteFields: product.noteFields || [], noteHint: product.noteHint || '', addons: product.addons || [] } : { ...EMPTY, category: cats[0]?.id || '' }), [product]) // eslint-disable-line
   const [e, setE] = useState(init), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [drag, setDrag] = useState(false), [sec, setSec] = useState('co-ban')
   const body = useRef(null)
   const set = (k, v) => setE((c) => ({ ...c, [k]: v }))
@@ -97,13 +98,13 @@ export default function ProductEditor({ product, onClose }) {
     const variants = e.variants.map((v) => ({ ...v, name: v.name.trim(), price: Math.max(0, +v.price || 0), stock: Math.max(0, Math.floor(+v.stock || 0)), image: imgs.includes(v.image) ? v.image : '' }))
     const specs = e.specs.filter((x) => x.k.trim() && x.v.trim()).map((x) => ({ k: x.k.trim(), v: x.v.trim() }))
     const noteFields = e.noteFields.slice(0, MAX_NOTE_FIELDS).map((x) => ({ id: x.id || uid('nf'), label: x.label.trim().slice(0, 40), ph: (x.ph || '').trim().slice(0, 60), max: Math.min(200, Math.max(1, Math.floor(+x.max || 30))), req: !!x.req }))
-    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, images: imgs, image: imgs[0] || '', variants, specs, noteFields, noteHint: noteFields.length ? (e.noteHint || '').trim().slice(0, 200) : '',
+    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, soldExtra: Math.max(0, Math.floor(+e.soldExtra || 0)), addons: (e.addons || []).filter((x) => x !== e.id).slice(0, 4), images: imgs, image: imgs[0] || '', variants, specs, noteFields, noteHint: noteFields.length ? (e.noteHint || '').trim().slice(0, 200) : '',
       ...(variants.length && { price: Math.min(...variants.map((v) => v.price)), stock: variants.reduce((t, v) => t + v.stock, 0) }) }
     const old = p.id && products.find((x) => x.id === p.id)
     if (old && old.stock !== p.stock) logMoves([prodMove(p, p.stock - old.stock, 'Điều chỉnh', p.stock, { note: 'Sửa tồn kho trong trang Sản phẩm' })])
     const nid = uid('sp')
     if (!p.id && p.stock > 0) logMoves([prodMove({ ...p, id: nid }, p.stock, 'Nhập kho', p.stock, { note: 'Tồn kho khi tạo sản phẩm' })])
-    setProducts((c) => (p.id ? c.map((x) => (x.id === p.id ? p : x)) : [{ ...p, id: nid, createdAt: Date.now() }, ...c])); onClose()
+    setProducts((c) => (p.id ? c.map((x) => (x.id === p.id ? { ...p, sold: x.sold } : x)) : [{ ...p, id: nid, createdAt: Date.now() }, ...c])); onClose()
   }
   const preview = { ...e, id: e.id || 'preview', images: imgs, image: imgs[0] || '', price: vPrice, stock: vStock }
 
@@ -240,6 +241,27 @@ export default function ProductEditor({ product, onClose }) {
               </div>
               {e.colorIds.length > 0 && <button type="button" onClick={() => set('colorIds', [])} className="text-xs text-zinc-400 hover:text-white">Bỏ chọn hết (cho chọn mọi màu)</button>}
               </>}
+            </Card>
+
+            <Card id="ban-kem" title="Lượt bán & thường mua kèm" hint="Bán thực tế tự đếm từ Đơn hàng (đơn web + đơn ngoài bạn lên tay), không tính đơn hủy và đơn chờ cọc.">
+              {(() => { const real = +product?.sold || 0, extra = Math.max(0, Math.floor(+e.soldExtra || 0)), min = soldMinOf(st), show = shownSold({ sold: real, soldExtra: extra }, st); return <>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {[['Bán thực tế', real], ['Cộng thêm', extra], ['Khách đang thấy', show ? `Đã bán ${show}` : `Ẩn (dưới ${min})`]].map(([l, n]) => <div key={l} className="rounded-xl border border-white/10 bg-ink-900 p-3"><p className="text-xs text-zinc-500">{l}</p><b className="mt-1 block text-sm text-white sm:text-base">{n}</b></div>)}
+                </div>
+                <Field label="Đã bán ngoài hệ thống (cái) – chỉ ghi số đã bán thật nhưng không có trong mục Đơn hàng"><input type="number" min="0" value={e.soldExtra ?? ''} onChange={(x) => set('soldExtra', x.target.value)} placeholder="0" className={`${inp} sm:max-w-xs`} /></Field>
+                <p className="text-xs text-zinc-500">Vd bán trước khi có web, bán ở hội chợ. Ghi số không đúng thật là thông tin sai cho khách (Luật Bảo vệ quyền lợi người tiêu dùng). Đủ {min} lượt mới hiện cho khách – đổi ngưỡng ở Cài đặt → Giao diện.</p>
+              </> })()}
+              <div className="border-t border-white/10 pt-4">
+                <p className="mb-2 text-sm text-white">Thường mua kèm <span className="text-zinc-500">({e.addons.length}/4 – khách tick để thêm cùng lúc)</span></p>
+                {e.addons.length > 0 && <div className="mb-2 flex flex-wrap gap-2">{e.addons.map((id) => { const x = products.find((y) => y.id === id); return <span key={id} className="flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 py-1 pl-3 pr-1.5 text-sm text-white">{x?.name || 'Sản phẩm đã xóa'}<button type="button" onClick={() => set('addons', e.addons.filter((y) => y !== id))} aria-label="Bỏ" className="p-0.5 text-zinc-400 hover:text-red-400"><X size={14} /></button></span> })}</div>}
+                {e.addons.length < 4 && <>
+                  <input value={addQ} onChange={(x) => setAddQ(x.target.value)} placeholder="Gõ tên sản phẩm để thêm…" className={inp} />
+                  {addQ.trim() && <div className="mt-1 max-h-48 overflow-y-auto rounded-xl border border-white/10">{products.filter((x) => x.id !== e.id && !e.addons.includes(x.id) && x.name.toLowerCase().includes(addQ.trim().toLowerCase())).slice(0, 8).map((x) => (
+                    <button type="button" key={x.id} onClick={() => { set('addons', [...e.addons, x.id]); setAddQ('') }} className="flex w-full items-center justify-between gap-2 border-b border-white/5 px-3 py-2 text-left text-sm text-zinc-200 last:border-0 hover:bg-white/5">
+                      <span className="line-clamp-1">{x.name}</span><span className="shrink-0 text-xs text-zinc-500">{formatVND(x.price)}{needsChoice(x, colors) ? ' · cần chọn phân loại (không hiện)' : !x.active ? ' · đang ẩn' : ''}</span></button>))}</div>}
+                </>}
+                <p className="mt-2 text-xs text-zinc-500">Chỉ món đang bán, còn hàng và không cần chọn phân loại / màu mới hiện cho khách tick (món cần chọn thì khách phải vào trang riêng).</p>
+              </div>
             </Card>
 
             <Card id="san-xuat" title="Sản xuất" hint="Dùng để tự trừ kho nhựa khi hoàn thành đơn.">

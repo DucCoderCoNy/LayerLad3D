@@ -244,3 +244,6 @@ html[data-festival="noel"] .pcard:hover { border-color: rgb(34 197 94 / .55); bo
 }
 /* Khoảng trống an toàn ở đáy (thanh vuốt iPhone) cho thanh điều hướng dưới */
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Trang sản phẩm: thanh mua dính đáy trên máy tính → chừa chỗ để không che chân trang */
+@media (min-width: 768px) { html.has-buybar body { padding-bottom: 4.75rem; } }

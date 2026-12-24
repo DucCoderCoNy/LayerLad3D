@@ -9,6 +9,7 @@ import { Thumb } from './ui.jsx'
 import { useSeason } from '../lib/season.js'
 import HeartBtn from './HeartBtn.jsx'
 import { groupOf, groupsOf, specLine } from '../lib/catalog.js'
+import { shownSold, soldText } from '../lib/sold.js'
 
 /** Thẻ sản phẩm: ảnh vuông (rê chuột hiện ảnh thứ 2), danh mục, tên, giá. Sản phẩm cần chọn phân loại / màu → nút đưa vào trang chi tiết.
  *  Hàng không thuộc nhóm đầu (nhựa, phụ kiện, linh kiện…) hiện thêm dòng thông số ngắn. row = kiểu danh sách (ảnh nhỏ bên trái). */
@@ -18,7 +19,8 @@ export default function ProductCard({ p, row }) {
   const imgs = imagesOf(p), out = p.stock <= 0, choose = needsChoice(p, colors), cs = colorsOf(p, colors)
   const add = () => (choose ? nav(productPath(p)) : addItem(p, cs[0]?.name || ''))
   const groups = groupsOf(st), cat = cats.find((c) => c.id === p.category), line = (row || groupOf(cat, groups) !== groups[0]?.id) && specLine(p)
-  const price = <p className="font-display text-base font-bold text-accent sm:text-lg">{hasManyPrices(p) && <span className="mr-1 text-xs font-normal text-zinc-500">Từ</span>}{formatVND(minPrice(p))}</p>
+  const sold = shownSold(p, st)
+  const price = <div className={row ? 'text-right' : 'min-w-0'}><p className="font-display text-base font-bold text-accent sm:text-lg">{hasManyPrices(p) && <span className="mr-1 text-xs font-normal text-zinc-500">Từ</span>}{formatVND(minPrice(p))}</p>{sold > 0 && <p className="text-[11px] text-zinc-500">Đã bán {soldText(sold)}</p>}</div>
   const addBtn = (
     <button disabled={out} onClick={add} aria-label={choose ? `Chọn phân loại ${p.name}` : `Thêm ${p.name} vào giỏ`} title={choose ? 'Chọn phân loại' : 'Thêm vào giỏ'}
       className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent transition sm:h-9 sm:w-9 sm:bg-white/10 sm:text-white hover:bg-accent hover:text-onaccent disabled:opacity-40 disabled:hover:bg-white/10 disabled:hover:text-white">

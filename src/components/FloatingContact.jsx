@@ -19,7 +19,7 @@ export default function FloatingContact() {
   return (
     <>
       {/* Máy tính / máy tính bảng */}
-      <div className="fixed bottom-5 right-5 z-30 hidden flex-col gap-3 md:flex">
+      <div className="fixed bottom-5 right-5 z-30 hidden flex-col gap-3 transition-[bottom] duration-300 md:flex [.has-buybar_&]:bottom-24">
         {links.map(([href, l, c, ic, ext]) => <a key={l} href={href} {...(ext && { target: '_blank', rel: 'noreferrer' })} aria-label={l} className={`${cls} ${c}`}>{ic}</a>)}
       </div>
       {/* Điện thoại */}

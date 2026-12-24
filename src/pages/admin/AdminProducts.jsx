@@ -4,6 +4,7 @@ import { formatVND } from '../../data/products.js'
 import { uid, useStore } from '../../lib/store.js'
 import { productPath, slugify } from '../../lib/seo.js'
 import { RULE_DEFAULTS } from '../../lib/rules.js'
+import { shownSold, soldMinOf } from '../../lib/sold.js'
 import ProductImport, { HEADERS } from './ProductImport.jsx'
 import ProductEditor, { Switch } from './ProductEditor.jsx'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
@@ -11,7 +12,7 @@ import { downloadCSV } from '../../lib/export.js'
 import { Thumb, btn, btn2, inp } from '../../components/ui.jsx'
 
 const PAGE = 20
-const SORTS = [['new', 'Mới thêm trước'], ['name', 'Tên A → Z'], ['priceUp', 'Giá thấp → cao'], ['priceDown', 'Giá cao → thấp'], ['stockUp', 'Tồn kho ít → nhiều'], ['stockDown', 'Tồn kho nhiều → ít']]
+const SORTS = [['new', 'Mới thêm trước'], ['name', 'Tên A → Z'], ['priceUp', 'Giá thấp → cao'], ['priceDown', 'Giá cao → thấp'], ['stockUp', 'Tồn kho ít → nhiều'], ['stockDown', 'Tồn kho nhiều → ít'], ['sold', 'Bán chạy nhất']]
 const imgsOf = (p) => (p.images?.length ? p.images : p.image ? [p.image] : [])
 
 /** Sản phẩm: thẻ số liệu (bấm để lọc), lọc + sắp xếp, xem bảng / lưới, sửa nhanh giá – tồn kho – trạng thái, chọn nhiều để làm hàng loạt */
@@ -36,7 +37,7 @@ export default function AdminProducts() {
   const list = useMemo(() => {
     const k = q.trim().toLowerCase()
     const r = products.filter((p) => chipFn(p) && (!cat || p.category === cat) && (!k || p.name.toLowerCase().includes(k) || (p.slug || '').includes(k)))
-    const by = { name: (a, b) => a.name.localeCompare(b.name, 'vi'), priceUp: (a, b) => a.price - b.price, priceDown: (a, b) => b.price - a.price, stockUp: (a, b) => a.stock - b.stock, stockDown: (a, b) => b.stock - a.stock }[sort]
+    const by = { name: (a, b) => a.name.localeCompare(b.name, 'vi'), priceUp: (a, b) => a.price - b.price, priceDown: (a, b) => b.price - a.price, stockUp: (a, b) => a.stock - b.stock, stockDown: (a, b) => b.stock - a.stock, sold: (a, b) => (+b.sold || 0) + (+b.soldExtra || 0) - (+a.sold || 0) - (+a.soldExtra || 0) }[sort]
     return by ? [...r].sort(by) : r
   }, [products, chipFn, cat, q, sort])
   const pages = Math.max(1, Math.ceil(list.length / PAGE)), cur = Math.min(page, pages), shown = list.slice((cur - 1) * PAGE, cur * PAGE)
@@ -128,7 +129,7 @@ export default function AdminProducts() {
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="bg-ink-800 text-xs text-zinc-400"><tr>
               <th className="w-10 px-3 py-3"><input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="Chọn tất cả trang này" className="h-4 w-4 accent-orange-500" /></th>
-              <th className="px-3 py-3 font-medium">Sản phẩm</th><th className="px-3 py-3 font-medium">Giá</th><th className="px-3 py-3 font-medium">Tồn kho</th>
+              <th className="px-3 py-3 font-medium">Sản phẩm</th><th className="px-3 py-3 font-medium">Giá</th><th className="px-3 py-3 font-medium">Tồn kho</th><th className="px-3 py-3 font-medium" title="Bán thực tế (tự đếm từ đơn) + cộng thêm">Đã bán</th>
               <th className="px-3 py-3 text-center font-medium">Đang bán</th><th className="px-3 py-3 text-center font-medium">Nổi bật</th><th className="px-3 py-3" />
             </tr></thead>
             <tbody>{shown.map((p) => (
@@ -142,6 +143,7 @@ export default function AdminProducts() {
                 </td>
                 <td className="px-3 py-2.5">{PriceCell({ p })}</td>
                 <td className="px-3 py-2.5">{StockCell({ p })}</td>
+                <td className="px-3 py-2.5"><b className="text-white">{+p.sold || 0}</b>{+p.soldExtra > 0 && <span className="text-xs text-zinc-500"> +{p.soldExtra}</span>}<span className="block text-[11px] text-zinc-500">{shownSold(p, st) ? 'Khách thấy ' + shownSold(p, st) : `Chưa hiện (dưới ${soldMinOf(st)})`}</span></td>
                 <td className="px-3 py-2.5 text-center"><Switch small on={p.active} onChange={(v) => patch(p.id, { active: v })} label={`Đang bán: ${p.name}`} /></td>
                 <td className="px-3 py-2.5 text-center"><Switch small on={p.hot} onChange={(v) => patch(p.id, { hot: v })} label={`Nổi bật: ${p.name}`} /></td>
                 <td className="px-3 py-2.5">{Actions({ p })}</td>

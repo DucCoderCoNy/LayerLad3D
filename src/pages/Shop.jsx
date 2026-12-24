@@ -68,6 +68,7 @@ export default function Shop() {
     if (sort === 'asc' || sort === 'desc') l = [...l].sort((a, b) => (sort === 'asc' ? 1 : -1) * (minPrice(a) - minPrice(b)))
     else if (sort === 'name') l = [...l].sort((a, b) => a.name.localeCompare(b.name, 'vi'))
     else if (sort === 'new') l = [...l].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    else if (sort === 'hot') l = [...l].sort((a, b) => (+b.sold || 0) - (+a.sold || 0) || !!b.hot - !!a.hot) // theo lượt bán thực tế
     else l = [...l].sort((a, b) => !!b.hot - !!a.hot)
     return [...l.filter((p) => p.stock > 0), ...l.filter((p) => p.stock <= 0)] // hết hàng luôn xuống cuối
   }, [base, specSel, sort])

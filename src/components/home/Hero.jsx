@@ -6,7 +6,7 @@ import { hasManyPrices, imagesOf, minPrice } from '../../lib/product.js'
 import { productPath } from '../../lib/seo.js'
 import { Thumb } from '../ui.jsx'
 import { countdown, useSeason } from '../../lib/season.js'
-import { HeroSky } from '../FestivalDecoration.jsx'
+import { HeroSky, TetHeroArt } from '../FestivalDecoration.jsx'
 import { Flag } from '../SeasonFx.jsx'
 
 /** Phần đầu trang chủ: lời giới thiệu ngắn + lưới ảnh sản phẩm thật (ưu tiên sản phẩm nổi bật có ảnh) */
@@ -25,7 +25,7 @@ export default function Hero() {
   ].filter(Boolean)
   return (
     <section className="relative overflow-hidden border-b border-white/10">
-      <HeroSky />
+      <HeroSky /><TetHeroArt />
       <div className="layers absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
       <div className="absolute -left-40 top-0 h-96 w-96 rounded-full bg-accent/15 blur-3xl" />
       <div className="relative mx-auto grid max-w-site items-center gap-12 px-5 py-14 md:grid-cols-2 md:py-24 lg:gap-16">
@@ -39,7 +39,7 @@ export default function Hero() {
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-zinc-400 xl:text-xl">Thiết kế gọn gàng, nhiều màu để chọn, làm cẩn thận từng lớp tại xưởng {st.storeName || 'LayerLab 3D'}.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/shop" className="inline-flex items-center gap-2 rounded-xl bg-accent px-6 py-3 font-semibold text-onaccent transition hover:bg-accent-soft">Mua sắm ngay <ArrowRight size={18} /></Link>
+            <Link to="/shop" className="tet-shine relative inline-flex items-center gap-2 overflow-hidden rounded-xl bg-accent px-6 py-3 font-semibold text-onaccent transition hover:bg-accent-soft">Mua sắm ngay <ArrowRight size={18} /></Link>
             <Link to="/tra-cuu" className="rounded-xl border border-white/15 px-6 py-3 font-semibold text-white transition hover:border-white/40">Tra cứu đơn hàng</Link>
           </div>
           {stats.length > 0 && (
@@ -50,7 +50,7 @@ export default function Hero() {
         {show.length > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {show.map((p, i) => (
-              <Link key={p.id} to={productPath(p)} className={`group relative overflow-hidden rounded-2xl border bg-ink-800 ${ss?.fx.accent ? 'border-accent/40 shadow-xl shadow-accent/20' : 'border-white/10'} ${i % 2 ? 'translate-y-6' : ''}`}>
+              <Link key={p.id} to={productPath(p)} className={`pcard group relative overflow-hidden rounded-2xl border bg-ink-800 ${ss?.fx.accent ? 'border-accent/40 shadow-xl shadow-accent/20' : 'border-white/10'} ${i % 2 ? 'translate-y-6' : ''}`}>
                 <Thumb p={{ ...p, image: imagesOf(p)[0] }} className="aspect-square w-full transition duration-500 group-hover:scale-105" />
                 <span className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-lg bg-ink-950/80 px-2.5 py-1.5 text-xs backdrop-blur">
                   <span className="truncate font-medium text-white">{p.name}</span>

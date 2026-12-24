@@ -145,21 +145,59 @@ const halloween = () => (<g>
 </g>)
 
 const CORNER = { tet, trungthu, noel, valentine, pn83: flower, pn2010: flower, gp304: flag, qk29: flag, tn16, halloween }
+/** Tết trên máy tính: cành mai (trái) + cành đào (phải) cỡ lớn, chùm đèn lồng đỏ treo, mây vàng – thay họa tiết góc nhỏ */
+const TET_BUDS = [[70, 150, 4], [240, 40, 3.5], [380, 120, 4], [160, 190, 3.5], [440, 60, 3]]
+function TetBig() {
+  const side = (right) => (
+    <svg viewBox="0 0 520 400" className={`absolute top-0 hidden md:block md:w-[260px] xl:w-[320px] min-[1700px]:w-[540px] ${right ? 'right-0 -scale-x-100' : 'left-0'}`} aria-hidden="true">
+      <g transform="translate(-14 -10) scale(1.55)"><Branch flowers={BLOSSOM} c1={right ? '#f9a8d4' : '#facc15'} c2={right ? '#f472b6' : '#fde047'} /></g>
+      {TET_BUDS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} fill={right ? '#f472b6' : '#fde047'} />)}
+      <Lantern x={120} top={0} len={96} s={1.8} />
+      <Lantern x={300} top={0} len={40} s={1.3} c="#b91c1c" />
+      <Lantern x={455} top={0} len={70} s={1} />
+      <Sparkle x={200} y={250} s={1.5} /><Sparkle x={390} y={230} s={1.1} /><Sparkle x={40} y={300} s={1} /><Sparkle x={250} y={330} s={0.8} />
+      <Cloud x={430} y={320} s={1.4} /><Cloud x={180} y={360} s={1} o={0.35} />
+    </svg>)
+  return <>{side(false)}{side(true)}</>
+}
+
+/** Tết – nền đầu trang chủ: trống đồng Đông Sơn chìm xoay chậm + dải mây cổ ở đáy (đặt trong khung Hero) */
+export function TetHeroArt() {
+  const ss = useSeason()
+  if (ss?.s.id !== 'tet' || !ss.fx.drum) return null
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden text-[#facc15] [html[data-mode=light]_&]:text-[#b91c1c]" aria-hidden="true">
+      <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" className="tet-drum absolute left-[58%] top-1/2 -ml-[340px] -mt-[340px] hidden h-[680px] w-[680px] opacity-[.07] lg:block">
+        {[[96, 1.2], [88, 0.9, '3 3'], [76, 1.1], [64, 0.8, '6 4'], [52, 1.1], [38, 0.9, '2 3'], [24, 1.2]].map(([r, w, d]) => <circle key={r} cx="100" cy="100" r={r} strokeWidth={w} strokeDasharray={d} />)}
+        <path d="M100 76 L103 91 L112 79 L107 93 L121 88 L109 97 L124 100 L109 103 L121 112 L107 107 L112 121 L103 109 L100 124 L97 109 L88 121 L93 107 L79 112 L91 103 L76 100 L91 97 L79 88 L93 93 L88 79 L97 91 Z" fill="currentColor" fillOpacity=".5" stroke="none" />
+        {Array.from({ length: 12 }, (_, i) => <path key={i} transform={`rotate(${i * 30} 100 100)`} d="M100 6l4 8h-8zM100 30l3 5h-6z" strokeWidth="1" />)}
+      </svg>
+      <svg viewBox="0 0 1200 44" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-10 w-full opacity-40" fill="none" stroke="currentColor" strokeWidth="2.2">
+        <path d={`M0 32 ${Array.from({ length: 17 }, (_, i) => `${i ? 'T' : 'Q 35 6,'} ${70 * (i + 1)} 32`).join(' ')}`} />
+        <path d={`M0 38 ${Array.from({ length: 17 }, (_, i) => `${i ? 'T' : 'Q 35 16,'} ${70 * (i + 1)} 38`).join(' ')}`} strokeOpacity=".55" />
+      </svg>
+    </div>
+  )
+}
+
 const MOON = { trungthu: 'bg-[radial-gradient(circle_at_38%_35%,#fffbeb,#fde68a_45%,#f59e0b)] shadow-[0_0_120px_40px_rgba(251,191,36,.35)]', halloween: 'bg-[radial-gradient(circle_at_38%_35%,#faf5ff,#e9d5ff_50%,#a78bfa)] shadow-[0_0_110px_30px_rgba(168,85,247,.35)]' }
 
 /** Họa tiết góc theo dịp đang chạy. Đặt trong <main className="relative isolate"> để nằm sau nội dung. */
 export default function FestivalDecoration() {
   const ss = useSeason(), Draw = ss && CORNER[ss.s.id], { pathname } = useLocation()
   if (!Draw || !ss.fx.corner || pathname !== '/') return null
+  const isTet = ss.s.id === 'tet'
   const svg = (cls) => <svg viewBox="0 0 360 300" className={`absolute top-0 w-[130px] sm:w-[210px] lg:w-[300px] xl:w-[340px] ${cls}`} aria-hidden="true"><Draw /></svg>
   return (
-    <div className="festival-deco pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] select-none overflow-hidden" aria-hidden="true">
+    <div className="festival-deco pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] select-none overflow-hidden md:h-[520px]" aria-hidden="true">
       {MOON[ss.s.id] && (
         <div className={`fd-glow absolute left-[54%] top-[-80px] hidden h-60 w-60 rounded-full lg:block ${MOON[ss.s.id]}`}>
           <i className="absolute left-[30%] top-[55%] h-8 w-10 rounded-full bg-black/5" /><i className="absolute left-[58%] top-[40%] h-5 w-6 rounded-full bg-black/5" />
         </div>)}
-      {svg('left-0')}
-      {svg('right-0 -scale-x-100')}
+      {/* Tết: điện thoại giữ họa tiết góc nhỏ, máy tính dùng bản lớn */}
+      {svg(isTet ? 'left-0 md:hidden' : 'left-0')}
+      {svg(isTet ? 'right-0 -scale-x-100 md:hidden' : 'right-0 -scale-x-100')}
+      {isTet && <TetBig />}
     </div>
   )
 }

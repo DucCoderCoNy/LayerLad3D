@@ -1,6 +1,8 @@
 import { ExternalLink } from 'lucide-react'
 import { FX, SEASONS, pickSeason, rangeOf } from '../../lib/season.js'
 import { inp } from '../../components/ui.jsx'
+import { useStore } from '../../lib/store.js'
+import { offText, promoState } from '../../lib/promo.js'
 
 const dm = (mmdd) => (mmdd ? mmdd.split('-').reverse().join('/') : '?')
 
@@ -8,7 +10,7 @@ const dm = (mmdd) => (mmdd ? mmdd.split('-').reverse().join('/') : '?')
 export default function SeasonSettings({ value: c, onChange }) {
   const set = (k, v) => onChange({ ...c, [k]: v })
   const y = new Date().getFullYear(), now = pickSeason(c)
-  const off = c.off || [], fx = c.fx || {}
+  const off = c.off || [], fx = c.fx || {}, [promos] = useStore('promos')
   const setDate = (id, k, v) => { const d = { ...(c.dates?.[id] || {}), [k]: v ? v.slice(5) : '' }; const all = { ...(c.dates || {}) }; if (!d.from && !d.to) delete all[id]; else all[id] = d; set('dates', all) }
   const toInput = (mmdd, next) => (mmdd ? `${y + (next ? 1 : 0)}-${mmdd}` : '')
   return (
@@ -29,6 +31,14 @@ export default function SeasonSettings({ value: c, onChange }) {
             <label key={k} className="flex items-center gap-2 text-white"><input type="checkbox" checked={fx[k] !== false} onChange={(e) => set('fx', { ...fx, [k]: e.target.checked })} className="accent-orange-500" />{l}</label>))}</div>
         </div>
       </div>
+      {fx.lixi !== false && (
+        <label className="block rounded-xl bg-ink-900 p-4 text-sm text-zinc-300">🧧 Mã giảm giá trong bao lì xì (Tết)
+          <select value={c.lixi || ''} onChange={(e) => set('lixi', e.target.value)} className={`${inp} mt-1 sm:w-96`}>
+            <option value="">Không tặng mã – chỉ có lời chúc</option>
+            {promos.filter((p) => p.code && promoState(p) !== 'off').map((p) => <option key={p.id} value={p.code}>{p.code} · {offText(p)}{promoState(p) === 'ended' ? ' (đã hết hạn)' : ''}</option>)}
+          </select>
+          <span className="mt-1 block text-xs text-zinc-500">Khách bấm bao lì xì sẽ thấy lời chúc ngẫu nhiên + mã này (sao chép là tự điền lúc thanh toán). Tạo mã ở Bán hàng → Khuyến mãi; nên đặt hạn dùng hết Tết.</span>
+        </label>)}
       <ul className="space-y-2">{SEASONS.map((s) => {
         const r = rangeOf(s, y, c), own = c.dates?.[s.id] || {}, on = !off.includes(s.id), cur = now?.id === s.id
         return (

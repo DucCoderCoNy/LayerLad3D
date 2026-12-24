@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react'
-import { FX, SEASONS, pickSeason, rangeOf } from '../../lib/season.js'
+import { FX, GIFT_KEYS, SEASONS, pickSeason, rangeOf } from '../../lib/season.js'
 import { inp } from '../../components/ui.jsx'
 import { useStore } from '../../lib/store.js'
 import { offText, promoState } from '../../lib/promo.js'
@@ -13,13 +13,12 @@ export default function SeasonSettings({ value: c, onChange }) {
   const off = c.off || [], fx = c.fx || {}, [promos] = useStore('promos')
   const setDate = (id, k, v) => { const d = { ...(c.dates?.[id] || {}), [k]: v ? v.slice(5) : '' }; const all = { ...(c.dates || {}) }; if (!d.from && !d.to) delete all[id]; else all[id] = d; set('dates', all) }
   const box = (k, l) => <label key={k} className="flex items-center gap-2 text-white"><input type="checkbox" checked={fx[k] !== false} onChange={(e) => set('fx', { ...fx, [k]: e.target.checked })} className="accent-orange-500" />{l}</label>
-  const codeSel = (k, label, hint) => (
+  const codeSel = (k, label) => (
     <label className="block text-sm text-zinc-300">{label}
       <select value={c[k] || ''} onChange={(e) => set(k, e.target.value)} className={`${inp} mt-1`}>
         <option value="">Không tặng mã – chỉ có lời chúc</option>
         {promos.filter((p) => p.code && promoState(p) !== 'off').map((p) => <option key={p.id} value={p.code}>{p.code} · {offText(p)}{promoState(p) === 'ended' ? ' (đã hết hạn)' : ''}</option>)}
       </select>
-      <span className="mt-1 block text-xs text-zinc-500">{hint}</span>
     </label>)
   const toInput = (mmdd, next) => (mmdd ? `${y + (next ? 1 : 0)}-${mmdd}` : '')
   return (
@@ -40,13 +39,12 @@ export default function SeasonSettings({ value: c, onChange }) {
         </div>
       </div>
       <div className="grid gap-4 rounded-xl bg-ink-900 p-4 md:grid-cols-2">
-        <div className="text-sm text-zinc-300">Riêng dịp Tết 🧧 và Noel 🎄
+        <div className="text-sm text-zinc-300">Riêng các dịp lớn: Tết 🧧, Noel 🎄, Trung thu 🏮, 30/4 và 2/9 🇻🇳
           <div className="mt-2 space-y-1.5">{FX.filter((x) => x[2]).map(([k, l]) => box(k, l))}</div>
         </div>
         {fx.lixi !== false && <div className="space-y-3">
-          {codeSel('lixi', '🧧 Mã giảm giá trong bao lì xì (Tết)', 'Nên đặt hạn dùng hết Tết.')}
-          {codeSel('gift', '🎁 Mã giảm giá trong hộp quà (Noel)', 'Nên đặt hạn dùng hết 1/1.')}
-          <p className="text-xs text-zinc-500">Khách bấm nút quà sẽ thấy lời chúc ngẫu nhiên + mã (bấm Sao chép là mã tự điền lúc thanh toán). Tạo mã ở Bán hàng → Khuyến mãi.</p>
+          {GIFT_KEYS.map(([, k, l]) => <div key={k}>{codeSel(k, l)}</div>)}
+          <p className="text-xs text-zinc-500">Khách bấm nút quà sẽ thấy lời chúc ngẫu nhiên + mã (bấm Sao chép là mã tự điền lúc thanh toán). Tạo mã ở Bán hàng → Khuyến mãi, nên đặt hạn dùng hết dịp lễ.</p>
         </div>}
       </div>
       <ul className="space-y-2">{SEASONS.map((s) => {

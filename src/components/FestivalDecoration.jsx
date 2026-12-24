@@ -83,6 +83,33 @@ const Cane = ({ x, y, len, s = 1 }) => (
     <g transform={`translate(${x} ${y + len}) scale(${s})`}><path d="M0 0a9 9 0 0 1 18 0v40" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" /><path d="M0 0a9 9 0 0 1 18 0v40" fill="none" stroke="#dc2626" strokeWidth="6" strokeLinecap="round" strokeDasharray="5 5" /></g></g>
 )
 
+/** Đường ngôi sao 5 cánh tâm (0,0) – dùng cho đèn ông sao, sao vàng */
+export const starPath = (R, r = R * 0.42) => Array.from({ length: 10 }, (_, i) => { const a = rad(i * 36 - 90), d = i % 2 ? r : R; return `${i ? 'L' : 'M'}${(Math.cos(a) * d).toFixed(1)} ${(Math.sin(a) * d).toFixed(1)}` }).join('') + 'Z'
+/** Đèn ông sao treo */
+export const StarLantern = ({ x, y = 0, len = 40, s = 1 }) => (
+  <g className="fd-sway" style={{ animationDelay: `${-(x % 5) * 0.7}s`, animationDuration: '4.6s' }}><line x1={x} y1={y} x2={x} y2={y + len} stroke="#92400e" strokeWidth="1.2" opacity=".8" />
+    <g transform={`translate(${x} ${y + len + 26 * s}) scale(${s})`}>
+      <circle r="34" fill="#fde047" opacity=".16" /><path d={starPath(26)} fill="#dc2626" stroke="#facc15" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d={starPath(13)} fill="#fde047" opacity=".55" /><circle r="4" fill="#fff7ae" />
+      <path d="M-15 21l-4 16M15 21l4 16" stroke="#facc15" strokeWidth="2" strokeLinecap="round" /></g></g>
+)
+/** Đèn cá chép treo */
+const Carp = ({ x, y = 0, len = 40, s = 1 }) => (
+  <g className="fd-sway" style={{ animationDelay: `${-(x % 4)}s`, animationDuration: '5.2s' }}><line x1={x} y1={y} x2={x} y2={y + len} stroke="#92400e" strokeWidth="1.2" opacity=".8" />
+    <g transform={`translate(${x} ${y + len}) scale(${s})`}>
+      <ellipse cx="0" cy="22" rx="32" ry="24" fill="#fde047" opacity=".14" />
+      <path d="M-26 22Q-8 2 18 14L34 4 30 22 34 40 18 30Q-8 42-26 22Z" fill="#f97316" stroke="#9a3412" strokeWidth="1.2" />
+      <path d="M-8 14q4 8 0 16M2 12q4 10 0 20M12 14q3 8 0 16" stroke="#fde047" strokeWidth="1.4" fill="none" opacity=".8" />
+      <circle cx="-16" cy="19" r="3" fill="#1e1b18" /><circle cx="-17" cy="18" r="1" fill="#fff" /><path d="M-4 30l-4 9 9-5z" fill="#ef4444" /></g></g>
+)
+/** Hoa sen */
+const Lotus = ({ x, y, s = 1 }) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d="M-30 6Q0 18 30 6Q0 26-30 6Z" fill="#15803d" opacity=".85" />
+    {[-50, -25, 0, 25, 50].map((a) => <ellipse key={a} cx="0" cy="-12" rx="7" ry="16" transform={`rotate(${a} 0 4)`} fill={a ? '#f9a8d4' : '#f472b6'} stroke="#db2777" strokeWidth=".8" />)}
+    <circle cy="-4" r="4" fill="#facc15" /></g>
+)
+
 const Heart = ({ x, y, s = 1, c = '#ec4899' }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 4C0-2-9-2-9 4c0 5 9 10 9 13 0-3 9-8 9-13 0-6-9-6-9 0z" fill={c} />
 
 /** Cờ đỏ sao vàng đuôi nheo treo dây */
@@ -193,13 +220,45 @@ function NoelBig() {
     </svg>)
   return <>{side(false)}{side(true)}</>
 }
-const BIG = { tet: TetBig, noel: NoelBig }
+/** Trung thu trên máy tính: dây treo đèn lồng tròn, đèn ông sao, đèn cá chép, mây, sao */
+function TrungBig() {
+  const side = (right) => (
+    <svg viewBox="0 0 520 400" className={`absolute top-0 hidden md:block md:w-[260px] xl:w-[320px] min-[1700px]:w-[540px] ${right ? 'right-0 -scale-x-100' : 'left-0'}`} aria-hidden="true">
+      <path d="M-10 14Q260 70 530 10" fill="none" stroke="#b45309" strokeWidth="2" opacity=".8" />
+      <Lantern x={110} top={0} len={70} s={1.7} />
+      <StarLantern x={215} y={30} len={22} s={1.5} />
+      <Lantern x={310} top={0} len={30} s={1.1} c="#ea580c" />
+      <Carp x={420} y={24} len={40} s={1.4} />
+      <Sparkle x={200} y={250} s={1.5} c="#fde68a" /><Sparkle x={400} y={210} s={1.1} c="#fde68a" /><Sparkle x={50} y={300} c="#fde68a" /><Sparkle x={300} y={320} s={0.8} c="#fde68a" />
+      <Cloud x={430} y={320} s={1.4} c="#fbbf24" o={0.35} /><Cloud x={170} y={350} s={1} c="#fbbf24" o={0.25} />
+    </svg>)
+  return <>{side(false)}{side(true)}</>
+}
+/** 30/4, 2/9 trên máy tính: dây cờ đuôi nheo, lá cờ lớn tung bay, hoa sen, sao vàng */
+function FlagBig() {
+  const at = (x) => { const t = (x + 10) / 540; return (1 - t) ** 2 * 16 + 2 * (1 - t) * t * 120 + t * t * 24 }
+  const side = (right) => (
+    <svg viewBox="0 0 520 400" className={`absolute top-0 hidden md:block md:w-[260px] xl:w-[320px] min-[1700px]:w-[540px] ${right ? 'right-0 -scale-x-100' : 'left-0'}`} aria-hidden="true">
+      <path d="M-10 16Q260 120 530 24" fill="none" stroke="#92400e" strokeWidth="1.6" />
+      {[30, 90, 150, 210, 270, 330, 390, 450, 505].map((x) => <Pennant key={x} x={x} y={at(x)} s={1.25} />)}
+      <g transform="translate(40 120) rotate(-6)">
+        <rect x="-3" y="-6" width="6" height="210" rx="3" fill="#a16207" /><circle cy="-8" r="6" fill="#facc15" />
+        <g className="fd-flag"><path d="M3 0Q45-12 85 0T167 0V104Q125 92 85 104T3 104Z" fill="#da251d" /><path transform="translate(85 52)" d={starPath(30, 12)} fill="#ffcd00" /></g>
+      </g>
+      <Lotus x={140} y={205} s={1.1} /><Lotus x={210} y={215} s={0.8} />
+      <Sparkle x={330} y={200} s={1.6} c="#ffcd00" /><Sparkle x={470} y={170} s={1.1} c="#ffcd00" /><Sparkle x={220} y={330} c="#ffcd00" />
+    </svg>)
+  return <>{side(false)}{side(true)}</>
+}
+const BIG = { tet: TetBig, noel: NoelBig, trungthu: TrungBig, qk29: FlagBig, gp304: FlagBig }
 
 /** Tết – nền đầu trang chủ: trống đồng Đông Sơn chìm xoay chậm + dải mây cổ ở đáy (đặt trong khung Hero) */
 export function HeroArt() {
   const ss = useSeason()
   if (!ss?.fx.drum) return null
   if (ss.s.id === 'noel') return <NoelHeroArt />
+  if (ss.s.id === 'trungthu') return <MoonHeroArt />
+  if (ss.s.id === 'qk29' || ss.s.id === 'gp304') return <StarHeroArt />
   if (ss.s.id !== 'tet') return null
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden text-[#facc15] [html[data-mode=light]_&]:text-[#b91c1c]" aria-hidden="true">
@@ -232,6 +291,43 @@ function NoelHeroArt() {
   )
 }
 
+/** Trung thu – nền đầu trang chủ: trăng tròn lớn tỏa sáng, bóng cây đa + chú Cuội, viền mây ở đáy */
+function MoonHeroArt() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden text-[#fbbf24] [html[data-mode=light]_&]:text-[#d97706]" aria-hidden="true">
+      <svg viewBox="-100 -100 200 200" className="absolute left-[58%] top-1/2 -ml-[280px] -mt-[280px] hidden h-[560px] w-[560px] opacity-[.16] lg:block [html[data-mode=light]_&]:opacity-[.28]">
+        <defs><radialGradient id="mhMoon" cx="40%" cy="38%"><stop offset="0%" stopColor="#fffbeb" /><stop offset="55%" stopColor="#fde68a" /><stop offset="100%" stopColor="#f59e0b" /></radialGradient></defs>
+        <circle r="96" fill="#fde68a" opacity=".25" /><circle r="84" fill="url(#mhMoon)" />
+        <g fill="#92400e" opacity=".45">
+          <path d="M8 60V20Q6 6-6-4M8 30Q22 18 34 16M8 40Q-8 30-20 32" stroke="#92400e" strokeWidth="4" fill="none" />
+          {[[-8, -12, 18], [14, -16, 20], [32, 2, 14], [-24, 8, 13], [2, 6, 14], [26, -30, 12], [-6, -32, 12]].map(([x, y, r]) => <circle key={x + '' + y} cx={x} cy={y} r={r} />)}
+          <path d="M-22 62q2-16 8-18 6 2 6 10l6 8z" /><circle cx="-15" cy="40" r="4" />
+          <ellipse cx="8" cy="64" rx="40" ry="6" />
+        </g>
+      </svg>
+      <svg viewBox="0 0 1200 44" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-10 w-full opacity-40" fill="none" stroke="currentColor" strokeWidth="2.2">
+        <path d={`M0 32 ${Array.from({ length: 17 }, (_, i) => `${i ? 'T' : 'Q 35 6,'} ${70 * (i + 1)} 32`).join(' ')}`} />
+        <path d={`M0 38 ${Array.from({ length: 17 }, (_, i) => `${i ? 'T' : 'Q 35 16,'} ${70 * (i + 1)} 38`).join(' ')}`} strokeOpacity=".55" />
+      </svg>
+    </div>
+  )
+}
+/** 30/4, 2/9 – nền đầu trang chủ: sao vàng 5 cánh lớn xoay chậm + dải lụa đỏ vàng ở đáy */
+function StarHeroArt() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden text-[#facc15] [html[data-mode=light]_&]:text-[#da251d]" aria-hidden="true">
+      <svg viewBox="-100 -100 200 200" className="tet-drum absolute left-[58%] top-1/2 -ml-[300px] -mt-[300px] hidden h-[600px] w-[600px] opacity-[.08] lg:block [html[data-mode=light]_&]:opacity-[.1]">
+        <circle r="96" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="3 5" /><circle r="86" fill="none" stroke="currentColor" strokeWidth="1" />
+        <path d={starPath(78, 32)} fill="currentColor" />
+      </svg>
+      <svg viewBox="0 0 1200 60" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-12 w-full">
+        <path d="M0 60V36Q150 14 300 34T600 32 900 36 1200 30V60Z" fill="#da251d" opacity=".22" />
+        <path d="M0 60V46Q200 30 400 46T800 44 1200 46V60Z" fill="#facc15" opacity=".2" />
+      </svg>
+    </div>
+  )
+}
+
 const MOON = { trungthu: 'bg-[radial-gradient(circle_at_38%_35%,#fffbeb,#fde68a_45%,#f59e0b)] shadow-[0_0_120px_40px_rgba(251,191,36,.35)]', halloween: 'bg-[radial-gradient(circle_at_38%_35%,#faf5ff,#e9d5ff_50%,#a78bfa)] shadow-[0_0_110px_30px_rgba(168,85,247,.35)]' }
 
 /** Họa tiết góc theo dịp đang chạy. Đặt trong <main className="relative isolate"> để nằm sau nội dung. */
@@ -242,7 +338,7 @@ export default function FestivalDecoration() {
   const svg = (cls) => <svg viewBox="0 0 360 300" className={`absolute top-0 w-[130px] sm:w-[210px] lg:w-[300px] xl:w-[340px] ${cls}`} aria-hidden="true"><Draw /></svg>
   return (
     <div className="festival-deco pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] select-none overflow-hidden md:h-[520px]" aria-hidden="true">
-      {MOON[ss.s.id] && (
+      {MOON[ss.s.id] && !(ss.s.id === 'trungthu' && ss.fx.drum) && (
         <div className={`fd-glow absolute left-[54%] top-[-80px] hidden h-60 w-60 rounded-full lg:block ${MOON[ss.s.id]}`}>
           <i className="absolute left-[30%] top-[55%] h-8 w-10 rounded-full bg-black/5" /><i className="absolute left-[58%] top-[40%] h-5 w-6 rounded-full bg-black/5" />
         </div>)}

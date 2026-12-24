@@ -14,7 +14,7 @@ export default function FloatingContact() {
   const links = [
     [st.zalo || SITE.zalo, 'Chat Zalo', 'bg-[#0068ff] text-paper', <b key="z" className="text-xs">Zalo</b>, true],
     st.messenger && [st.messenger, 'Chat Messenger', 'bg-[#a033ff] text-paper', <MessageCircle key="m" size={22} />, true],
-    tel && [`tel:${tel}`, 'Gọi điện', 'bg-neon text-onaccent', <Phone key="p" size={22} />, false],
+    tel && [`tel:${tel}`, 'Gọi điện', 'bg-neon text-ink-950', <Phone key="p" size={22} />, false],
   ].filter(Boolean)
   return (
     <>

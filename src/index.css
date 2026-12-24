@@ -80,9 +80,10 @@ html[data-festival="pn83"][data-fx-accent][data-mode="dark"], html[data-festival
 html[data-festival="pn83"][data-fx-bg][data-mode="light"], html[data-festival="pn2010"][data-fx-bg][data-mode="light"] { --ink-950: 255 241 242; --ink-900: 255 248 249; --ink-800: 255 255 255; --ink-700: 254 205 211; --white: 76 5 25; --neon: 225 29 72; --zinc-300: 100 40 55; --zinc-400: 120 62 78; --zinc-500: 150 98 112; }
 html[data-festival="pn83"][data-fx-accent][data-mode="light"], html[data-festival="pn2010"][data-fx-accent][data-mode="light"] { --accent: 225 29 72; --accent-soft: 244 63 94; --onaccent: 255 255 255; --accent-ink: 190 18 60; }
 html[data-festival="gp304"][data-fx-bg][data-mode="dark"], html[data-festival="qk29"][data-fx-bg][data-mode="dark"] { --ink-950: 22 8 8; --ink-900: 32 11 11; --ink-800: 44 15 15; --ink-700: 70 24 24; --white: 255 245 235; --neon: 250 204 21; --zinc-300: 238 214 200; --zinc-400: 205 172 160; --zinc-500: 165 128 118; }
-html[data-festival="gp304"][data-fx-accent][data-mode="dark"], html[data-festival="qk29"][data-fx-accent][data-mode="dark"] { --accent: 250 204 21; --accent-soft: 253 224 71; --onaccent: 22 8 8; --accent-ink: 250 204 21; }
+html[data-festival="gp304"][data-fx-accent][data-mode="dark"], html[data-festival="qk29"][data-fx-accent][data-mode="dark"] { --accent: 218 37 29; --accent-soft: 239 68 68; --onaccent: 255 205 0; --accent-ink: 250 204 21; }
+html:is([data-festival="gp304"],[data-festival="qk29"])[data-fx-accent][data-mode="dark"] :is(.text-accent, .text-accent-soft) { color: rgb(250 204 21); }
 html[data-festival="gp304"][data-fx-bg][data-mode="light"], html[data-festival="qk29"][data-fx-bg][data-mode="light"] { --ink-950: 255 248 240; --ink-900: 255 252 248; --ink-800: 255 255 255; --ink-700: 254 215 200; --white: 69 10 10; --neon: 202 138 4; --zinc-300: 96 40 36; --zinc-400: 118 62 56; --zinc-500: 146 96 90; }
-html[data-festival="gp304"][data-fx-accent][data-mode="light"], html[data-festival="qk29"][data-fx-accent][data-mode="light"] { --accent: 218 37 29; --accent-soft: 239 68 68; --onaccent: 255 255 255; --accent-ink: 185 28 28; }
+html[data-festival="gp304"][data-fx-accent][data-mode="light"], html[data-festival="qk29"][data-fx-accent][data-mode="light"] { --accent: 218 37 29; --accent-soft: 239 68 68; --onaccent: 255 205 0; --accent-ink: 185 28 28; }
 html[data-festival="tn16"][data-fx-bg][data-mode="dark"] { --ink-950: 9 18 33; --ink-900: 13 25 45; --ink-800: 18 33 58; --ink-700: 30 50 85; --white: 240 249 255; --neon: 250 204 21; --zinc-300: 205 225 240; --zinc-400: 160 185 210; --zinc-500: 120 145 172; }
 html[data-festival="tn16"][data-fx-accent][data-mode="dark"] { --accent: 56 189 248; --accent-soft: 125 211 252; --onaccent: 9 18 33; --accent-ink: 56 189 248; }
 html[data-festival="tn16"][data-fx-bg][data-mode="light"] { --ink-950: 240 249 255; --ink-900: 248 252 255; --ink-800: 255 255 255; --ink-700: 205 232 250; --white: 12 40 70; --neon: 234 88 12; --zinc-300: 40 65 95; --zinc-400: 62 88 118; --zinc-500: 95 120 150; }
@@ -128,14 +129,15 @@ html[data-festival="halloween"][data-fx-accent][data-mode="light"] { --accent: 2
 /* ===== TẾT (components/TetExtras.jsx, FestivalDecoration.jsx) ===== */
 /* Nút "Mua sắm ngay": vệt ánh vàng lướt qua */
 @keyframes tet-shine { 0% { transform: translateX(-160%) skewX(-20deg); } 40%,100% { transform: translateX(320%) skewX(-20deg); } }
-html[data-festival="tet"] .tet-shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(253,224,71,.55), transparent); animation: tet-shine 3.4s ease-in-out infinite; pointer-events: none; }
+html:is([data-festival="tet"],[data-festival="trungthu"],[data-festival="qk29"],[data-festival="gp304"]) .tet-shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(253,224,71,.55), transparent); animation: tet-shine 3.4s ease-in-out infinite; pointer-events: none; }
 /* Thẻ sản phẩm: 4 góc viền vàng khi rê chuột */
-html[data-festival="tet"] .pcard::after { content: ""; position: absolute; inset: 7px; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .25s; --c: #facc15;
+html:is([data-festival="tet"],[data-festival="trungthu"],[data-festival="qk29"],[data-festival="gp304"]) .pcard::after { content: ""; position: absolute; inset: 7px; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .25s; --c: #facc15;
   background: linear-gradient(var(--c),var(--c)) top left/20px 2.5px, linear-gradient(var(--c),var(--c)) top left/2.5px 20px, linear-gradient(var(--c),var(--c)) top right/20px 2.5px, linear-gradient(var(--c),var(--c)) top right/2.5px 20px,
     linear-gradient(var(--c),var(--c)) bottom left/20px 2.5px, linear-gradient(var(--c),var(--c)) bottom left/2.5px 20px, linear-gradient(var(--c),var(--c)) bottom right/20px 2.5px, linear-gradient(var(--c),var(--c)) bottom right/2.5px 20px; background-repeat: no-repeat; }
-html[data-festival="tet"][data-mode="light"] .pcard::after { --c: #dc2626; }
-html[data-festival="tet"] .pcard:hover::after { opacity: 1; }
-html[data-festival="tet"] .pcard:hover { border-color: rgb(250 204 21 / .6); box-shadow: 0 24px 48px -18px rgba(250,204,21,.35); }
+html[data-festival="tet"][data-mode="light"] .pcard::after, html:is([data-festival="qk29"],[data-festival="gp304"])[data-mode="light"] .pcard::after { --c: #da251d; }
+html[data-festival="trungthu"] .pcard::after { --c: #f59e0b; }
+html:is([data-festival="tet"],[data-festival="trungthu"],[data-festival="qk29"],[data-festival="gp304"]) .pcard:hover::after { opacity: 1; }
+html:is([data-festival="tet"],[data-festival="trungthu"],[data-festival="qk29"],[data-festival="gp304"]) .pcard:hover { border-color: rgb(250 204 21 / .6); box-shadow: 0 24px 48px -18px rgba(250,204,21,.35); }
 /* Trống đồng xoay chậm */
 @keyframes tet-spin { to { transform: rotate(360deg); } }
 .tet-drum { animation: tet-spin 90s linear infinite; }
@@ -147,6 +149,12 @@ html[data-festival="tet"] .pcard:hover { border-color: rgb(250 204 21 / .6); box
 /* Bao lì xì lắc nhẹ */
 @keyframes tet-wiggle { 0%,78%,100% { transform: rotate(0) scale(1); } 82% { transform: rotate(-10deg) scale(1.08); } 86% { transform: rotate(10deg) scale(1.08); } 90% { transform: rotate(-6deg) scale(1.04); } 94% { transform: rotate(5deg); } }
 .tet-lixi { animation: tet-wiggle 3s ease-in-out infinite; }
+/* Lá cờ tung bay (30/4, 2/9) */
+@keyframes fd-flag { 0%,100% { transform: skewY(0) scaleX(1); } 50% { transform: skewY(-3deg) scaleX(.96); } }
+.fd-flag { transform-box: fill-box; transform-origin: 0 50%; animation: fd-flag 2.4s ease-in-out infinite; }
+/* Đèn ông sao 2 bên quay nhẹ (Trung thu) */
+@keyframes tt-star { 0%,100% { transform: translateY(-50%) rotate(-8deg); } 50% { transform: translateY(-50%) rotate(8deg); } }
+.tt-star { transform-origin: 50% 0; transform: translateY(-50%); animation: tt-star 5s ease-in-out infinite; }
 @keyframes tet-pop { from { opacity: 0; transform: scale(.7) translateY(20px); } to { opacity: 1; transform: none; } }
 .tet-pop { animation: tet-pop .35s cubic-bezier(.2,1.4,.4,1); }
 /* Hoạt cảnh giao thừa */
@@ -196,7 +204,7 @@ html[data-festival="noel"] .pcard:hover { border-color: rgb(34 197 94 / .55); bo
 
 @media (prefers-reduced-motion: reduce) {
   .promo-marquee { animation: none; }
-  .fd-sway, .fd-twinkle, .fd-bob, .fd-flap, .fd-glow, .fd-drift, .fd-bulb, .tet-drum, .tet-couplet, .tet-lixi, .tet-pop, .noel-sock, [class^='ts-'], [class*=' ts-'] { animation: none; }
+  .fd-sway, .fd-twinkle, .fd-bob, .fd-flap, .fd-glow, .fd-drift, .fd-bulb, .tet-drum, .tet-couplet, .tet-lixi, .tet-pop, .noel-sock, .fd-flag, .tt-star, [class^='ts-'], [class*=' ts-'] { animation: none; }
   html[data-festival] .tet-shine::after { display: none; }
   .fd-spark { display: none; }
   .reveal { opacity: 1; transform: none; transition: none; }

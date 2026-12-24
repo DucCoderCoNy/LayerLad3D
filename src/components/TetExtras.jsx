@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
-import { useSeason } from '../lib/season.js'
+import { GIFT_KEYS, useSeason } from '../lib/season.js'
 import { useStore } from '../lib/store.js'
 import { copyCode, normCode } from '../lib/promo.js'
+import { StarLantern, starPath } from './FestivalDecoration.jsx'
 
-/* Hiệu ứng riêng dịp Tết và Noel trên trang khách (bật / tắt từng món ở Admin → Cài đặt → Giao diện):
-   nút quà may mắn (Tết: bao lì xì, Noel: hộp quà – lời chúc + mã giảm giá thật do shop chọn), treo 2 bên màn hình rộng (câu đối / tất Noel),
+/* Hiệu ứng riêng các dịp lớn (Tết, Noel, Trung thu, 30/4, 2/9) trên trang khách (bật / tắt từng món ở Admin → Cài đặt → Giao diện):
+   nút quà may mắn (Tết: bao lì xì, Noel: hộp quà, Trung thu: phá cỗ, 30/4 – 2/9: quà mừng – lời chúc + mã giảm giá thật do shop chọn), treo 2 bên màn hình rộng (câu đối / tất Noel / đèn ông sao / băng rôn),
    hoạt cảnh góc trang chủ (máy tính), bấm vào chỗ trống ở trang chủ thì nổ pháo hoa / tuyết. Không chạy khi máy bật "giảm chuyển động". */
 
 const WISHES = [
@@ -18,6 +19,18 @@ const NOEL_WISHES = [
   'Merry Christmas! Chúc bạn một mùa Giáng sinh an lành, ấm áp!', 'Chúc bạn Noel vui vẻ bên những người thương yêu!', 'Ông già Noel gửi bạn thật nhiều niềm vui và may mắn!',
   'Giáng sinh an lành, năm mới bình an!', 'Chúc bạn một mùa lễ hội lung linh như cây thông Noel!', 'Happy New Year! Chúc năm mới mọi điều như ý!',
 ]
+const TT_WISHES = [
+  'Trung thu sum vầy, gia đình hạnh phúc!', 'Chúc bạn một mùa trăng tròn đầy, an vui!', 'Rước đèn phá cỗ thật vui, các bé chăm ngoan học giỏi!',
+  'Trăng rằm sáng tỏ, vạn sự hanh thông!', 'Chúc bạn Trung thu ngọt ngào như bánh nướng, bánh dẻo!',
+]
+const QK_WISHES = [
+  'Mừng Quốc khánh 2/9 – chúc bạn kỳ nghỉ lễ thật vui!', 'Độc lập – Tự do – Hạnh phúc! Chúc bạn và gia đình bình an!', 'Chúc bạn một kỳ nghỉ lễ trọn vẹn bên người thân!',
+  'Tự hào Việt Nam – chúc bạn mọi điều tốt đẹp!',
+]
+const GP_WISHES = [
+  'Mừng ngày thống nhất đất nước 30/4!', 'Chúc bạn kỳ nghỉ 30/4 – 1/5 thật vui và bình an!', 'Non sông liền một dải – chúc bạn mọi điều tốt đẹp!',
+  'Tự hào Việt Nam – chúc bạn một kỳ nghỉ lễ trọn vẹn!',
+]
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /* ---------- Pháo hoa (canvas): chỉ vẽ khi còn tia lửa, hết thì dừng hẳn để máy nhẹ ---------- */
@@ -25,6 +38,8 @@ const parts = []
 let cv = null, raf = 0, COLS = []
 const TET_COLS = ['#fde047', '#facc15', '#fb7185', '#ef4444', '#fef08a', '#f9a8d4', '#fbbf24']
 const NOEL_COLS = ['#ffffff', '#e0f2fe', '#bae6fd', '#ef4444', '#22c55e', '#facc15']
+const TT_COLS = ['#fde047', '#fbbf24', '#f59e0b', '#fb923c', '#fef3c7', '#ef4444']
+const FLAG_COLS = ['#ffcd00', '#facc15', '#da251d', '#ef4444', '#fef08a']
 function tick() {
   const ctx = cv?.getContext('2d')
   if (!ctx) { raf = 0; return }
@@ -87,13 +102,27 @@ const Stocking = ({ lines, cls, delay, flip }) => (
   </div>
 )
 
+/* ---------- Đèn ông sao treo 2 bên (Trung thu, màn hình ≥ 1600px) ---------- */
+const StarSide = ({ lines, cls, delay }) => (
+  <div className={`tt-star pointer-events-none fixed top-1/2 z-20 hidden w-20 select-none flex-col items-center min-[1600px]:flex ${cls}`} style={{ animationDelay: delay }} aria-hidden="true">
+    <svg viewBox="0 0 80 110" className="w-20 drop-shadow-[0_12px_20px_rgba(0,0,0,.4)]"><StarLantern x={40} y={0} len={14} s={1.25} /></svg>
+    <span className="-mt-2 rounded-md border border-[#fbbf24] bg-[#7c2d12] px-1.5 py-1 text-center text-[11px] font-extrabold leading-tight text-[#fef3c7] shadow-lg">{lines.map((l) => <span key={l} className="block">{l}</span>)}</span>
+  </div>
+)
+
 /* ---------- Nút quà may mắn: bao lì xì (Tết) / hộp quà (Noel) ---------- */
 const GIFT = {
   tet: { wishes: WISHES, icon: '🧧', label: 'LÌ XÌ', aria: 'Mở lì xì đầu năm', title: 'Lì xì đầu xuân', again: 'Mở bao khác 🧧', thanks: 'Cảm ơn bạn đã ghé thăm shop dịp Tết!',
     btn: 'border-[#fde047] from-[#ef4444] via-[#dc2626] to-[#991b1b] text-[#fef08a] shadow-[0_10px_26px_rgba(220,38,38,.55),0_0_16px_rgba(250,204,21,.35)]', box: 'from-[#991b1b] via-[#7f1d1d] to-[#450a0a]' },
   noel: { wishes: NOEL_WISHES, icon: '🎁', label: 'MỞ QUÀ', aria: 'Mở hộp quà Giáng sinh', title: 'Quà Giáng sinh', again: 'Mở hộp khác 🎁', thanks: 'Cảm ơn bạn đã ghé thăm shop mùa Giáng sinh!',
     btn: 'border-[#fde047] from-[#22c55e] via-[#15803d] to-[#14532d] text-[#fef9c3] shadow-[0_10px_26px_rgba(21,128,61,.55),0_0_16px_rgba(250,204,21,.35)]', box: 'from-[#14532d] via-[#991b1b] to-[#450a0a]' },
+  trungthu: { wishes: TT_WISHES, icon: '🥮', label: 'PHÁ CỖ', aria: 'Phá cỗ Trung thu', title: 'Quà phá cỗ Trung thu', again: 'Phá cỗ lần nữa 🥮', thanks: 'Cảm ơn bạn đã ghé thăm shop mùa Trung thu!',
+    btn: 'border-[#fde68a] from-[#fbbf24] via-[#f59e0b] to-[#b45309] text-[#1e1b4b] shadow-[0_10px_26px_rgba(245,158,11,.5),0_0_16px_rgba(253,230,138,.4)]', box: 'from-[#1e1b4b] via-[#312e81] to-[#0b1026]' },
+  qk29: { wishes: QK_WISHES, icon: '🎉', label: 'MỞ QUÀ', aria: 'Mở quà mừng Quốc khánh', title: 'Quà mừng Quốc khánh 2/9', again: 'Mở quà khác 🎉', thanks: 'Cảm ơn bạn đã ghé thăm shop dịp Quốc khánh!',
+    btn: 'border-[#ffcd00] from-[#ef4444] via-[#da251d] to-[#991b1b] text-[#ffcd00] shadow-[0_10px_26px_rgba(218,37,29,.55),0_0_16px_rgba(255,205,0,.35)]', box: 'from-[#da251d] via-[#991b1b] to-[#450a0a]' },
 }
+GIFT.gp304 = { ...GIFT.qk29, wishes: GP_WISHES, aria: 'Mở quà mừng 30/4', title: 'Quà mừng 30/4 – 1/5', thanks: 'Cảm ơn bạn đã ghé thăm shop dịp 30/4!' }
+
 function Lixi({ code, kind }) {
   const g = GIFT[kind], WISHES = g.wishes
   const [open, setOpen] = useState(false), [wish, setWish] = useState(''), [copied, setCopied] = useState(false)
@@ -251,20 +280,86 @@ function NoelScene() {
   )
 }
 
-/** Gắn trong Layout (ngoài <main>): chỉ chạy khi đang là dịp Tết hoặc Noel */
+/* ---------- Hoạt cảnh Trung thu: bé cầm đèn ông sao bên máy in 3D đang in đèn lồng, đĩa bánh nướng, thỏ ngọc ---------- */
+function TrungScene() {
+  return (
+    <SceneBox id="trungthu" label="Hoạt cảnh Trung thu: bé cầm đèn ông sao bên máy in 3D đang in đèn lồng" tip="Đêm rằm: máy in 3D in đèn lồng cho bé rước đèn 🏮">
+      <svg viewBox="0 0 290 180" fill="none" className="h-auto w-full">
+        <circle cx="250" cy="30" r="22" fill="#fde68a" className="ts-glow" /><circle cx="250" cy="30" r="16" fill="#fef3c7" />
+        <path d="M12 172Q18 152 80 154T200 152 280 164Q286 176 270 176H22Q10 176 12 172Z" fill="#14532d" opacity=".85" />
+        {/* thỏ ngọc */}
+        <g transform="translate(14 140)" className="ts-cat"><ellipse cx="14" cy="14" rx="13" ry="9" fill="#f8fafc" stroke="#cbd5e1" /><circle cx="25" cy="8" r="6" fill="#f8fafc" stroke="#cbd5e1" /><ellipse cx="24" cy="-3" rx="2.2" ry="7" fill="#f8fafc" stroke="#cbd5e1" /><ellipse cx="28" cy="-2" rx="2.2" ry="7" fill="#f8fafc" stroke="#cbd5e1" /><circle cx="27" cy="7" r="1.2" fill="#e11d48" /></g>
+        {/* đĩa bánh nướng */}
+        <g transform="translate(52 150)"><ellipse cx="22" cy="12" rx="26" ry="5" fill="#e2e8f0" /><rect x="6" y="0" width="16" height="10" rx="3" fill="#b45309" stroke="#78350f" /><rect x="22" y="2" width="16" height="9" rx="3" fill="#d97706" stroke="#78350f" /><circle cx="14" cy="5" r="2.5" stroke="#fde68a" /><circle cx="30" cy="6" r="2.5" stroke="#fde68a" /></g>
+        {/* bé cầm đèn ông sao */}
+        <g transform="translate(104 64)">
+          <path d="M22 60L16 98h10l4-20 4 20h10l-6-38z" fill="#1d4ed8" /><rect x="12" y="36" width="34" height="30" rx="10" fill="#f59e0b" stroke="#b45309" />
+          <circle cx="29" cy="20" r="18" fill="#fde6d2" stroke="#c2957a" strokeWidth=".9" /><path d="M11 18C11 0 47 0 47 18 41 10 35 12 29 8 23 12 16 10 11 18Z" fill="#291d18" />
+          <circle cx="22" cy="22" r="2.6" fill="#1e1b18" /><circle cx="35" cy="22" r="2.6" fill="#1e1b18" /><circle cx="17" cy="27" r="2.4" fill="#fda4af" opacity=".7" /><circle cx="40" cy="27" r="2.4" fill="#fda4af" opacity=".7" />
+          <path d="M25 28Q29 32 33 28" stroke="#7c2d12" strokeWidth="1.5" strokeLinecap="round" />
+          <g className="ts-wave"><path d="M44 44l18-26" stroke="#92400e" strokeWidth="2.5" strokeLinecap="round" /><path transform="translate(64 12) scale(.45)" d={starPath(26)} fill="#dc2626" stroke="#facc15" strokeWidth="3" /><circle cx="64" cy="12" r="3" fill="#fde047" className="ts-led" /></g>
+        </g>
+        {/* máy in 3D in đèn lồng */}
+        <g transform="translate(190 66)">
+          <rect y="72" width="80" height="30" rx="4" fill="#1e3a8a" stroke="#172554" strokeWidth="1.2" />
+          <rect x="8" y="64" width="64" height="8" rx="2" fill="#334155" /><rect x="12" y="10" width="6" height="54" rx="1" fill="#64748b" /><rect x="62" y="10" width="6" height="54" rx="1" fill="#64748b" /><rect x="12" y="8" width="56" height="6" rx="1.5" fill="#475569" />
+          <g className="ts-spool"><circle cx="58" cy="-2" r="12" fill="#1e293b" stroke="#475569" strokeWidth="1.2" /><circle cx="58" cy="-2" r="8" stroke="#ef4444" strokeWidth="4" strokeDasharray="14 6" /><circle cx="58" cy="-2" r="3" fill="#cbd5e1" /></g>
+          <g className="ts-grow"><ellipse cx="40" cy="50" rx="15" ry="13" fill="#dc2626" /><path d="M40 37v26M28 44q12 6 24 0M28 56q12-6 24 0" stroke="#7f1d1d" strokeOpacity=".5" /><rect x="34" y="61" width="12" height="3" fill="#f59e0b" /></g>
+          <rect x="14" y="22" width="52" height="4" rx="1" fill="#94a3b8" />
+          <g className="ts-head"><rect x="21" y="16" width="12" height="14" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth=".9" /><path d="M25 30h4l-2 5z" fill="#f59e0b" /><circle cx="27" cy="35" r="2.2" fill="#fde047" className="ts-led" /></g>
+          <path d="M56 8C52 16 42 14 38 18" stroke="#ef4444" strokeWidth="1.5" />
+        </g>
+      </svg>
+    </SceneBox>
+  )
+}
+
+/* ---------- Hoạt cảnh 30/4, 2/9: máy in 3D in lá cờ, chim bồ câu bay, hồ sen ---------- */
+const Dove = ({ x, y, d = 0 }) => <g transform={`translate(${x} ${y})`}><g className="ts-float" style={{ animationDelay: `${d}s`, animationDuration: '3s' }}><path d="M0 8Q8 0 18 6 24 2 30 4 26 8 22 9 16 16 4 13Z" fill="#f8fafc" stroke="#94a3b8" strokeWidth=".8" /><path d="M10 6Q12-6 22-4 16 2 16 6" fill="#e2e8f0" stroke="#94a3b8" strokeWidth=".8" /><circle cx="25" cy="5" r=".9" fill="#1e293b" /></g></g>
+function FlagScene({ label }) {
+  return (
+    <SceneBox id="flag" label={`Hoạt cảnh ${label}: máy in 3D đang in lá cờ đỏ sao vàng, chim bồ câu bay`} tip={`${label}: máy in 3D in cờ đỏ sao vàng 🇻🇳`}>
+      <svg viewBox="0 0 290 180" fill="none" className="h-auto w-full">
+        <Dove x={30} y={30} /><Dove x={90} y={12} d={-1.2} /><Dove x={150} y={36} d={-2} />
+        <ellipse cx="80" cy="160" rx="72" ry="14" fill="#0ea5e9" opacity=".45" /><ellipse cx="80" cy="158" rx="60" ry="9" fill="#38bdf8" opacity=".35" />
+        {[[40, 150, 0.6], [86, 156, 0.75], [124, 148, 0.55]].map(([x, y, sc]) => <g key={x} transform={`translate(${x} ${y}) scale(${sc})`}><path d="M-26 6Q0 18 26 6Q0 24-26 6Z" fill="#15803d" />{[-45, -20, 0, 20, 45].map((a) => <ellipse key={a} cx="0" cy="-10" rx="6" ry="14" transform={`rotate(${a} 0 4)`} fill={a ? '#f9a8d4' : '#f472b6'} stroke="#db2777" strokeWidth=".8" />)}<circle cy="-3" r="3.5" fill="#facc15" /></g>)}
+        <g transform="translate(176 56)">
+          <rect y="72" width="84" height="32" rx="4" fill="#7f1d1d" stroke="#450a0a" strokeWidth="1.2" /><path d="M8 88h68" stroke="#facc15" strokeWidth="2" strokeDasharray="3 5" />
+          <rect x="8" y="64" width="68" height="8" rx="2" fill="#334155" /><rect x="12" y="10" width="6" height="54" rx="1" fill="#64748b" /><rect x="66" y="10" width="6" height="54" rx="1" fill="#64748b" /><rect x="12" y="8" width="60" height="6" rx="1.5" fill="#475569" />
+          <g className="ts-spool"><circle cx="62" cy="-2" r="12" fill="#1e293b" stroke="#475569" strokeWidth="1.2" /><circle cx="62" cy="-2" r="8" stroke="#da251d" strokeWidth="4" strokeDasharray="14 6" /><circle cx="62" cy="-2" r="3" fill="#cbd5e1" /></g>
+          <g className="ts-grow"><rect x="22" y="38" width="40" height="26" rx="1" fill="#da251d" /><path transform="translate(42 51) scale(.33)" d={starPath(26, 10)} fill="#ffcd00" /></g>
+          <rect x="14" y="22" width="56" height="4" rx="1" fill="#94a3b8" />
+          <g className="ts-head"><rect x="21" y="16" width="12" height="14" rx="2" fill="#1e293b" stroke="#64748b" strokeWidth=".9" /><path d="M25 30h4l-2 5z" fill="#f59e0b" /><circle cx="27" cy="35" r="2.2" fill="#ffcd00" className="ts-led" /></g>
+          <path d="M60 8C56 16 46 14 42 18" stroke="#da251d" strokeWidth="1.5" />
+        </g>
+        <g transform="translate(268 60)"><rect x="-1.5" y="0" width="3" height="110" fill="#a16207" /><g className="fd-flag"><path d="M1.5 2h26v18h-26z" fill="#da251d" /><path transform="translate(14.5 11) scale(.25)" d={starPath(26, 10)} fill="#ffcd00" /></g></g>
+      </svg>
+    </SceneBox>
+  )
+}
+
+const DOCLAP = ['ĐỘC', 'LẬP', 'TỰ', 'DO', 'HẠNH', 'PHÚC']
+/** Mỗi dịp lớn: màu pháo, tự bắn pháo hoa ở trang chủ (máy tính), đồ treo 2 bên, hoạt cảnh */
+const FEST = {
+  tet: { cols: TET_COLS, auto: true, sides: <><Couplet words={['AN', 'KHANG', 'THỊNH', 'VƯỢNG']} cls="left-3" /><Couplet words={['VẠN', 'SỰ', 'NHƯ', 'Ý']} cls="right-3" delay="-2.4s" /></>, Scene: TetScene },
+  noel: { cols: NOEL_COLS, sides: <><Stocking lines={['Merry', 'Christmas']} cls="left-3" /><Stocking lines={['Happy', 'New Year']} cls="right-3" delay="-2.3s" flip /></>, Scene: NoelScene },
+  trungthu: { cols: TT_COLS, sides: <><StarSide lines={['Trung thu', 'sum vầy']} cls="left-3" /><StarSide lines={['Rước đèn', 'phá cỗ']} cls="right-3" delay="-2.5s" /></>, Scene: TrungScene },
+  qk29: { cols: FLAG_COLS, auto: true, sides: <><Couplet words={DOCLAP} cls="left-3" /><Couplet words={['MỪNG', 'QUỐC', 'KHÁNH', '2/9']} cls="right-3" delay="-2.4s" /></>, Scene: () => <FlagScene label="Mừng Quốc khánh 2/9" /> },
+  gp304: { cols: FLAG_COLS, auto: true, sides: <><Couplet words={DOCLAP} cls="left-3" /><Couplet words={['MỪNG', 'THỐNG', 'NHẤT', '30/4']} cls="right-3" delay="-2.4s" /></>, Scene: () => <FlagScene label="Mừng ngày thống nhất 30/4" /> },
+}
+
+/** Gắn trong Layout (ngoài <main>): chỉ chạy khi đang là một dịp lớn trong FEST */
 export default function TetExtras() {
   const ss = useSeason(), { pathname } = useLocation(), [st] = useStore('settings')
-  const id = ss?.s.id
-  if (id !== 'tet' && id !== 'noel') return null
-  const home = pathname === '/', fx = ss.fx, tet = id === 'tet'
+  const id = ss?.s.id, f = FEST[id]
+  if (!f) return null
+  const home = pathname === '/', fx = ss.fx, key = GIFT_KEYS.find((g) => g[0] === id)[1]
   return (
     <>
-      <Fireworks home={home} auto={tet} cols={tet ? TET_COLS : NOEL_COLS} />
-      {fx.couplet && (tet
-        ? <><Couplet words={['AN', 'KHANG', 'THỊNH', 'VƯỢNG']} cls="left-3" /><Couplet words={['VẠN', 'SỰ', 'NHƯ', 'Ý']} cls="right-3" delay="-2.4s" /></>
-        : <><Stocking lines={['Merry', 'Christmas']} cls="left-3" /><Stocking lines={['Happy', 'New Year']} cls="right-3" delay="-2.3s" flip /></>)}
-      {fx.scene && home && (tet ? <TetScene /> : <NoelScene />)}
-      {fx.lixi && <Lixi key={id} kind={id} code={(tet ? st.season?.lixi : st.season?.gift) || ''} />}
+      <Fireworks home={home} auto={f.auto} cols={f.cols} />
+      {fx.couplet && f.sides}
+      {fx.scene && home && <f.Scene />}
+      {fx.lixi && <Lixi key={id} kind={id} code={st.season?.[key] || ''} />}
     </>
   )
 }

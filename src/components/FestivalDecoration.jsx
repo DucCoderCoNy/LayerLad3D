@@ -102,6 +102,17 @@ const Carp = ({ x, y = 0, len = 40, s = 1 }) => (
       <path d="M-8 14q4 8 0 16M2 12q4 10 0 20M12 14q3 8 0 16" stroke="#fde047" strokeWidth="1.4" fill="none" opacity=".8" />
       <circle cx="-16" cy="19" r="3" fill="#1e1b18" /><circle cx="-17" cy="18" r="1" fill="#fff" /><path d="M-4 30l-4 9 9-5z" fill="#ef4444" /></g></g>
 )
+const BLUE_FLAG = '#1d6fd1' // xanh cờ Mặt trận Giải phóng
+/** Chim bồ câu hòa bình */
+export const Dove = ({ x, y, s = 1, d = 0 }) => <g transform={`translate(${x} ${y}) scale(${s})`}><g className="fd-bob" style={{ animationDelay: `${d}s`, animationDuration: '3.2s' }}><path d="M0 8Q8 0 18 6 24 2 30 4 26 8 22 9 16 16 4 13Z" fill="#f8fafc" stroke="#94a3b8" strokeWidth=".8" /><g className="fd-flap" style={{ animationDelay: `${d}s` }}><path d="M10 6Q12-6 22-4 16 2 16 6" fill="#e2e8f0" stroke="#94a3b8" strokeWidth=".8" /></g><circle cx="25" cy="5" r=".9" fill="#1e293b" /></g></g>
+/** Lá cờ tung bay 164×104 (lib = cờ Mặt trận: nửa đỏ nửa xanh) */
+export const WaveFlag = ({ lib }) => (
+  <g className="fd-flag">
+    {lib ? <><path d="M3 0Q45-12 85 0T167 0V52Q125 40 85 52T3 52Z" fill="#da251d" /><path d="M3 52Q45 40 85 52T167 52V104Q125 92 85 104T3 104Z" fill={BLUE_FLAG} /></>
+      : <path d="M3 0Q45-12 85 0T167 0V104Q125 92 85 104T3 104Z" fill="#da251d" />}
+    <path transform="translate(85 52)" d={starPath(30, 12)} fill="#ffcd00" />
+  </g>
+)
 /** Hoa sen */
 const Lotus = ({ x, y, s = 1 }) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -113,8 +124,8 @@ const Lotus = ({ x, y, s = 1 }) => (
 const Heart = ({ x, y, s = 1, c = '#ec4899' }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 4C0-2-9-2-9 4c0 5 9 10 9 13 0-3 9-8 9-13 0-6-9-6-9 0z" fill={c} />
 
 /** Cờ đỏ sao vàng đuôi nheo treo dây */
-const Pennant = ({ x, y, s = 1 }) => (
-  <g className="fd-sway" style={{ animationDelay: `${-(x % 6) * 0.4}s`, animationDuration: '2.6s' }}><g transform={`translate(${x} ${y}) scale(${s})`}><path d="M-11 0h22L0 30z" fill="#da251d" />
+const Pennant = ({ x, y, s = 1, c = '#da251d' }) => (
+  <g className="fd-sway" style={{ animationDelay: `${-(x % 6) * 0.4}s`, animationDuration: '2.6s' }}><g transform={`translate(${x} ${y}) scale(${s})`}><path d="M-11 0h22L0 30z" fill={c} />
     <path transform="translate(0 10) scale(.5)" d="M0-9 2.6-3.4 8.6-2.8 4.1 1.3 5.3 7.3 0 4.3-5.3 7.3-4.1 1.3-8.6-2.8-2.6-3.4z" fill="#ffcd00" /></g></g>
 )
 const Balloon = ({ x, y, c, s = 1 }) => (
@@ -187,7 +198,14 @@ const halloween = () => (<g>
   <Bat x={280} y={60} s={1.3} /><Bat x={230} y={140} s={0.9} /><Bat x={320} y={170} s={0.7} />
 </g>)
 
-const CORNER = { tet, trungthu, noel, valentine, pn83: flower, pn2010: flower, gp304: flag, qk29: flag, tn16, halloween }
+const reunify = () => (<g>
+  <path d="M-10 18Q170 96 370 20" fill="none" stroke="#92400e" strokeWidth="1.4" />
+  {[20, 70, 120, 170, 220, 270, 320].map((x, i) => { const t = (x + 10) / 380, y = (1 - t) ** 2 * 18 + 2 * (1 - t) * t * 96 + t * t * 20; return <Pennant key={i} x={x} y={y} s={1.05} c={i % 2 ? BLUE_FLAG : '#da251d'} /> })}
+  <Dove x={200} y={130} /><Dove x={270} y={160} s={0.8} d={-1.4} />
+  <Sparkle x={320} y={110} c="#ffcd00" />
+</g>)
+
+const CORNER = { tet, trungthu, noel, valentine, pn83: flower, pn2010: flower, gp304: reunify, qk29: flag, tn16, halloween }
 /** Tết trên máy tính: cành mai (trái) + cành đào (phải) cỡ lớn, chùm đèn lồng đỏ treo, mây vàng – thay họa tiết góc nhỏ */
 const TET_BUDS = [[70, 150, 4], [240, 40, 3.5], [380, 120, 4], [160, 190, 3.5], [440, 60, 3]]
 function TetBig() {
@@ -250,7 +268,27 @@ function FlagBig() {
     </svg>)
   return <>{side(false)}{side(true)}</>
 }
-const BIG = { tet: TetBig, noel: NoelBig, trungthu: TrungBig, qk29: FlagBig, gp304: FlagBig }
+/** 30/4 trên máy tính: cờ Mặt trận (trái) + cờ đỏ sao vàng (phải) tung bay, dây cờ đỏ xanh, bồ câu, dải băng 30·4·1975 */
+function GpBig() {
+  const at = (x) => { const t = (x + 10) / 540; return (1 - t) ** 2 * 16 + 2 * (1 - t) * t * 120 + t * t * 24 }
+  const side = (right) => (
+    <svg viewBox="0 0 520 400" className={`absolute top-0 hidden md:block md:w-[260px] xl:w-[320px] min-[1700px]:w-[540px] ${right ? 'right-0 -scale-x-100' : 'left-0'}`} aria-hidden="true">
+      <path d="M-10 16Q260 120 530 24" fill="none" stroke="#92400e" strokeWidth="1.6" />
+      {[30, 90, 150, 210, 270, 330, 390, 450, 505].map((x, i) => <Pennant key={x} x={x} y={at(x)} s={1.25} c={i % 2 ? BLUE_FLAG : '#da251d'} />)}
+      <g transform="translate(40 104) rotate(-6)">
+        <rect x="-3" y="-6" width="6" height="200" rx="3" fill="#a16207" /><circle cy="-8" r="6" fill="#facc15" />
+        <WaveFlag lib={!right} />
+      </g>
+      <g transform={right ? 'translate(118 212) scale(-1 1)' : 'translate(8 212)'} className="hidden min-[1700px]:inline">
+        <path d="M0 4h104l-8 10 8 10H0l8-10z" fill="#facc15" stroke="#a16207" />
+        <text x="52" y="19" textAnchor="middle" fontSize="13" fontWeight="800" fill="#b91c1c" letterSpacing="1">30·4·1975</text>
+      </g>
+      <Dove x={250} y={120} s={1.6} /><Dove x={330} y={90} s={1.1} d={-1.1} /><Dove x={400} y={130} s={1.3} d={-2} />
+      <Sparkle x={300} y={210} s={1.5} c="#ffcd00" /><Sparkle x={460} y={200} s={1.1} c="#93c5fd" /><Sparkle x={220} y={330} c="#ffcd00" />
+    </svg>)
+  return <>{side(false)}{side(true)}</>
+}
+const BIG = { tet: TetBig, noel: NoelBig, trungthu: TrungBig, qk29: FlagBig, gp304: GpBig }
 
 /** Tết – nền đầu trang chủ: trống đồng Đông Sơn chìm xoay chậm + dải mây cổ ở đáy (đặt trong khung Hero) */
 export function HeroArt() {
@@ -258,7 +296,8 @@ export function HeroArt() {
   if (!ss?.fx.drum) return null
   if (ss.s.id === 'noel') return <NoelHeroArt />
   if (ss.s.id === 'trungthu') return <MoonHeroArt />
-  if (ss.s.id === 'qk29' || ss.s.id === 'gp304') return <StarHeroArt />
+  if (ss.s.id === 'qk29') return <StarHeroArt />
+  if (ss.s.id === 'gp304') return <PalaceHeroArt />
   if (ss.s.id !== 'tet') return null
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden text-[#facc15] [html[data-mode=light]_&]:text-[#b91c1c]" aria-hidden="true">
@@ -323,6 +362,27 @@ function StarHeroArt() {
       <svg viewBox="0 0 1200 60" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-12 w-full">
         <path d="M0 60V36Q150 14 300 34T600 32 900 36 1200 30V60Z" fill="#da251d" opacity=".22" />
         <path d="M0 60V46Q200 30 400 46T800 44 1200 46V60Z" fill="#facc15" opacity=".2" />
+      </svg>
+    </div>
+  )
+}
+
+/** 30/4 – nền đầu trang chủ: bóng mờ mặt tiền Dinh Độc Lập + dòng "N năm thống nhất" + dải lụa đỏ xanh ở đáy */
+function PalaceHeroArt() {
+  const n = new Date().getFullYear() - 1975
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden text-[#93c5fd] [html[data-mode=light]_&]:text-[#1d4ed8]" aria-hidden="true">
+      <p className="absolute left-1/2 top-3 hidden -translate-x-1/2 whitespace-nowrap font-display text-5xl font-black tracking-[.2em] opacity-[.13] lg:block xl:text-6xl">{n} NĂM THỐNG NHẤT</p>
+      <svg viewBox="0 0 400 220" fill="currentColor" className="absolute left-[58%] top-1/2 -ml-[340px] -mt-[200px] hidden h-[374px] w-[680px] opacity-[.08] lg:block [html[data-mode=light]_&]:opacity-[.08]">
+        <rect x="197" y="44" width="2" height="38" /><path d="M199 44h22v14h-22z" />
+        <rect x="40" y="82" width="320" height="8" /><rect x="52" y="90" width="296" height="80" opacity=".7" />
+        <g fill="none" stroke="currentColor" strokeWidth="2.4">{Array.from({ length: 37 }, (_, i) => <line key={i} x1={56 + i * 8} y1="92" x2={56 + i * 8} y2="168" />)}<line x1="52" y1="118" x2="348" y2="118" /><line x1="52" y1="144" x2="348" y2="144" /></g>
+        <rect x="30" y="170" width="340" height="6" /><rect x="10" y="176" width="380" height="5" />
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">{Array.from({ length: 49 }, (_, i) => <line key={i} x1={8 + i * 8} y1="186" x2={8 + i * 8} y2="214" />)}<line x1="0" y1="190" x2="400" y2="190" /><line x1="0" y1="212" x2="400" y2="212" /></g>
+      </svg>
+      <svg viewBox="0 0 1200 60" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-12 w-full">
+        <path d="M0 60V36Q150 14 300 34T600 32 900 36 1200 30V60Z" fill="#da251d" opacity=".22" />
+        <path d="M0 60V46Q200 30 400 46T800 44 1200 46V60Z" fill="#1d6fd1" opacity=".25" />
       </svg>
     </div>
   )

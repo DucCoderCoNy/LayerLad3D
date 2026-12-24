@@ -12,6 +12,7 @@ import { Contact, Faq, Policy } from './pages/Info.jsx'
 import Auth from './pages/Auth.jsx'
 import Account from './pages/Account.jsx'
 import Wishlist from './pages/Wishlist.jsx'
+import Cart from './pages/Cart.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 
 // Khu quản trị tải riêng (lazy) để khách không phải tải mã admin
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="shop/:id" element={<ProductDetail />} />
           {/* Trang "In theo file" và "Tự thiết kế" đã bỏ – link cũ chuyển về Cửa hàng */}
           {['custom', 'thiet-ke', 'thiet-ke/*'].map((x) => <Route key={x} path={x} element={<Navigate to="/shop" replace />} />)}
+          <Route path="gio-hang" element={<Cart />} />
           <Route path="checkout" element={<Checkout />} />
           <Route path="order/:id" element={<OrderDone />} />
           <Route path="tra-cuu" element={<Track />} />

@@ -8,7 +8,7 @@ import { productPath } from '../lib/seo.js'
 import { Thumb, btn } from './ui.jsx'
 import PromoNudge from './PromoNudge.jsx'
 import { colorsOf, imagesOf, minPrice, needsChoice, noteText } from '../lib/product.js'
-import { freeShipGap } from '../lib/cartUtils.js'
+import { freeShipGap, liveOf } from '../lib/cartUtils.js'
 
 /** Giỏ hàng trượt từ cạnh phải: thanh tiến độ miễn phí ship, gợi ý mua thêm, tới thanh toán */
 export default function CartDrawer() {
@@ -47,24 +47,24 @@ export default function CartDrawer() {
             </div>
           ) : (
             <ul className="space-y-4 p-5">
-              {items.map((i) => (
+              {items.map((i) => { const l = liveOf(i, products), max = !l ? 99 : l.gone ? 0 : l.stock; i = { ...i, _p: l?.p }; return (
                 <li key={i.key} className="flex gap-3">
-                  <Thumb p={i} className="h-20 w-20 shrink-0 rounded-xl" />
+                  {i._p ? <Link to={productPath(i._p)} onClick={() => setOpen(false)} className="shrink-0"><Thumb p={i} className="h-20 w-20 rounded-xl" /></Link> : <Thumb p={i} className="h-20 w-20 shrink-0 rounded-xl" />}
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 font-medium leading-snug text-white">{i.name}</p>
+                    {i._p ? <Link to={productPath(i._p)} onClick={() => setOpen(false)} className="line-clamp-2 font-medium leading-snug text-white hover:text-accent">{i.name}</Link> : <p className="line-clamp-2 font-medium leading-snug text-white">{i.name}</p>}
+                    {max <= 0 && <p className="text-xs text-red-300">Đã hết hàng / ngừng bán – vui lòng xóa</p>}
                     {(i.color || i.cfg?.material) && <p className="text-xs text-zinc-500">{i.color && `Màu: ${i.color}`}{i.cfg?.material && ` · ${i.cfg.material} · ${i.cfg.layer}mm · infill ${i.cfg.infill}%`}</p>}
                     {noteText(i) && <p className="mt-0.5 text-xs text-accent">✎ {noteText(i)}</p>}
                     {i.cfg?.estimate && <p className="text-[11px] text-amber-300">Giá ước tính – LayerLab sẽ xác nhận lại</p>}
                     <div className="mt-2 flex items-center gap-2">
                       <button onClick={() => setQty(i.key, i.qty - 1)} disabled={i.qty <= 1} aria-label="Bớt 1" className={qbtn}><Minus size={14} /></button>
                       <span className="w-7 text-center text-sm text-white" aria-live="polite">{i.qty}</span>
-                      <button onClick={() => setQty(i.key, i.qty + 1)} aria-label="Thêm 1" className={qbtn}><Plus size={14} /></button>
+                      <button onClick={() => setQty(i.key, Math.min(max, i.qty + 1))} disabled={i.qty >= max} title={i.qty >= max && max > 0 ? `Chỉ còn ${max} sản phẩm` : undefined} aria-label="Thêm 1" className={qbtn}><Plus size={14} /></button>
                       <button onClick={() => removeItem(i.key)} aria-label={`Xóa ${i.name}`} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-zinc-500 hover:bg-red-500/10 hover:text-red-400"><Trash2 size={16} /></button>
                     </div>
                   </div>
                   <p className="shrink-0 text-sm font-semibold text-accent">{formatVND(i.price * i.qty)}</p>
-                </li>
-              ))}
+                </li>) })}
             </ul>
           )}
           {picks.length > 0 && (
@@ -89,7 +89,7 @@ export default function CartDrawer() {
             <div className="mb-3 flex justify-between text-lg"><span className="text-zinc-400">Tạm tính</span><b className="text-white">{formatVND(total)}</b></div>
             <PromoNudge items={items} className="mb-3" />
             <Link to="/checkout" onClick={() => setOpen(false)} className={`${btn} block py-3.5 text-center text-base`}>Thanh toán</Link>
-            <button onClick={() => setOpen(false)} className="mt-2 w-full py-2 text-center text-sm text-zinc-400 hover:text-white">Tiếp tục mua sắm</button>
+            <div className="mt-2 flex text-sm"><Link to="/gio-hang" onClick={() => setOpen(false)} className="flex-1 py-2 text-center text-zinc-300 hover:text-accent">Xem giỏ hàng</Link><button onClick={() => setOpen(false)} className="flex-1 py-2 text-center text-zinc-400 hover:text-white">Tiếp tục mua sắm</button></div>
           </div>)}
       </aside>
     </div>

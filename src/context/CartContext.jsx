@@ -33,7 +33,7 @@ export function CartProvider({ children }) {
   const clear = () => setItems([])
 
   const value = useMemo(() => ({
-    items, addItem, addConfigured, setQty, removeItem, clear, open, setOpen,
+    items, addItem, addConfigured, setQty, removeItem, clear, open, setOpen, setItems,
     count: items.reduce((s, i) => s + i.qty, 0),
     total: items.reduce((s, i) => s + i.qty * i.price, 0),
   }), [items, open])

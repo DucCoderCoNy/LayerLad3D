@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { CheckCircle2 } from 'lucide-react'
+import { Banknote, CheckCircle2, Info, QrCode, RotateCcw, ShieldCheck, Truck, Wallet } from 'lucide-react'
 import { useCart } from '../context/CartContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { formatVND } from '../data/products.js'
 import { findOrder, placeOrder, useStore } from '../lib/store.js'
-import { Field, btn, inp } from '../components/ui.jsx'
+import { Field, Thumb, btn, inp } from '../components/ui.jsx'
+import CheckoutSteps from '../components/CheckoutSteps.jsx'
+import CopyBtn from '../components/CopyBtn.jsx'
+import { useCartCheck } from '../lib/useCartCheck.js'
+import { etaRange, loadAddr, saveAddr } from '../lib/cartUtils.js'
 import { useTitle } from '../lib/seo.js'
 import { ShipBox, Steps } from '../components/OrderTracking.jsx'
 import { PAYMENT_METHODS, qrUrl } from '../lib/payments.js'
@@ -26,15 +30,31 @@ export const shipOf = (st, subtotal, zone) => {
 
 export { qrUrl }
 
+const Sec = ({ n, title, right, children }) => (
+  <section className="rounded-2xl border border-white/10 bg-ink-800/60 p-4 sm:p-5">
+    <h2 className="mb-4 flex items-center gap-2.5 font-semibold text-white"><span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-sm font-bold text-onaccent">{n}</span>{title}{right && <span className="ml-auto text-sm font-normal">{right}</span>}</h2>
+    <div className="space-y-4">{children}</div>
+  </section>)
+const PAY_INFO = { cod: [Banknote, 'Trả tiền mặt cho người giao hàng'], bank: [QrCode, 'Có mã QR sau khi đặt, quét bằng app ngân hàng'] }
+/** Kiểm tra từng ô: trả về { ô: lỗi } */
+const check = (f) => ({
+  ...(f.name.trim().length < 2 && { name: 'Vui lòng nhập họ tên người nhận' }),
+  ...(!/^(0|\+84)\d{9}$/.test(f.phone.replace(/[\s.]/g, '')) && { phone: 'Số điện thoại gồm 10 số, bắt đầu bằng 0 (vd 0912 345 678)' }),
+  ...(f.address.trim().length < 8 && { address: 'Nhập đủ số nhà, đường, phường/xã, tỉnh/thành' }),
+})
+
 export default function Checkout() {
   useTitle('Thanh toán', 'Hoàn tất đơn hàng LayerLab 3D: COD hoặc chuyển khoản VietQR.', { noindex: true })
   const { items, total, clear } = useCart()
   const { user, saveProfile } = useAuth()
   const [st] = useStore('settings')
+  const { notes, bad } = useCartCheck()
   const [busy, setBusy] = useState(false)
   const nav = useNavigate()
-  const [f, setF] = useState({ name: user?.name || '', phone: user?.phone || '', address: '', note: '', payment: 'cod', zone: '' })
-  const [err, setErr] = useState('')
+  // Khách chưa đăng nhập: điền sẵn thông tin lần trước lưu trên máy này
+  const [f, setF] = useState(() => { const g = user ? {} : loadAddr(); return { name: user?.name || g.name || '', phone: user?.phone || g.phone || '', address: g.address || '', note: '', payment: 'cod', zone: g.zone || '' } })
+  const [remember, setRemember] = useState(true)
+  const [err, setErr] = useState(''), [touched, setTouched] = useState({})
   // Sổ địa chỉ: điền sẵn địa chỉ mặc định khi tài khoản tải xong; chọn địa chỉ khác bằng 1 chạm
   const book = addrsOf(user), [pick, setPick] = useState(null), [keep, setKeep] = useState(true)
   const pickAddr = (a) => { setPick(a.id); setF((c) => ({ ...c, name: a.name || c.name, phone: a.phone || c.phone, address: a.address, zone: a.zone && (st.shipZones || []).some((z) => z.id === a.zone) ? a.zone : c.zone })) }
@@ -50,62 +70,86 @@ export default function Checkout() {
   const dep = f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, grand) : 0 // đơn COD phải cọc trước, tính trên số tiền sau giảm (máy chủ tính lại)
   useEffect(() => { document.documentElement.classList.add('checkout-bar'); return () => document.documentElement.classList.remove('checkout-bar') }, [])
   const set = (k) => (e) => { if (k === 'address') setPick(null); setF({ ...f, [k]: e.target.value }) }
+  const errs = check(f), show = (k) => touched[k] && errs[k]
+  const blur = (k) => () => setTouched((t) => ({ ...t, [k]: true }))
+  const fieldCls = (k) => `${inp} ${show(k) ? '!border-red-500/70' : ''}`
+  const msg = (k) => show(k) && <p id={`err-${k}`} className="mt-1 text-xs text-red-400">{errs[k]}</p>
 
   if (items.length === 0) return <div className="py-32 text-center text-zinc-400">Giỏ hàng trống. <Link to="/shop" className="text-accent">Đến cửa hàng</Link></div>
 
-  const closed = !!st.shopClosed
+  const closed = !!st.shopClosed, eta = etaRange(st)
   const submit = (e) => {
     e.preventDefault()
     if (closed) return setErr(st.closedMessage || 'Cửa hàng đang tạm ngưng nhận đơn.')
-    if (!/^(0|\+84)\d{9}$/.test(f.phone.replace(/\s/g, ''))) return setErr('Số điện thoại không hợp lệ')
-    if (f.address.trim().length < 8) return setErr('Vui lòng nhập địa chỉ đầy đủ')
+    if (bad.length) return setErr('Giỏ có món hết hàng / ngừng bán – quay lại giỏ hàng để xóa')
+    const first = Object.keys(errs)[0]
+    if (first) { setTouched({ name: true, phone: true, address: true }); setErr(''); const el = document.getElementById('ck-' + first); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus({ preventScroll: true }); return }
     const id = 'DH' + Date.now().toString(36).toUpperCase().slice(-5) + Math.random().toString(36).slice(2, 5).toUpperCase()
-    setBusy(true)
-    placeOrder({ id, userId: user?.id || null, customer: { ...f, zone }, items: items.map(({ image, ...i }) => i), subtotal: total, ship, discount: off, promoCodes: promo.codes, total: grand, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
+    setBusy(true); setErr('')
+    const customer = { ...f, name: f.name.trim(), phone: f.phone.replace(/[\s.]/g, ''), address: f.address.trim(), zone }
+    placeOrder({ id, userId: user?.id || null, customer, items: items.map(({ image, ...i }) => i), subtotal: total, ship, discount: off, promoCodes: promo.codes, total: grand, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
       .then(async () => {
         // Lưu địa chỉ mới vào sổ (lỗi cũng không chặn đơn đã đặt)
-        if (isNew && keep) await saveProfile({ addresses: upsertAddr(book, { label: book.length ? 'Khác' : 'Nhà riêng', name: f.name.trim(), phone: f.phone.trim(), address: f.address.trim(), zone, def: !book.length }) }).catch(() => {})
+        if (isNew && keep) await saveProfile({ addresses: upsertAddr(book, { label: book.length ? 'Khác' : 'Nhà riêng', name: customer.name, phone: customer.phone, address: customer.address, zone, def: !book.length }) }).catch(() => {})
+        if (!user) saveAddr(remember ? { name: customer.name, phone: customer.phone, address: customer.address, zone } : {})
         forgetCode(); clear(); nav('/order/' + id)
       })
       .catch((x) => { setErr(x.message); setBusy(false) })
   }
+  const btnText = busy ? 'Đang gửi…' : closed ? 'Tạm ngưng nhận đơn' : dep > 0 ? 'Đặt hàng & chuyển cọc' : 'Đặt hàng'
   return (
-    <form onSubmit={submit} className="mx-auto grid max-w-site gap-10 px-5 py-8 max-md:pb-28 md:grid-cols-5 md:py-12">
+    <form onSubmit={submit} noValidate className="mx-auto max-w-site px-5 py-8 max-md:pb-28 md:py-12">
+      <CheckoutSteps at={1} />
+      {notes.length > 0 && <ul className="mb-4 space-y-1 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-sm text-sky-100">{notes.map((t, k) => <li key={k} className="flex gap-2"><Info size={16} className="mt-0.5 shrink-0" />{t}</li>)}</ul>}
+      <div className="grid gap-8 md:grid-cols-5 lg:gap-10">
       <div className="min-w-0 space-y-4 md:col-span-3">
         <h1 className="font-display text-3xl font-bold text-white">Thanh toán</h1>
-        {book.length > 0 && (
-          <div>
-            <div className="mb-2 flex items-center justify-between text-sm"><span className="text-zinc-400">Địa chỉ đã lưu</span><Link to="/account?tab=address" className="text-accent hover:underline">Quản lý sổ địa chỉ</Link></div>
-            <div className="grid gap-2 sm:grid-cols-2">{book.map((a) => (
-              <button type="button" key={a.id} onClick={() => pickAddr(a)} aria-pressed={pick === a.id}
-                className={`rounded-xl border p-3 text-left text-sm transition ${pick === a.id ? 'border-accent bg-accent/10' : 'border-white/10 hover:border-white/25'}`}>
-                <p className="font-medium text-white">{a.label || 'Địa chỉ'}{a.def && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] text-accent">Mặc định</span>}</p>
-                <p className="mt-1 text-zinc-300">{a.name} · {a.phone}</p><p className="line-clamp-2 text-zinc-500">{a.address}</p>
-              </button>))}</div>
+        <Sec n="1" title="Người nhận" right={!user && <Link to="/login" className="text-accent hover:underline">Đăng nhập</Link>}>
+          {book.length > 0 && (
+            <div>
+              <div className="mb-2 flex items-center justify-between text-sm"><span className="text-zinc-400">Địa chỉ đã lưu</span><Link to="/account?tab=address" className="text-accent hover:underline">Quản lý sổ địa chỉ</Link></div>
+              <div className="grid gap-2 sm:grid-cols-2">{book.map((a) => (
+                <button type="button" key={a.id} onClick={() => pickAddr(a)} aria-pressed={pick === a.id}
+                  className={`rounded-xl border p-3 text-left text-sm transition ${pick === a.id ? 'border-accent bg-accent/10' : 'border-white/10 hover:border-white/25'}`}>
+                  <p className="font-medium text-white">{a.label || 'Địa chỉ'}{a.def && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] text-accent">Mặc định</span>}</p>
+                  <p className="mt-1 text-zinc-300">{a.name} · {a.phone}</p><p className="line-clamp-2 text-zinc-500">{a.address}</p>
+                </button>))}</div>
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Họ và tên"><input id="ck-name" required autoComplete="name" value={f.name} onChange={set('name')} onBlur={blur('name')} aria-invalid={!!show('name')} aria-describedby={show('name') ? 'err-name' : undefined} className={fieldCls('name')} />{msg('name')}</Field>
+            <Field label="Số điện thoại"><input id="ck-phone" required type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} onBlur={blur('phone')} aria-invalid={!!show('phone')} aria-describedby={show('phone') ? 'err-phone' : undefined} placeholder="0912 345 678" className={fieldCls('phone')} />{msg('phone')}</Field>
           </div>
-        )}
-        <Field label="Họ và tên"><input required autoComplete="name" value={f.name} onChange={set('name')} className={inp} /></Field>
-        <Field label="Số điện thoại"><input required type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} className={inp} /></Field>
-        <Field label="Địa chỉ giao hàng"><textarea required rows={2} autoComplete="street-address" value={f.address} onChange={set('address')} className={inp} /></Field>
-        {isNew && <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="accent-orange-500" />Lưu địa chỉ này vào sổ địa chỉ cho lần sau</label>}
-        {!user && <p className="text-sm text-zinc-500"><Link to="/login" className="text-accent hover:underline">Đăng nhập</Link> để lưu địa chỉ và theo dõi đơn dễ hơn.</p>}
-        {st.shipZones?.length > 0 && <Field label="Khu vực giao hàng"><select value={zone} onChange={set('zone')} className={inp}>{st.shipZones.map((z) => <option key={z.id} value={z.id}>{z.name} – {formatVND(z.fee)}</option>)}</select></Field>}
-        <Field label="Ghi chú (màu tùy chọn, tên khắc...)"><textarea rows={2} value={f.note} onChange={set('note')} className={inp} /></Field>
-        <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm text-zinc-400">Phương thức thanh toán</legend>
-          {PAYMENT_METHODS.filter((m) => m.enabled).map(({ id: v, label: l }) => (
-            <label key={v} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${f.payment === v ? 'border-accent bg-accent/10' : 'border-white/10'}`}>
-              <input type="radio" name="pay" checked={f.payment === v} onChange={() => setF({ ...f, payment: v })} className="accent-orange-500" />
-              <span>{l}{v === 'cod' && depPct(st) > 0 && <small className="block text-xs text-zinc-500">Cần đặt cọc trước {depPct(st)}% qua chuyển khoản</small>}</span>
-            </label>
-          ))}
-        </fieldset>
-        <PromoBox items={items} ship={ship} phone={f.phone} onChange={setPromo} />
-        {dep > 0 && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">Đơn thanh toán khi nhận hàng cần <b>đặt cọc {depPct(st)}% = {formatVND(dep)}</b> qua chuyển khoản (có mã QR sau khi đặt). Shop nhận cọc thì mới bắt đầu làm đơn; phần còn lại {formatVND(grand - dep)} trả khi nhận hàng. Sau {depHours(st)} giờ chưa cọc, đơn tự hủy.</p>}
+          {!user && <p className="text-xs text-zinc-500">Dùng số điện thoại này để <Link to="/tra-cuu" className="text-accent hover:underline">tra cứu đơn</Link> sau khi đặt.</p>}
+        </Sec>
+        <Sec n="2" title="Giao hàng">
+          <Field label="Địa chỉ nhận hàng"><textarea id="ck-address" required rows={2} autoComplete="street-address" value={f.address} onChange={set('address')} onBlur={blur('address')} aria-invalid={!!show('address')} aria-describedby={show('address') ? 'err-address' : undefined} placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố" className={fieldCls('address')} />{msg('address')}</Field>
+          {isNew && <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="accent-orange-500" />Lưu địa chỉ này vào sổ địa chỉ cho lần sau</label>}
+          {st.shipZones?.length > 0 && <Field label="Khu vực giao hàng"><select value={zone} onChange={set('zone')} className={inp}>{st.shipZones.map((z) => <option key={z.id} value={z.id}>{z.name} – {total >= st.freeShipOver && st.freeShipOver > 0 ? 'Miễn phí' : formatVND(z.fee)}</option>)}</select></Field>}
+          {eta && <p className="flex items-center gap-2 text-sm text-zinc-300"><Truck size={16} className="text-accent" />Dự kiến nhận hàng: <b className="text-white">{eta}</b></p>}
+          <Field label="Ghi chú cho shop (không bắt buộc)"><textarea rows={2} value={f.note} onChange={set('note')} placeholder="Vd: giao giờ hành chính, gọi trước khi giao…" className={inp} /></Field>
+          {!user && <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-orange-500" />Ghi nhớ tên, SĐT, địa chỉ trên máy này cho lần sau <span className="text-zinc-500">(bỏ tick nếu dùng máy chung)</span></label>}
+        </Sec>
+        <Sec n="3" title="Thanh toán">
+          <div className="grid gap-2" role="radiogroup" aria-label="Phương thức thanh toán">
+            {PAYMENT_METHODS.filter((m) => m.enabled).map(({ id: v, label: l }) => { const [I, d] = PAY_INFO[v] || [Wallet, '']; return (
+              <label key={v} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${f.payment === v ? 'border-accent bg-accent/10' : 'border-white/10 hover:border-white/25'}`}>
+                <input type="radio" name="pay" checked={f.payment === v} onChange={() => setF({ ...f, payment: v })} className="accent-orange-500" />
+                <I size={22} className={f.payment === v ? 'shrink-0 text-accent' : 'shrink-0 text-zinc-400'} />
+                <span className="min-w-0"><span className="block text-sm font-medium text-white">{l}</span>
+                  <small className="block text-xs text-zinc-500">{v === 'cod' && depPct(st) > 0 ? `Cần đặt cọc trước ${depPct(st)}% qua chuyển khoản, phần còn lại trả khi nhận` : v === 'bank' && autoBankOn(st) ? 'Có mã QR sau khi đặt – hệ thống tự xác nhận trong khoảng 1 phút' : d}</small></span>
+              </label>) })}
+          </div>
+          {dep > 0 && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">Đơn thanh toán khi nhận hàng cần <b>đặt cọc {depPct(st)}% = {formatVND(dep)}</b> qua chuyển khoản (có mã QR sau khi đặt). Shop nhận cọc thì mới bắt đầu làm đơn; phần còn lại {formatVND(grand - dep)} trả khi nhận hàng. Sau {depHours(st)} giờ chưa cọc, đơn tự hủy.</p>}
+        </Sec>
+        <Sec n="4" title="Mã giảm giá"><PromoBox items={items} ship={ship} phone={f.phone} onChange={setPromo} /></Sec>
       </div>
       <aside id="tom-tat-don" className="h-fit scroll-mt-20 rounded-2xl border border-white/10 bg-ink-800 p-6 md:sticky md:top-24 md:col-span-2">
-        <h2 className="mb-4 font-semibold text-white">Đơn hàng</h2>
-        <ul className="space-y-2 text-sm">{items.map((i) => <li key={i.key} className="flex justify-between gap-3"><span className="text-zinc-300">{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}{noteText(i) && <em className="block text-xs not-italic text-accent">✎ {noteText(i)}</em>}{i.cfg?.estimate && <em className="block text-xs not-italic text-amber-300">Giá ước tính · {i.cfg.material} {i.cfg.layer}mm infill {i.cfg.infill}%</em>}</span><span>{formatVND(i.price * i.qty)}</span></li>)}</ul>
+        <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold text-white">Đơn hàng ({items.reduce((s, i) => s + i.qty, 0)} sản phẩm)</h2><Link to="/gio-hang" className="text-sm text-accent hover:underline">Sửa giỏ hàng</Link></div>
+        <ul className="space-y-3 text-sm">{items.map((i) => <li key={i.key} className="flex gap-3">
+          <span className="relative shrink-0"><Thumb p={i} className="h-12 w-12 rounded-lg" /><b className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-zinc-600 px-1 text-[11px] text-paper">{i.qty}</b></span>
+          <span className="min-w-0 flex-1 text-zinc-300">{i.name}{i.color ? <span className="text-zinc-500"> · {i.color}</span> : ''}{noteText(i) && <em className="block text-xs not-italic text-accent">✎ {noteText(i)}</em>}{i.cfg?.estimate && <em className="block text-xs not-italic text-amber-300">Giá ước tính · {i.cfg.material} {i.cfg.layer}mm infill {i.cfg.infill}%</em>}</span>
+          <span className="shrink-0 text-white">{formatVND(i.price * i.qty)}</span></li>)}</ul>
         {items.some((i) => i.cfg?.estimate) && <p className="mt-3 rounded-lg bg-amber-500/10 p-3 text-xs text-amber-200">Đơn có món in theo yêu cầu: giá chỉ là <b>ước tính</b>. LayerLab 3D có thể xác nhận lại giá sau khi kiểm tra file và sẽ liên hệ trước khi in.</p>}
         <div className="mt-4 space-y-1 border-t border-white/10 pt-4 text-sm">
           <div className="flex justify-between text-zinc-400"><span>Tạm tính</span><span>{formatVND(total)}</span></div>
@@ -116,7 +160,7 @@ export default function Checkout() {
           {off > 0 && <p className="text-right text-xs text-emerald-400">Bạn tiết kiệm {formatVND(off)}</p>}
           {dep > 0 && <><div className="flex justify-between pt-1 text-amber-300"><span>Cọc trước ({depPct(st)}%)</span><b>{formatVND(dep)}</b></div><div className="flex justify-between text-zinc-400"><span>Trả khi nhận hàng</span><span>{formatVND(grand - dep)}</span></div></>}
         </div>
-        {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
+        {err && <p className="mt-3 text-sm text-red-400" role="alert">{err}</p>}
         {closed && <p className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{st.closedMessage || 'Cửa hàng đang tạm ngưng nhận đơn.'}{st.reopenDate && ` Dự kiến mở lại: ${st.reopenDate.split('-').reverse().join('/')}.`}</p>}
         {/* Điện thoại: thanh tổng tiền + Đặt hàng luôn ở đáy màn hình */}
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900/95 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden">
@@ -130,8 +174,13 @@ export default function Checkout() {
             <button disabled={busy || closed} className={`${btn} shrink-0 px-5 py-3 disabled:opacity-50`}>{busy ? 'Đang gửi…' : closed ? 'Tạm ngưng' : dep > 0 ? 'Đặt & chuyển cọc' : 'Đặt hàng'}</button>
           </div>
         </div>
-        <button disabled={busy || closed} className={`${btn} mt-5 w-full disabled:opacity-50`}>{busy ? 'Đang gửi…' : closed ? 'Tạm ngưng nhận đơn' : dep > 0 ? 'Đặt hàng & chuyển cọc' : 'Đặt hàng'}</button>
+        <button disabled={busy || closed} className={`${btn} mt-5 w-full disabled:opacity-50`}>{btnText}</button>
+        <ul className="mt-4 space-y-1.5 text-xs text-zinc-500">
+          <li className="flex items-center gap-2"><ShieldCheck size={14} className="shrink-0 text-emerald-400" />Thông tin chỉ dùng để giao hàng.</li>
+          <li className="flex items-center gap-2"><RotateCcw size={14} className="shrink-0 text-emerald-400" /><span>Hàng lỗi được đổi – xem <Link to="/chinh-sach/doi-tra" className="text-accent hover:underline">chính sách đổi trả</Link>.</span></li>
+        </ul>
       </aside>
+      </div>
     </form>
   )
 }
@@ -144,10 +193,11 @@ export function OrderDone() {
   const { o, justPaid, waiting } = useLivePay(findOrder(id), autoBankOn(st)) // SePay (migration 015): tự đổi khi shop nhận được tiền
   if (!o) return <div className="py-32 text-center text-zinc-400">Không tìm thấy đơn hàng.</div>
   return (
-    <div className="mx-auto max-w-lg px-5 py-16 text-center">
+    <div className="mx-auto max-w-lg px-5 py-10 text-center md:py-14">
+      <div className="flex justify-center"><CheckoutSteps at={2} /></div>
       <CheckCircle2 className="mx-auto text-neon" size={56} />
       <h1 className="mt-4 font-display text-3xl font-bold text-white">{o.status === 'deposit' ? 'Đã nhận đơn – chờ đặt cọc' : 'Đặt hàng thành công'}</h1>
-      <p className="mt-2 text-zinc-400">Mã đơn <b className="text-white">{o.id}</b>. {o.status === 'deposit' ? 'Chuyển cọc theo hướng dẫn bên dưới để shop bắt đầu làm đơn.' : 'Bên mình sẽ gọi xác nhận trong thời gian sớm nhất.'}</p>
+      <p className="mt-2 text-zinc-400">Mã đơn <b className="text-white">{o.id}</b><CopyBtn text={o.id} />. {o.status === 'deposit' ? 'Chuyển cọc theo hướng dẫn bên dưới để shop bắt đầu làm đơn.' : 'Bên mình sẽ gọi xác nhận trong thời gian sớm nhất.'}</p>
       {o.status === 'deposit' && <div className="mt-6"><DepositBox o={o} /></div>}
       {justPaid && <p className="mt-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 font-semibold text-emerald-300">✓ Shop đã nhận {o.payStatus === 'paid' ? 'đủ tiền thanh toán' : 'tiền cọc'}. Đơn đang được xử lý, cảm ơn bạn!</p>}
       <p className="mt-1 text-sm text-zinc-500">Tra cứu tình trạng đơn tại <Link to="/tra-cuu" className="text-accent">Tra cứu đơn</Link> bằng số điện thoại đặt hàng.</p>
@@ -157,8 +207,9 @@ export function OrderDone() {
       {o.customer.payment === 'bank' && o.payStatus !== 'paid' && (
         <div className="mt-8 rounded-2xl border border-white/10 bg-ink-800 p-6">
           <img src={qrUrl(st, o.total, o.id)} alt="QR chuyển khoản" className="mx-auto w-64 rounded-xl bg-paper p-2" />
-          <p className="mt-4 text-sm text-zinc-400">Quét QR để chuyển <b className="text-accent">{formatVND(o.total)}</b></p>
-          <p className="text-sm text-zinc-500">{st.bankHolder} · STK {st.bankAccount}<br />Nội dung: <b className="text-white">{o.id}</b></p>
+          <p className="mt-4 text-sm text-zinc-400">Quét QR để chuyển <b className="text-accent">{formatVND(o.total)}</b><CopyBtn text={Math.round(+o.total || 0)} /></p>
+          <p className="mt-1 text-sm text-zinc-500">{st.bankHolder} · STK <b className="text-zinc-300">{st.bankAccount}</b><CopyBtn text={st.bankAccount} /></p>
+          <p className="mt-1 text-sm text-zinc-500">Nội dung: <b className="text-white">{o.id}</b><CopyBtn text={o.id} /></p>
           {waiting && <p className="mt-2 text-xs text-emerald-300">Hệ thống tự xác nhận trong khoảng 1 phút sau khi bạn chuyển, trang này tự cập nhật.</p>}
         </div>
       )}

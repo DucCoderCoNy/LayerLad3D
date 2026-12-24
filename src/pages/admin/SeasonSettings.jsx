@@ -12,11 +12,20 @@ export default function SeasonSettings({ value: c, onChange }) {
   const y = new Date().getFullYear(), now = pickSeason(c)
   const off = c.off || [], fx = c.fx || {}, [promos] = useStore('promos')
   const setDate = (id, k, v) => { const d = { ...(c.dates?.[id] || {}), [k]: v ? v.slice(5) : '' }; const all = { ...(c.dates || {}) }; if (!d.from && !d.to) delete all[id]; else all[id] = d; set('dates', all) }
+  const box = (k, l) => <label key={k} className="flex items-center gap-2 text-white"><input type="checkbox" checked={fx[k] !== false} onChange={(e) => set('fx', { ...fx, [k]: e.target.checked })} className="accent-orange-500" />{l}</label>
+  const codeSel = (k, label, hint) => (
+    <label className="block text-sm text-zinc-300">{label}
+      <select value={c[k] || ''} onChange={(e) => set(k, e.target.value)} className={`${inp} mt-1`}>
+        <option value="">Không tặng mã – chỉ có lời chúc</option>
+        {promos.filter((p) => p.code && promoState(p) !== 'off').map((p) => <option key={p.id} value={p.code}>{p.code} · {offText(p)}{promoState(p) === 'ended' ? ' (đã hết hạn)' : ''}</option>)}
+      </select>
+      <span className="mt-1 block text-xs text-zinc-500">{hint}</span>
+    </label>)
   const toInput = (mmdd, next) => (mmdd ? `${y + (next ? 1 : 0)}-${mmdd}` : '')
   return (
     <fieldset className="space-y-4 rounded-2xl border border-white/10 bg-ink-800 p-5">
       <legend className="px-2 font-semibold text-accent">Hiệu ứng dịp lễ (trang khách)</legend>
-      <p className="text-sm text-zinc-400">Tới dịp lễ, trang khách tự đổi màu nền + màu nhấn (riêng cho giao diện sáng và tối), có họa tiết góc ở đầu trang chủ, vật rơi nhẹ, lời chúc và hình trang trí cạnh logo. Trang Admin không đổi.
+      <p className="text-sm text-zinc-400">Tới dịp lễ, trang khách tự đổi màu nền + màu nhấn (riêng cho giao diện sáng và tối), có họa tiết góc ở đầu trang chủ, vật rơi nhẹ, lời chúc và hình trang trí cạnh logo. Tết và Noel có thêm trang trí lớn trên máy tính, nút quà may mắn, hoạt cảnh… Trang Admin không đổi.
         {' '}Hiện tại: <b className="text-white">{now ? now.name : 'không có dịp nào'}</b>.</p>
       <div className="grid gap-4 rounded-xl bg-ink-900 p-4 md:grid-cols-2">
         <label className="block text-sm text-zinc-300">Chế độ
@@ -26,19 +35,20 @@ export default function SeasonSettings({ value: c, onChange }) {
             <optgroup label="Luôn bật một dịp">{SEASONS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>
           </select>
         </label>
-        <div className="text-sm text-zinc-300">Hiệu ứng được dùng
-          <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">{FX.map(([k, l]) => (
-            <label key={k} className="flex items-center gap-2 text-white"><input type="checkbox" checked={fx[k] !== false} onChange={(e) => set('fx', { ...fx, [k]: e.target.checked })} className="accent-orange-500" />{l}</label>))}</div>
+        <div className="text-sm text-zinc-300">Hiệu ứng chung (mọi dịp)
+          <div className="mt-2 grid gap-x-3 gap-y-1.5 sm:grid-cols-2">{FX.filter((x) => !x[2]).map(([k, l]) => box(k, l))}</div>
         </div>
       </div>
-      {fx.lixi !== false && (
-        <label className="block rounded-xl bg-ink-900 p-4 text-sm text-zinc-300">🧧 Mã giảm giá trong bao lì xì (Tết)
-          <select value={c.lixi || ''} onChange={(e) => set('lixi', e.target.value)} className={`${inp} mt-1 sm:w-96`}>
-            <option value="">Không tặng mã – chỉ có lời chúc</option>
-            {promos.filter((p) => p.code && promoState(p) !== 'off').map((p) => <option key={p.id} value={p.code}>{p.code} · {offText(p)}{promoState(p) === 'ended' ? ' (đã hết hạn)' : ''}</option>)}
-          </select>
-          <span className="mt-1 block text-xs text-zinc-500">Khách bấm bao lì xì sẽ thấy lời chúc ngẫu nhiên + mã này (sao chép là tự điền lúc thanh toán). Tạo mã ở Bán hàng → Khuyến mãi; nên đặt hạn dùng hết Tết.</span>
-        </label>)}
+      <div className="grid gap-4 rounded-xl bg-ink-900 p-4 md:grid-cols-2">
+        <div className="text-sm text-zinc-300">Riêng dịp Tết 🧧 và Noel 🎄
+          <div className="mt-2 space-y-1.5">{FX.filter((x) => x[2]).map(([k, l]) => box(k, l))}</div>
+        </div>
+        {fx.lixi !== false && <div className="space-y-3">
+          {codeSel('lixi', '🧧 Mã giảm giá trong bao lì xì (Tết)', 'Nên đặt hạn dùng hết Tết.')}
+          {codeSel('gift', '🎁 Mã giảm giá trong hộp quà (Noel)', 'Nên đặt hạn dùng hết 1/1.')}
+          <p className="text-xs text-zinc-500">Khách bấm nút quà sẽ thấy lời chúc ngẫu nhiên + mã (bấm Sao chép là mã tự điền lúc thanh toán). Tạo mã ở Bán hàng → Khuyến mãi.</p>
+        </div>}
+      </div>
       <ul className="space-y-2">{SEASONS.map((s) => {
         const r = rangeOf(s, y, c), own = c.dates?.[s.id] || {}, on = !off.includes(s.id), cur = now?.id === s.id
         return (

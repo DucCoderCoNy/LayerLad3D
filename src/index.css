@@ -171,6 +171,24 @@ html[data-festival="tet"] .pcard:hover { border-color: rgb(250 204 21 / .6); box
 .ts-cat { transform-box: fill-box; transform-origin: center bottom; animation: ts-breathe 3s ease-in-out infinite; }
 .ts-lid { animation: ts-lid 3.2s ease-in-out infinite; }
 
+/* ===== NOEL (components/TetExtras.jsx, FestivalDecoration.jsx) – dùng chung .tet-shine, .tet-drum, .tet-lixi, .tet-pop, ts-* ===== */
+html[data-festival="noel"] .tet-shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent); animation: tet-shine 3.4s ease-in-out infinite; pointer-events: none; }
+/* Thẻ sản phẩm: lớp tuyết phủ trên đầu thẻ (dải trắng + mép tuyết tròn) */
+html[data-festival="noel"] .pcard::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 13px; z-index: 5; pointer-events: none; opacity: .95;
+  background: linear-gradient(#fff,#fff) top/100% 5px no-repeat, radial-gradient(circle at 50% 0, #fff 6.5px, transparent 7.5px) 0 0/16px 13px repeat-x, radial-gradient(circle at 50% 0, #f1f5f9 4px, transparent 5px) 8px 3px/22px 12px repeat-x;
+  filter: drop-shadow(0 2px 2px rgba(15,23,42,.18)); }
+html[data-festival="noel"] .pcard:hover { border-color: rgb(34 197 94 / .55); box-shadow: 0 24px 48px -18px rgba(239,68,68,.35); }
+/* Tất Noel treo 2 bên: đung đưa quanh móc treo */
+@keyframes noel-sock { 0%,100% { transform: translateY(-50%) rotate(-3deg); } 50% { transform: translateY(-50%) rotate(3deg); } }
+.noel-sock { transform-origin: 50% 0; transform: translateY(-50%); animation: noel-sock 4.6s ease-in-out infinite; }
+/* Hoạt cảnh Noel */
+@keyframes ts-snow { 0% { transform: translateY(-10px); opacity: 0; } 15% { opacity: .9; } 100% { transform: translate(var(--sx,6px),150px); opacity: 0; } }
+@keyframes ts-grow { 0%,8% { transform: scaleY(.15); } 70%,100% { transform: scaleY(1); } }
+@keyframes ts-wave { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-22deg); } }
+.ts-snow { animation: ts-snow 4s linear infinite; }
+.ts-grow { transform-box: fill-box; transform-origin: center bottom; animation: ts-grow 4.2s ease-in-out infinite; }
+.ts-wave { transform-box: fill-box; transform-origin: 0 100%; animation: ts-wave 1.6s ease-in-out infinite; }
+
 /* Dòng chữ chạy khuyến mãi (PromoTicker): nội dung lặp 2 lần, chạy nửa chiều dài rồi quay lại liền mạch; rê chuột thì dừng */
 @keyframes ll3d-marquee { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
 .promo-marquee { animation: ll3d-marquee var(--dur, 30s) linear infinite; }
@@ -178,8 +196,8 @@ html[data-festival="tet"] .pcard:hover { border-color: rgb(250 204 21 / .6); box
 
 @media (prefers-reduced-motion: reduce) {
   .promo-marquee { animation: none; }
-  .fd-sway, .fd-twinkle, .fd-bob, .fd-flap, .fd-glow, .fd-drift, .fd-bulb, .tet-drum, .tet-couplet, .tet-lixi, .tet-pop, [class^='ts-'], [class*=' ts-'] { animation: none; }
-  html[data-festival="tet"] .tet-shine::after { display: none; }
+  .fd-sway, .fd-twinkle, .fd-bob, .fd-flap, .fd-glow, .fd-drift, .fd-bulb, .tet-drum, .tet-couplet, .tet-lixi, .tet-pop, .noel-sock, [class^='ts-'], [class*=' ts-'] { animation: none; }
+  html[data-festival] .tet-shine::after { display: none; }
   .fd-spark { display: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .season-fall, .season-deco { animation: none; }

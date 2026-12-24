@@ -67,6 +67,22 @@ const Bauble = ({ x, y, len, r = 9, c = '#dc2626' }) => (
     <circle cx={x} cy={y + len + r} r={r} fill={c} /><circle cx={x - r * 0.35} cy={y + len + r * 0.6} r={r * 0.28} fill="#fff" opacity=".6" /></g>
 )
 
+/** Bông tuyết 6 cánh */
+const Flake = ({ x, y, s = 1, c = '#e0f2fe', o = 0.9 }) => (
+  <g className="fd-twinkle" style={{ animationDelay: `${-((x + y) % 7) * 0.4}s` }}><g transform={`translate(${x} ${y}) scale(${s})`} stroke={c} strokeWidth="1.6" strokeLinecap="round" opacity={o} fill="none">
+    {[0, 60, 120].map((a) => <path key={a} transform={`rotate(${a})`} d="M0-10V10M0-6l-3-3M0-6l3-3M0 6l-3 3M0 6l3 3" />)}</g></g>
+)
+/** Chuông vàng treo */
+const Bell = ({ x, y, len, s = 1 }) => (
+  <g className="fd-sway" style={{ animationDelay: `${-(x % 5) * 0.6}s`, animationDuration: '3s' }}><line x1={x} y1={y} x2={x} y2={y + len} stroke="#dc2626" strokeWidth="2" />
+    <g transform={`translate(${x} ${y + len}) scale(${s})`}><path d="M-14 22C-14 4-9-2 0-2S14 4 14 22l4 4h-36z" fill="#eab308" stroke="#a16207" /><circle cy="28" r="4" fill="#a16207" /><path d="M-6 4q2-3 5-3" stroke="#fef9c3" strokeWidth="2" strokeLinecap="round" fill="none" /><path d="M-8-4q8 6 16 0" stroke="#dc2626" strokeWidth="3" fill="none" /></g></g>
+)
+/** Kẹo gậy sọc đỏ trắng treo */
+const Cane = ({ x, y, len, s = 1 }) => (
+  <g className="fd-sway" style={{ animationDelay: `${-(x % 4)}s`, animationDuration: '4.4s' }}><line x1={x} y1={y} x2={x} y2={y + len} stroke={GOLD} strokeWidth="1" />
+    <g transform={`translate(${x} ${y + len}) scale(${s})`}><path d="M0 0a9 9 0 0 1 18 0v40" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" /><path d="M0 0a9 9 0 0 1 18 0v40" fill="none" stroke="#dc2626" strokeWidth="6" strokeLinecap="round" strokeDasharray="5 5" /></g></g>
+)
+
 const Heart = ({ x, y, s = 1, c = '#ec4899' }) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M0 4C0-2-9-2-9 4c0 5 9 10 9 13 0-3 9-8 9-13 0-6-9-6-9 0z" fill={c} />
 
 /** Cờ đỏ sao vàng đuôi nheo treo dây */
@@ -161,10 +177,30 @@ function TetBig() {
   return <>{side(false)}{side(true)}</>
 }
 
+/** Noel trên máy tính: cành thông lớn treo quả châu, chuông, kẹo gậy, bông tuyết – thay họa tiết góc nhỏ */
+function NoelBig() {
+  const side = (right) => (
+    <svg viewBox="0 0 520 400" className={`absolute top-0 hidden md:block md:w-[260px] xl:w-[320px] min-[1700px]:w-[540px] ${right ? 'right-0 -scale-x-100' : 'left-0'}`} aria-hidden="true">
+      <g transform="scale(1.5)"><Pine x1={-10} y1={10} cx={170} cy={8} x2={350} y2={46} w={1.2} /><Pine x1={-10} y1={56} cx={70} cy={60} x2={150} y2={120} w={0.9} /></g>
+      <Bauble x={70} y={30} len={70} r={20} c="#dc2626" />
+      <Bell x={175} y={20} len={40} s={1.5} />
+      <Bauble x={260} y={24} len={30} r={15} c="#eab308" />
+      <Cane x={330} y={34} len={26} s={1.1} />
+      <Bauble x={420} y={50} len={36} r={13} c={right ? '#0ea5e9' : '#16a34a'} />
+      <Bauble x={150} y={150} len={30} r={12} c="#eab308" />
+      <Flake x={190} y={235} s={2.2} /><Flake x={420} y={230} s={1.4} /><Flake x={60} y={290} s={1.6} /><Flake x={300} y={320} s={1} o={0.6} />
+      <Sparkle x={200} y={270} s={1.3} c="#fde68a" /><Sparkle x={470} y={150} s={1} c="#fde68a" />
+    </svg>)
+  return <>{side(false)}{side(true)}</>
+}
+const BIG = { tet: TetBig, noel: NoelBig }
+
 /** Tết – nền đầu trang chủ: trống đồng Đông Sơn chìm xoay chậm + dải mây cổ ở đáy (đặt trong khung Hero) */
-export function TetHeroArt() {
+export function HeroArt() {
   const ss = useSeason()
-  if (ss?.s.id !== 'tet' || !ss.fx.drum) return null
+  if (!ss?.fx.drum) return null
+  if (ss.s.id === 'noel') return <NoelHeroArt />
+  if (ss.s.id !== 'tet') return null
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden text-[#facc15] [html[data-mode=light]_&]:text-[#b91c1c]" aria-hidden="true">
       <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" className="tet-drum absolute left-[58%] top-1/2 -ml-[340px] -mt-[340px] hidden h-[680px] w-[680px] opacity-[.07] lg:block">
@@ -180,13 +216,29 @@ export function TetHeroArt() {
   )
 }
 
+/** Noel – nền đầu trang chủ: bông tuyết lớn chìm xoay chậm + đồi tuyết ở đáy */
+function NoelHeroArt() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden text-[#e0f2fe] [html[data-mode=light]_&]:text-[#7dd3fc]" aria-hidden="true">
+      <svg viewBox="-100 -100 200 200" fill="none" stroke="currentColor" strokeLinecap="round" className="tet-drum absolute left-[58%] top-1/2 -ml-[320px] -mt-[320px] hidden h-[640px] w-[640px] opacity-[.08] lg:block [html[data-mode=light]_&]:opacity-[.22]">
+        {[0, 60, 120, 180, 240, 300].map((a) => <g key={a} transform={`rotate(${a})`} strokeWidth="3"><path d="M0 0V-92M0-30l-16-16M0-30l16-16M0-58l-14-14M0-58l14-14M0-80l-8-8M0-80l8-8" /></g>)}
+        <circle r="14" strokeWidth="3" /><circle r="40" strokeWidth="1.2" strokeDasharray="4 6" />
+      </svg>
+      <svg viewBox="0 0 1200 60" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-12 w-full" fill="currentColor">
+        <path d="M0 60V34Q90 8 190 30T400 26 610 34 820 22 1020 32 1200 24V60Z" opacity=".1" className="[html[data-mode=light]_&]:opacity-50" />
+        <path d="M0 60V44Q120 24 260 42T520 40 780 46 1000 38 1200 44V60Z" opacity=".16" className="[html[data-mode=light]_&]:opacity-70" />
+      </svg>
+    </div>
+  )
+}
+
 const MOON = { trungthu: 'bg-[radial-gradient(circle_at_38%_35%,#fffbeb,#fde68a_45%,#f59e0b)] shadow-[0_0_120px_40px_rgba(251,191,36,.35)]', halloween: 'bg-[radial-gradient(circle_at_38%_35%,#faf5ff,#e9d5ff_50%,#a78bfa)] shadow-[0_0_110px_30px_rgba(168,85,247,.35)]' }
 
 /** Họa tiết góc theo dịp đang chạy. Đặt trong <main className="relative isolate"> để nằm sau nội dung. */
 export default function FestivalDecoration() {
   const ss = useSeason(), Draw = ss && CORNER[ss.s.id], { pathname } = useLocation()
   if (!Draw || !ss.fx.corner || pathname !== '/') return null
-  const isTet = ss.s.id === 'tet'
+  const Big = BIG[ss.s.id]
   const svg = (cls) => <svg viewBox="0 0 360 300" className={`absolute top-0 w-[130px] sm:w-[210px] lg:w-[300px] xl:w-[340px] ${cls}`} aria-hidden="true"><Draw /></svg>
   return (
     <div className="festival-deco pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px] select-none overflow-hidden md:h-[520px]" aria-hidden="true">
@@ -194,10 +246,10 @@ export default function FestivalDecoration() {
         <div className={`fd-glow absolute left-[54%] top-[-80px] hidden h-60 w-60 rounded-full lg:block ${MOON[ss.s.id]}`}>
           <i className="absolute left-[30%] top-[55%] h-8 w-10 rounded-full bg-black/5" /><i className="absolute left-[58%] top-[40%] h-5 w-6 rounded-full bg-black/5" />
         </div>)}
-      {/* Tết: điện thoại giữ họa tiết góc nhỏ, máy tính dùng bản lớn */}
-      {svg(isTet ? 'left-0 md:hidden' : 'left-0')}
-      {svg(isTet ? 'right-0 -scale-x-100 md:hidden' : 'right-0 -scale-x-100')}
-      {isTet && <TetBig />}
+      {/* Tết, Noel: điện thoại giữ họa tiết góc nhỏ, máy tính dùng bản lớn */}
+      {svg(Big ? 'left-0 md:hidden' : 'left-0')}
+      {svg(Big ? 'right-0 -scale-x-100 md:hidden' : 'right-0 -scale-x-100')}
+      {Big && <Big />}
     </div>
   )
 }

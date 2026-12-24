@@ -1,6 +1,6 @@
 // Hiệu ứng giao diện theo dịp lễ (Tết, Noel, 2/9, Trung thu…) cho trang khách.
-// Tự bật theo ngày; Admin → Cài đặt → "Thông báo & mở bán" có thể tắt, ép một dịp, đổi ngày, đổi lời chúc.
-// Lưu trong settings.season = { mode: 'auto' | 'off' | <id dịp>, fx: { bg, accent, corner, lights, sky, fall, greet, count, deco, lixi, scene, couplet, drum }, lixi: 'mã lì xì', off: [id tắt], dates: { id: { from: 'MM-DD', to: 'MM-DD' } }, greet: { id: 'lời chúc' } }
+// Tự bật theo ngày; Admin → Cài đặt → "Giao diện" có thể tắt, ép một dịp, đổi ngày, đổi lời chúc.
+// Lưu trong settings.season = { mode: 'auto' | 'off' | <id dịp>, fx: { bg, accent, corner, lights, sky, fall, greet, count, deco, lixi, scene, couplet, drum }, lixi: 'mã trong bao lì xì (Tết)', gift: 'mã trong hộp quà (Noel)', off: [id tắt], dates: { id: { from: 'MM-DD', to: 'MM-DD' } }, greet: { id: 'lời chúc' } }
 import { useEffect, useState } from 'react'
 import { useStore } from './store.js'
 
@@ -24,7 +24,7 @@ export const SEASONS = [
   { id: 'halloween', name: 'Halloween 31/10', from: '10-25', to: '10-31', day: '10-31', dayName: 'Halloween', tag: 'Halloween', lights: ['#f97316', '#a855f7', '#84cc16'], greet: 'Happy Halloween – quà tặng ma mị cho mùa lễ hội', fall: ['🎃', '🦇', '👻'], deco: '🎃' },
   { id: 'noel', name: 'Giáng sinh & năm mới', from: '12-15', to: '01-01', day: '12-25', dayName: 'Giáng sinh', tag: 'Quà Noel', lights: ['#ef4444', '#22c55e', '#facc15', '#38bdf8'], greet: 'Giáng sinh an lành & năm mới hạnh phúc', fall: ['❄️', '❄️', '⛄'], deco: '🎄' },
 ]
-export const FX = [['bg', 'Đổi màu nền theo dịp'], ['accent', 'Đổi màu điểm nhấn + nhãn quà'], ['corner', 'Họa tiết góc (có chuyển động nhẹ)'], ['lights', 'Dây đèn nháy dưới đầu trang'], ['sky', 'Pháo hoa / ánh sáng nền đầu trang'], ['fall', 'Vật rơi nhẹ trên màn hình'], ['greet', 'Lời chúc đầu trang chủ'], ['count', 'Đếm ngược tới ngày lễ'], ['deco', 'Trang trí cạnh logo'], ['lixi', 'Bao lì xì may mắn (Tết)'], ['scene', 'Hoạt cảnh giao thừa (Tết, máy tính)'], ['couplet', 'Câu đối 2 bên màn hình rộng (Tết)'], ['drum', 'Trống đồng + mây đầu trang chủ (Tết)']]
+export const FX = [['bg', 'Đổi màu nền theo dịp'], ['accent', 'Đổi màu điểm nhấn + nhãn quà'], ['corner', 'Họa tiết góc (có chuyển động nhẹ)'], ['lights', 'Dây đèn nháy dưới đầu trang'], ['sky', 'Pháo hoa / ánh sáng nền đầu trang'], ['fall', 'Vật rơi nhẹ trên màn hình'], ['greet', 'Lời chúc đầu trang chủ'], ['count', 'Đếm ngược tới ngày lễ'], ['deco', 'Trang trí cạnh logo'], ['lixi', 'Nút quà may mắn: bao lì xì (Tết) / hộp quà (Noel)', 1], ['scene', 'Hoạt cảnh góc màn hình (máy tính màn rộng)', 1], ['couplet', 'Treo 2 bên màn hình rộng: câu đối (Tết) / tất Noel', 1], ['drum', 'Hình lớn mờ sau đầu trang chủ: trống đồng (Tết) / bông tuyết (Noel)', 1]] // phần tử thứ 3 = 1: chỉ có ở Tết và Noel
 
 const pad = (n) => String(n).padStart(2, '0')
 const md = (d) => `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`

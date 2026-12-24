@@ -18,7 +18,7 @@ import { formatVND } from '../../data/products.js'
 import { PRINT_NOTE_DEFAULT } from '../../lib/product.js'
 import SeasonSettings from './SeasonSettings.jsx'
 
-const TABS = [['shop', 'Cửa hàng'], ['pay', 'Thanh toán & giao hàng'], ['price', 'Giá in'], ['notice', 'Thông báo & mở bán'], ['rules', 'Quy tắc & cảnh báo'], ['msg', 'Tin nhắn mẫu'], ['account', 'Tài khoản & dữ liệu']]
+const TABS = [['shop', 'Cửa hàng'], ['pay', 'Thanh toán & giao hàng'], ['price', 'Giá in'], ['look', 'Giao diện'], ['notice', 'Thông báo & mở bán'], ['rules', 'Quy tắc & cảnh báo'], ['msg', 'Tin nhắn mẫu'], ['account', 'Tài khoản & dữ liệu']]
 
 // Khóa lồng nhau viết dạng "nhóm|khóa" (vì tên khóa con có thể chứa dấu chấm, vd layerMult|0.12)
 const getK = (o, k) => { const [a, b] = k.split('|'); return b === undefined ? o[a] : o[a]?.[b] }
@@ -55,8 +55,8 @@ export default function AdminSettings() {
     if (f.depositHours !== '' && f.depositHours != null && !(+f.depositHours >= 1 && +f.depositHours <= 720)) add('pay', 'Hạn chuyển cọc phải từ 1 đến 720 giờ')
     for (const z of f.shipZones || []) { if (!z.name.trim()) add('pay', 'Có khu vực giao hàng chưa đặt tên'); if (!(Number(z.fee) >= 0)) add('pay', `Phí khu vực "${z.name}" không hợp lệ`) }
     for (const [g, o] of [['materialMult', f.materialMult || {}], ['layerMult', f.layerMult || {}]]) for (const [k, v] of Object.entries(o)) if (!(Number(v) > 0 && Number(v) <= 10)) add('price', `Hệ số ${g === 'layerMult' ? 'layer ' + k : k} phải trong khoảng 0–10`)
-    if (f.announceLink && !(f.announceLink.startsWith('/') || isUrl(f.announceLink))) add('notice', 'Link thông báo phải bắt đầu bằng https:// hoặc /')
-    if (f.announceOn && !f.announceText?.trim()) add('notice', 'Đã bật thanh thông báo nhưng chưa nhập nội dung')
+    if (f.announceLink && !(f.announceLink.startsWith('/') || isUrl(f.announceLink))) add('look', 'Link thông báo phải bắt đầu bằng https:// hoặc /')
+    if (f.announceOn && !f.announceText?.trim()) add('look', 'Đã bật thanh thông báo nhưng chưa nhập nội dung')
     for (const [id, d] of Object.entries(f.season?.dates || {})) if (!!d.from !== !!d.to) add('notice', `Dịp lễ "${id}": cần nhập đủ cả ngày bắt đầu và ngày kết thúc`)
     for (const [k, l] of [['bankHours', 'Nhắc chuyển khoản'], ['shippingDays', 'Đơn đang giao quá'], ['lapsedDays', 'Khách lâu chưa mua'], ['lowStock', 'Sản phẩm sắp hết']]) { const v = f.rules?.[k]; if (v != null && v !== '' && !(Number.isInteger(+v) && +v >= 1 && +v <= 3650)) add('rules', `"${l}" phải là số nguyên từ 1 đến 3650`) }
     return e
@@ -119,10 +119,6 @@ export default function AdminSettings() {
             <p className="text-xs text-zinc-500">Có sẵn: {SHIPPING_PROVIDERS.filter((p) => p.id).map((p) => p.id).join(', ')}.{parseList(f.extraCarriers).length > 0 && <span className="text-emerald-400"> Đang thêm: {parseList(f.extraCarriers).length} đơn vị.</span>}</p>
           </Group>
           <Group title="Phiếu giao hàng in ra" hint="Dòng chữ này in ở cuối mỗi phiếu giao hàng (ví dụ lời cảm ơn, chính sách đổi trả ngắn gọn)."><Field label="Lời nhắn cuối phiếu"><textarea rows={2} maxLength={200} value={f.slipFooter || ''} onChange={(e) => set('slipFooter', e.target.value)} className={inp} placeholder="Cảm ơn bạn đã ủng hộ LayerLab 3D! Đổi trả trong 7 ngày nếu lỗi do nhà sản xuất." /></Field></Group>
-          <Group title="Lưu ý hàng in 3D (trang sản phẩm)" hint="Khung nhỏ cạnh mô tả sản phẩm. Mỗi dòng là 1 ý. Để trống = dùng nội dung mẫu.">
-            <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={!f.printNoteOff} onChange={(e) => set('printNoteOff', !e.target.checked)} className="accent-orange-500" />Hiện khung lưu ý ở trang sản phẩm</label>
-            {!f.printNoteOff && <Field label="Nội dung (mỗi dòng 1 ý, tối đa 8 dòng)"><textarea rows={4} maxLength={800} value={f.printNote || ''} onChange={(e) => set('printNote', e.target.value)} placeholder={PRINT_NOTE_DEFAULT} className={inp} /></Field>}
-          </Group>
         </div>)}
 
       {tab === 'pay' && (
@@ -165,14 +161,9 @@ export default function AdminSettings() {
           <p className="text-sm text-zinc-500 xl:col-span-2">Giá vốn và thông số máy/điện của xưởng nằm ở <Link to="/admin/costing" className="text-accent">Giá vốn & sao lưu</Link>.</p>
         </div>)}
 
-      {tab === 'notice' && (
+      {tab === 'look' && (
         <div className="grid items-start gap-5 xl:grid-cols-2">
-          <div className="xl:col-span-2"><TelegramBox /></div>
-          <Group title="Tạm ngưng nhận đơn" hint="Khi bật: thanh đỏ hiện trên mọi trang, nút Đặt hàng bị khóa. Khách vẫn xem web và thêm vào giỏ được. Lưu ý: đây là khóa trên giao diện web, chưa chặn ở phía server.">
-            <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={!!f.shopClosed} onChange={(e) => set('shopClosed', e.target.checked)} className="accent-orange-500" />Tạm ngưng nhận đơn mới</label>
-            <Field label="Lời nhắn cho khách"><input value={f.closedMessage || ''} maxLength={200} onChange={(e) => set('closedMessage', e.target.value)} placeholder="Xưởng nghỉ Tết, tạm ngưng nhận đơn mới." className={inp} /></Field>
-            <Field label="Dự kiến mở lại"><input type="date" value={f.reopenDate || ''} onChange={(e) => set('reopenDate', e.target.value)} className={inp} /></Field>
-          </Group>
+          <p className="text-sm text-zinc-400 xl:col-span-2">Mọi thứ thay đổi cách trang khách hiển thị: thanh thông báo, khung lưu ý ở trang sản phẩm, hiệu ứng dịp lễ (Tết, Noel…). Khách tự chọn giao diện sáng / tối bằng nút mặt trời ở đầu trang. Nhớ bấm “Lưu cài đặt”.</p>
           <Group title="Thanh thông báo / khuyến mãi đầu trang">
             <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={!!f.announceOn} onChange={(e) => set('announceOn', e.target.checked)} className="accent-orange-500" />Hiện thanh thông báo</label>
             <Field label="Nội dung"><input value={f.announceText || ''} maxLength={160} onChange={(e) => set('announceText', e.target.value)} placeholder="Giảm 10% cho đơn in từ 200k đến hết 30/10" className={inp} /></Field>
@@ -183,7 +174,21 @@ export default function AdminSettings() {
             </div>
             {f.announceText && <div className={`rounded-lg px-4 py-2 text-center text-sm font-medium ${{ info: 'bg-sky-600 text-paper', promo: 'bg-accent text-onaccent', warn: 'bg-red-600 text-paper' }[f.announceTone || 'info']}`}>{f.announceText}{f.announceLink && <span className="ml-2 underline">Xem ngay →</span>}</div>}
           </Group>
+          <Group title="Lưu ý hàng in 3D (trang sản phẩm)" hint="Khung nhỏ cạnh mô tả sản phẩm. Mỗi dòng là 1 ý. Để trống = dùng nội dung mẫu.">
+            <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={!f.printNoteOff} onChange={(e) => set('printNoteOff', !e.target.checked)} className="accent-orange-500" />Hiện khung lưu ý ở trang sản phẩm</label>
+            {!f.printNoteOff && <Field label="Nội dung (mỗi dòng 1 ý, tối đa 8 dòng)"><textarea rows={4} maxLength={800} value={f.printNote || ''} onChange={(e) => set('printNote', e.target.value)} placeholder={PRINT_NOTE_DEFAULT} className={inp} /></Field>}
+          </Group>
           <div className="xl:col-span-2"><SeasonSettings value={f.season || {}} onChange={(v) => set('season', v)} /></div>
+        </div>)}
+
+      {tab === 'notice' && (
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <div className="xl:col-span-2"><TelegramBox /></div>
+          <Group title="Tạm ngưng nhận đơn" hint="Khi bật: thanh đỏ hiện trên mọi trang, nút Đặt hàng bị khóa. Khách vẫn xem web và thêm vào giỏ được. Lưu ý: đây là khóa trên giao diện web, chưa chặn ở phía server.">
+            <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={!!f.shopClosed} onChange={(e) => set('shopClosed', e.target.checked)} className="accent-orange-500" />Tạm ngưng nhận đơn mới</label>
+            <Field label="Lời nhắn cho khách"><input value={f.closedMessage || ''} maxLength={200} onChange={(e) => set('closedMessage', e.target.value)} placeholder="Xưởng nghỉ Tết, tạm ngưng nhận đơn mới." className={inp} /></Field>
+            <Field label="Dự kiến mở lại"><input type="date" value={f.reopenDate || ''} onChange={(e) => set('reopenDate', e.target.value)} className={inp} /></Field>
+          </Group>
         </div>)}
 
       {tab === 'rules' && (

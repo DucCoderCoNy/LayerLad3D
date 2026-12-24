@@ -6,7 +6,7 @@ import { hasManyPrices, imagesOf, minPrice } from '../../lib/product.js'
 import { productPath } from '../../lib/seo.js'
 import { Thumb } from '../ui.jsx'
 import { countdown, useSeason } from '../../lib/season.js'
-import { HeroSky, TetHeroArt } from '../FestivalDecoration.jsx'
+import { HeroSky, HeroArt } from '../FestivalDecoration.jsx'
 import { Flag } from '../SeasonFx.jsx'
 
 /** Phần đầu trang chủ: lời giới thiệu ngắn + lưới ảnh sản phẩm thật (ưu tiên sản phẩm nổi bật có ảnh) */
@@ -25,7 +25,7 @@ export default function Hero() {
   ].filter(Boolean)
   return (
     <section className="relative overflow-hidden border-b border-white/10">
-      <HeroSky /><TetHeroArt />
+      <HeroSky /><HeroArt />
       <div className="layers absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
       <div className="absolute -left-40 top-0 h-96 w-96 rounded-full bg-accent/15 blur-3xl" />
       <div className="relative mx-auto grid max-w-site items-center gap-12 px-5 py-14 md:grid-cols-2 md:py-24 lg:gap-16">

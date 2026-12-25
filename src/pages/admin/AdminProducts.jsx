@@ -7,6 +7,7 @@ import { RULE_DEFAULTS } from '../../lib/rules.js'
 import { shownSold, soldMinOf } from '../../lib/sold.js'
 import ProductImport, { HEADERS } from './ProductImport.jsx'
 import ProductEditor, { Switch } from './ProductEditor.jsx'
+import RestockPanel, { useRestockWaiting } from './RestockPanel.jsx'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
 import { downloadCSV } from '../../lib/export.js'
 import { Thumb, btn, btn2, inp } from '../../components/ui.jsx'
@@ -17,6 +18,7 @@ const imgsOf = (p) => (p.images?.length ? p.images : p.image ? [p.image] : [])
 
 /** Sản phẩm: thẻ số liệu (bấm để lọc), lọc + sắp xếp, xem bảng / lưới, sửa nhanh giá – tồn kho – trạng thái, chọn nhiều để làm hàng loạt */
 export default function AdminProducts() {
+  const rsWait = useRestockWaiting(), [rsOpen, setRsOpen] = useState(false)
   const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors'), [st] = useStore('settings')
   const low = +st.rules?.lowStock || RULE_DEFAULTS.lowStock
   const [imp, setImp] = useState(false), [edit, setEdit] = useState(undefined), [q, setQ] = useState(''), [page, setPage] = useState(1)
@@ -92,9 +94,11 @@ export default function AdminProducts() {
 
   return (
     <div className="space-y-5 pb-20">
+      {rsOpen && <RestockPanel onClose={() => setRsOpen(false)} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="font-display text-3xl font-bold text-white">Sản phẩm</h1><p className="text-sm text-zinc-500">{products.length} sản phẩm · bấm thẳng vào ô giá / tồn kho để sửa nhanh</p></div>
         <div className="flex flex-wrap gap-2">
+          <button onClick={() => setRsOpen(true)} className={`${btn2} relative`}>Khách chờ hàng{rsWait > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-bold text-onaccent">{rsWait}</span>}</button>
           <button onClick={() => setImp(true)} className={btn2}>Nhập CSV</button>
           <button onClick={exportCSV} className={btn2}>Xuất CSV</button>
           <button onClick={() => setEdit(null)} className={`${btn} flex items-center gap-1.5`}><Plus size={16} />Thêm sản phẩm</button>

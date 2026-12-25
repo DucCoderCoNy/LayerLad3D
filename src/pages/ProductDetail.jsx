@@ -5,7 +5,8 @@ import { Check, ChevronLeft, ChevronRight, Expand, Gift, Info, MessageCircle, Mi
 import { formatVND } from '../data/products.js'
 import { useLoaded, useStore } from '../lib/store.js'
 import { findBySlug, useTitle } from '../lib/seo.js'
-import { colorsOf, imagesOf, needsChoice, noteFieldsOf, priceRange, printNotesOf, variantsOf } from '../lib/product.js'
+import { colorsOf, imagesOf, needsChoice, noteFieldsOf, priceRange, printNotesOf, tierNext, tierPct, tierPrice, tiersOf, variantsOf } from '../lib/product.js'
+import RestockBox from '../components/RestockBox.jsx'
 import { shownSold, soldText } from '../lib/sold.js'
 import { copyText } from '../lib/clipboard.js'
 import { SITE } from '../data/site.js'
@@ -25,7 +26,7 @@ const chip = (on, off) => `rounded-xl border px-4 py-2 text-sm transition ${off 
 export default function ProductDetail() {
   const { id } = useParams(), nav = useNavigate()
   const [products] = useStore('products'), [allColors] = useStore('colors'), [cats] = useStore('categories'), [st] = useStore('settings')
-  const { addItem, setOpen, total: cartTotal } = useCart()
+  const { addItem, setOpen, total: cartTotal, items: cartItems } = useCart()
   const loaded = useLoaded()
   const p = findBySlug(products.filter((x) => x.active), id)
   const colors = useMemo(() => (p ? colorsOf(p, allColors) : []), [p, allColors])
@@ -72,7 +73,9 @@ export default function ProductDetail() {
     if (buy) { setOpen(false); nav('/checkout') }
   }
   const price = v ? +v.price : vs.length ? Math.min(...vs.map((x) => +x.price || 0)) : p.price
-  const sub = price * qty + addons.filter((x) => adds.includes(x.id)).reduce((t, x) => t + x.price, 0), left = st.freeShipOver ? st.freeShipOver - cartTotal - sub : 0
+  // Giảm giá mua nhiều: tính cả số đã có trong giỏ (cùng sản phẩm, mọi màu / phân loại)
+  const tiers = tiersOf(p), inCart = cartItems.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0), tp = tierPct(p, qty + inCart), tn = tierNext(p, qty + inCart)
+  const sub = tierPrice(price, tp) * qty + addons.filter((x) => adds.includes(x.id)).reduce((t, x) => t + x.price, 0), left = st.freeShipOver ? st.freeShipOver - cartTotal - sub : 0
   const zones = (st.shipZones || []).filter((z) => +z.fee >= 0), shipFrom = zones.length ? Math.min(...zones.map((z) => +z.fee)) : +st.shipFee || 0
   const sold = shownSold(p, st), zalo = st.zalo || SITE.zalo
   const ask = () => { copyText(`Mình muốn hỏi về sản phẩm: ${p.name}\n${location.href}`); setAsked(true); setTimeout(() => setAsked(false), 4000) }
@@ -138,6 +141,12 @@ export default function ProductDetail() {
                 {x.auto ? <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">Tự động áp dụng</span>
                   : <button type="button" onClick={() => copy(c)} title="Sao chép mã – tự điền khi thanh toán" className="shrink-0 rounded-md border border-accent px-2 py-0.5 text-xs font-bold tracking-wider text-accent hover:bg-accent/10">{copied === c ? 'Đã sao chép ✓' : `Mã ${c}`}</button>}
               </li>) })}</ul>)}
+          {tiers.length > 0 && (
+            <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+              <p className="mb-2 text-sm font-medium text-white">Mua nhiều giảm thêm <span className="font-normal text-zinc-500">(tính chung mọi màu / phân loại)</span></p>
+              <div className="flex flex-wrap gap-2">{tiers.map((t) => <button key={t.min} type="button" disabled={out} onClick={() => setQty(Math.max(1, Math.min(Math.max(1, stock), t.min - inCart)))}
+                className={`rounded-lg border px-3 py-1.5 text-sm transition ${tp === t.pct ? 'border-emerald-400 bg-emerald-500/15 font-semibold text-emerald-300' : 'border-white/15 text-zinc-300 hover:border-emerald-400/60'}`}>Từ {t.min} cái <b className="text-emerald-400">−{t.pct}%</b></button>)}</div>
+            </div>)}
           {p.desc && <p className="mt-4 whitespace-pre-line leading-relaxed text-zinc-400">{p.desc}</p>}
 
           <div className="mt-6 space-y-5 border-t border-white/10 pt-6">
@@ -192,7 +201,8 @@ export default function ProductDetail() {
               </fieldset>)}
             {!out && (v || !vs.length) && (
               <div className="rounded-xl bg-white/[.04] px-4 py-3 text-sm">
-                <p className="flex flex-wrap items-baseline justify-between gap-2 text-zinc-400"><span>Tạm tính{qty > 1 && ` (${qty} × ${formatVND(price)})`}{adds.length > 0 && ` + ${adds.length} món kèm`}</span><b className="font-display text-lg text-white">{formatVND(sub)}</b></p>
+                <p className="flex flex-wrap items-baseline justify-between gap-2 text-zinc-400"><span>Tạm tính{qty > 1 && ` (${qty} × ${formatVND(tierPrice(price, tp))})`}{tp > 0 && <b className="ml-1 text-emerald-400">−{tp}%</b>}{adds.length > 0 && ` + ${adds.length} món kèm`}</span><b className="font-display text-lg text-white">{formatVND(sub)}</b></p>
+                {tn && <p className="mt-1 text-xs text-emerald-400">Mua thêm {tn.need} cái để được giảm {tn.pct}%{inCart > 0 && ` (đã tính ${inCart} cái trong giỏ)`}</p>}
                 {st.freeShipOver > 0 && <p className={`mt-1 text-xs ${left > 0 ? 'text-zinc-500' : 'text-emerald-400'}`}>{left > 0 ? <>Mua thêm <b className="text-zinc-300">{formatVND(left)}</b> để được miễn phí ship{cartTotal > 0 && ' (đã tính cả giỏ hàng)'}</> : <><Check size={13} className="mr-1 inline" />Đơn này được miễn phí ship</>}</p>}
               </div>)}
           </div>
@@ -203,6 +213,7 @@ export default function ProductDetail() {
             <button disabled={out} onClick={() => add(true)} className="rounded-xl bg-accent px-5 py-3.5 font-semibold text-onaccent transition hover:bg-accent-soft disabled:opacity-40">Mua ngay</button>
           </div>
 
+          {out && <RestockBox p={p} />}
           <a href={zalo} target="_blank" rel="noreferrer" onClick={ask} className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-medium text-zinc-200 transition hover:border-white/40 hover:text-white">
             <MessageCircle size={17} className="text-[#0068ff]" />{asked ? 'Đã sao chép link sản phẩm – dán vào Zalo để hỏi shop' : 'Hỏi shop về sản phẩm này (Zalo)'}
           </a>

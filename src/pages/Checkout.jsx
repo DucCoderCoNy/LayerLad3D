@@ -20,6 +20,7 @@ import DepositBox from '../components/DepositBox.jsx'
 import { noteText } from '../lib/product.js'
 import PromoBox from '../components/PromoBox.jsx'
 import { forgetCode } from '../lib/promo.js'
+import { normRef, savedRef, useLoyalty } from '../lib/loyalty.js'
 import { autoBankOn, useLivePay } from '../lib/sepay.js'
 
 /** Phí ship: miễn phí khi đơn đạt ngưỡng trong Cài đặt */
@@ -67,7 +68,13 @@ export default function Checkout() {
   const isNew = !!user && f.address.trim().length >= 8 && !hasAddr(book, f.address) && book.length < MAX_ADDR
   const zone = f.zone || st.shipZones?.[0]?.id || '', ship = shipOf(st, total, zone)
   const [promo, setPromo] = useState({ res: { disc: null, ship: null }, codes: [] }) // mã khuyến mãi (máy chủ tính lại khi đặt)
-  const pd = promo.res.disc, ps = promo.res.ship, off = Math.min((pd?.off || 0) + (ps?.off || 0), total + ship), grand = total + ship - off
+  const pd = promo.res.disc, ps = promo.res.ship, off0 = Math.min((pd?.off || 0) + (ps?.off || 0), total + ship)
+  // Mã giới thiệu (đơn đầu tiên) + dùng điểm thưởng – tính sau mã khuyến mãi, máy chủ tính lại khi đặt (migration 017)
+  const [refC, setRefC] = useState(savedRef), [usePts, setUsePts] = useState(false), L = useLoyalty(user, refC, f.phone)
+  const refOff = L.refOn && L.ref?.ok ? Math.min(L.refOff, total + ship - off0) : 0
+  const ptsMax = user && L.ptOn && L.ptVal > 0 ? Math.max(0, Math.min(L.points || 0, Math.floor(((total + ship - off0 - refOff) * L.ptMax) / 100 / L.ptVal))) : 0
+  const ptsUse = usePts ? ptsMax : 0, ptsOff = ptsUse * L.ptVal, off = off0 + refOff + ptsOff, grand = total + ship - off
+  const earn = L.ptOn ? Math.floor(Math.max(0, grand - ship) / L.ptPer) : 0
   const dep = f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, grand) : 0 // đơn COD phải cọc trước, tính trên số tiền sau giảm (máy chủ tính lại)
   useEffect(() => { if (items.length) track('checkout') }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.classList.add('checkout-bar'); return () => document.documentElement.classList.remove('checkout-bar') }, [])
@@ -89,12 +96,12 @@ export default function Checkout() {
     const id = 'DH' + Date.now().toString(36).toUpperCase().slice(-5) + Math.random().toString(36).slice(2, 5).toUpperCase()
     setBusy(true); setErr('')
     const customer = { ...f, name: f.name.trim(), phone: f.phone.replace(/[\s.]/g, ''), address: f.address.trim(), zone }
-    placeOrder({ id, userId: user?.id || null, customer, items: items.map(({ image, ...i }) => i), subtotal: total, ship, discount: off, promoCodes: promo.codes, total: grand, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
+    placeOrder({ id, userId: user?.id || null, customer, items: items.map(({ image, ...i }) => i), subtotal: total, ship, discount: off, promoCodes: promo.codes, refCode: refOff > 0 ? normRef(refC) : '', pointsUse: ptsUse, total: grand, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
       .then(async () => {
         // Lưu địa chỉ mới vào sổ (lỗi cũng không chặn đơn đã đặt)
         if (isNew && keep) await saveProfile({ addresses: upsertAddr(book, { label: book.length ? 'Khác' : 'Nhà riêng', name: customer.name, phone: customer.phone, address: customer.address, zone, def: !book.length }) }).catch(() => {})
         if (!user) saveAddr(remember ? { name: customer.name, phone: customer.phone, address: customer.address, zone } : {})
-        track('order'); forgetCode(); clear(); nav('/order/' + id)
+        track('order'); forgetCode(); if (refOff > 0) localStorage.removeItem('ll3d:ref'); clear(); nav('/order/' + id)
       })
       .catch((x) => { setErr(x.message); setBusy(false) })
   }
@@ -144,7 +151,18 @@ export default function Checkout() {
           </div>
           {dep > 0 && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">Đơn thanh toán khi nhận hàng cần <b>đặt cọc {depPct(st)}% = {formatVND(dep)}</b> qua chuyển khoản (có mã QR sau khi đặt). Shop nhận cọc thì mới bắt đầu làm đơn; phần còn lại {formatVND(grand - dep)} trả khi nhận hàng. Sau {depHours(st)} giờ chưa cọc, đơn tự hủy.</p>}
         </Sec>
-        <Sec n="4" title="Mã giảm giá"><PromoBox items={items} ship={ship} phone={f.phone} onChange={setPromo} /></Sec>
+        <Sec n="4" title="Mã giảm giá"><PromoBox items={items} ship={ship} phone={f.phone} onChange={setPromo} />
+          {L.refOn && L.refOff > 0 && (
+            <Field label={`Mã giới thiệu của bạn bè (đơn đầu tiên giảm ${formatVND(L.refOff)})`}>
+              <input value={refC} onChange={(e) => setRefC(e.target.value.toUpperCase())} maxLength={12} placeholder="Vd: LL1A2B3C" className={`${inp} uppercase sm:max-w-xs`} />
+              {normRef(refC) && L.ref && <p className={`mt-1 text-xs ${L.ref.ok ? 'text-emerald-400' : 'text-red-400'}`}>{L.ref.ok ? `Áp dụng được: −${formatVND(refOff)}` : L.ref.msg}</p>}
+            </Field>)}
+          {user && L.ptOn && (L.points > 0 ? (
+            <label className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm ${usePts ? 'border-accent bg-accent/10' : 'border-white/10'}`}>
+              <input type="checkbox" checked={usePts && ptsMax > 0} disabled={!ptsMax} onChange={(e) => setUsePts(e.target.checked)} className="h-4 w-4 accent-orange-500" />
+              <span>Bạn có <b className="text-white">{L.points} điểm</b>{ptsMax > 0 ? <> – dùng <b className="text-white">{ptsMax} điểm</b> giảm <b className="text-emerald-400">{formatVND(ptsMax * L.ptVal)}</b></> : ' – đơn này chưa dùng được điểm'}<small className="block text-xs text-zinc-500">1 điểm = {formatVND(L.ptVal)}, trả tối đa {L.ptMax}% giá trị đơn</small></span>
+            </label>) : <p className="text-xs text-zinc-500">Mua {formatVND(L.ptPer)} được 1 điểm (1 điểm = {formatVND(L.ptVal)}) – cộng khi đơn giao xong.</p>)}
+        </Sec>
       </div>
       <aside id="tom-tat-don" className="h-fit scroll-mt-20 rounded-2xl border border-white/10 bg-ink-800 p-6 md:sticky md:top-24 md:col-span-2">
         <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold text-white">Đơn hàng ({items.reduce((s, i) => s + i.qty, 0)} sản phẩm)</h2><Link to="/gio-hang" className="text-sm text-accent hover:underline">Sửa giỏ hàng</Link></div>
@@ -158,8 +176,11 @@ export default function Checkout() {
           <div className="flex justify-between text-zinc-400"><span>Phí giao hàng</span><span>{ship ? formatVND(ship) : 'Miễn phí'}</span></div>
           {pd && <div className="flex justify-between text-emerald-400"><span>{pd.auto ? pd.name : `Mã ${pd.code}`}</span><span>−{formatVND(pd.off)}</span></div>}
           {ps && <div className="flex justify-between text-emerald-400"><span>{ps.auto ? ps.name : `Mã ${ps.code}`} (phí ship)</span><span>−{formatVND(ps.off)}</span></div>}
+          {refOff > 0 && <div className="flex justify-between text-emerald-400"><span>Mã giới thiệu {normRef(refC)}</span><span>−{formatVND(refOff)}</span></div>}
+          {ptsOff > 0 && <div className="flex justify-between text-emerald-400"><span>Dùng {ptsUse} điểm</span><span>−{formatVND(ptsOff)}</span></div>}
           <div className="flex justify-between pt-2 text-lg font-bold text-white"><span>Tổng</span><span className="text-accent">{off > 0 && <s className="mr-2 text-sm font-normal text-zinc-500">{formatVND(total + ship)}</s>}{formatVND(grand)}</span></div>
           {off > 0 && <p className="text-right text-xs text-emerald-400">Bạn tiết kiệm {formatVND(off)}</p>}
+          {earn > 0 && <p className="text-right text-xs text-zinc-400">{user ? <>Nhận <b className="text-accent">+{earn} điểm</b> khi đơn giao xong</> : <><Link to="/login" className="text-accent hover:underline">Đăng nhập</Link> để tích +{earn} điểm cho đơn này</>}</p>}
           {dep > 0 && <><div className="flex justify-between pt-1 text-amber-300"><span>Cọc trước ({depPct(st)}%)</span><b>{formatVND(dep)}</b></div><div className="flex justify-between text-zinc-400"><span>Trả khi nhận hàng</span><span>{formatVND(grand - dep)}</span></div></>}
         </div>
         {err && <p className="mt-3 text-sm text-red-400" role="alert">{err}</p>}

@@ -43,3 +43,25 @@ export function matchProduct(p, q, cats = []) {
 export const matchScore = (p, q) => { const n = fold(p.name), k = fold(q).trim(); return n.startsWith(k) ? 3 : n.includes(k) ? 2 : 1 }
 /** Mốc lọc giá ở Cửa hàng */
 export const PRICE_RANGES = [['lt50', 'Dưới 50k', 0, 49999], ['50-100', '50k – 100k', 50000, 100000], ['gt100', 'Trên 100k', 100001, Infinity]]
+/** Giảm giá khi mua nhiều: p.tiers = [{ min, pct }] (tối đa 3 mức, min ≥ 2, pct 1–90) – giống trigger orders_00tier (017) */
+export const MAX_TIERS = 3
+export const tiersOf = (p) => (Array.isArray(p?.tiers) ? p.tiers.slice(0, MAX_TIERS).map((t) => ({ min: Math.floor(+t?.min || 0), pct: Math.min(90, +t?.pct || 0) })).filter((t) => t.min >= 2 && t.pct > 0).sort((a, b) => a.min - b.min) : [])
+export const tierPct = (p, qty) => tiersOf(p).reduce((m, t) => (qty >= t.min ? Math.max(m, t.pct) : m), 0)
+export const tierPrice = (base, pct) => (pct > 0 ? Math.round((base * (100 - pct)) / 100) : base)
+/** Mức giảm kế tiếp: { need: còn thiếu mấy cái, pct } hoặc null */
+export const tierNext = (p, qty) => { const t = tiersOf(p).find((x) => x.min > qty && x.pct > tierPct(p, qty)); return t ? { need: t.min - qty, pct: t.pct } : null }
+/** Giá giỏ hàng sau giảm mua nhiều: số lượng gộp mọi màu / phân loại của cùng sản phẩm; giữ giá gốc ở `base` */
+export function withTiers(items, products) {
+  const tot = {}
+  items.forEach((i) => { tot[i.id] = (tot[i.id] || 0) + i.qty })
+  return items.map((i) => {
+    const { base, tierPct: _t, ...raw } = i, pct = tierPct(products.find((p) => p.id === i.id), tot[i.id]) // eslint-disable-line no-unused-vars
+    if (base > 0) raw.price = base // món đã tính giảm rồi → tính lại từ giá gốc, không giảm chồng
+    return pct > 0 ? { ...raw, price: tierPrice(raw.price, pct), base: raw.price, tierPct: pct } : raw
+  })
+}
+if (import.meta.env?.DEV) {
+  const ps = [{ id: 'a', tiers: [{ min: 3, pct: 10 }, { min: 5, pct: 15 }, { min: 1, pct: 50 }] }]
+  const r = withTiers([{ id: 'a', qty: 2, price: 10000 }, { id: 'a', qty: 1, price: 20000 }, { id: 'b', qty: 9, price: 5 }], ps)
+  console.assert(withTiers(r, ps)[1].price === 18000 && r[0].price === 9000 && r[1].price === 18000 && r[1].base === 20000 && r[2].price === 5 && !r[2].base && tierPct(ps[0], 6) === 15 && tierPct(ps[0], 2) === 0, 'withTiers sai')
+}

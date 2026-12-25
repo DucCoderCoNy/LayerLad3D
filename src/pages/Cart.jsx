@@ -11,7 +11,7 @@ import { Thumb, btn } from '../components/ui.jsx'
 import RecentlyViewed from '../components/RecentlyViewed.jsx'
 import PromoNudge from '../components/PromoNudge.jsx'
 import CheckoutSteps from '../components/CheckoutSteps.jsx'
-import { colorsOf, imagesOf, needsChoice, noteText } from '../lib/product.js'
+import { colorsOf, imagesOf, needsChoice, noteText, tierNext } from '../lib/product.js'
 
 /** Trang giỏ hàng đầy đủ (ngoài ngăn kéo giỏ nhanh) */
 export default function Cart() {
@@ -54,7 +54,8 @@ export default function Cart() {
                     <p className="shrink-0 font-semibold text-white">{formatVND(i.price * i.qty)}</p>
                   </div>
                   {i.color && <p className="text-sm text-zinc-500">Màu: {i.color}</p>}{noteText(i) && <p className="text-sm text-accent">✎ {noteText(i)}</p>}
-                  <p className="mt-0.5 text-sm text-zinc-400">{formatVND(i.price)}{i.qty > 1 && ' / cái'}</p>
+                  <p className="mt-0.5 text-sm text-zinc-400">{i.base && <s className="mr-1.5 text-zinc-600">{formatVND(i.base)}</s>}{formatVND(i.price)}{i.qty > 1 && ' / cái'}{i.base && <span className="ml-1.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs font-semibold text-emerald-400">−{i.tierPct}% mua nhiều</span>}</p>
+                  {p && (() => { const n = tierNext(p, items.filter((x) => x.id === i.id).reduce((t, x) => t + x.qty, 0)); return n && !off && <p className="mt-0.5 text-xs text-accent">Mua thêm {n.need} cái để được giảm {n.pct}%</p> })()}
                   {off ? <p className="mt-2 flex items-center gap-1.5 text-sm text-red-300"><AlertTriangle size={15} />{l.gone ? 'Sản phẩm đã ngừng bán' : 'Sản phẩm đã hết hàng'} – vui lòng xóa khỏi giỏ</p>
                     : max <= 5 && <p className="mt-1 text-xs text-amber-300">Chỉ còn {max} sản phẩm</p>}
                   <div className="mt-2 flex items-center gap-2">

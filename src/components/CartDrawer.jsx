@@ -63,7 +63,7 @@ export default function CartDrawer() {
                       <button onClick={() => removeItem(i.key)} aria-label={`Xóa ${i.name}`} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-zinc-500 hover:bg-red-500/10 hover:text-red-400"><Trash2 size={16} /></button>
                     </div>
                   </div>
-                  <p className="shrink-0 text-sm font-semibold text-accent">{formatVND(i.price * i.qty)}</p>
+                  <p className="shrink-0 text-right text-sm font-semibold text-accent">{formatVND(i.price * i.qty)}{i.base && <><s className="block text-xs font-normal text-zinc-500">{formatVND(i.base * i.qty)}</s><span className="block text-[11px] font-normal text-emerald-400">−{i.tierPct}% mua nhiều</span></>}</p>
                 </li>) })}
             </ul>
           )}

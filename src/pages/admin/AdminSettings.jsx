@@ -52,6 +52,8 @@ export default function AdminSettings() {
     if (f.bankAccount && !/^\d{6,19}$/.test(f.bankAccount)) add('pay', 'Số tài khoản chỉ gồm 6–19 chữ số')
     for (const [k, l] of [['shipFee', 'Phí giao hàng'], ['freeShipOver', 'Miễn phí ship từ'], ['pricePerGram', 'Giá / gram'], ['pricePerHour', 'Giá / giờ in'], ['designFee', 'Phí thiết kế'], ['minCustomPrice', 'Giá tối thiểu']]) if (f[k] != null && !(Number(f[k]) >= 0)) add(k.includes('ship') || k.includes('Ship') ? 'pay' : 'price', `${l} không được âm`)
     if (f.depositPct !== '' && f.depositPct != null && !(+f.depositPct >= 0 && +f.depositPct <= 100)) add('pay', 'Tiền cọc phải từ 0 đến 100%')
+    if (f.ptMax !== '' && f.ptMax != null && !(+f.ptMax >= 0 && +f.ptMax <= 100)) add('pay', 'Điểm trả tối đa phải từ 0 đến 100%')
+    if (f.ptPer !== '' && f.ptPer != null && +f.ptPer < 1000) add('pay', 'Số tiền để được 1 điểm phải từ 1.000₫')
     if (f.depositHours !== '' && f.depositHours != null && !(+f.depositHours >= 1 && +f.depositHours <= 720)) add('pay', 'Hạn chuyển cọc phải từ 1 đến 720 giờ')
     for (const z of f.shipZones || []) { if (!z.name.trim()) add('pay', 'Có khu vực giao hàng chưa đặt tên'); if (!(Number(z.fee) >= 0)) add('pay', `Phí khu vực "${z.name}" không hợp lệ`) }
     for (const [g, o] of [['materialMult', f.materialMult || {}], ['layerMult', f.layerMult || {}]]) for (const [k, v] of Object.entries(o)) if (!(Number(v) > 0 && Number(v) <= 10)) add('price', `Hệ số ${g === 'layerMult' ? 'layer ' + k : k} phải trong khoảng 0–10`)
@@ -140,6 +142,13 @@ export default function AdminSettings() {
           </Group>
           <Group title="Tự xác nhận chuyển khoản (SePay · MB Bank)" wide hint="Khách chuyển khoản đúng nội dung (mã đơn) → SePay báo về web → đơn tự ghi tiền: đơn chờ cọc đủ tiền tự chuyển sang “Mới”, đơn chuyển khoản đủ tiền thành “Đã thanh toán”. Khoản nào không tìm thấy đơn hiện ở Đơn hàng → Tiền vào chưa khớp đơn.">
             <SepayBox on={f.autoBank} setOn={(v) => set('autoBank', v)} account={f.bankAccount} />
+          </Group>
+          <Group title="Khách thân thiết: điểm thưởng & mã giới thiệu" hint="Máy chủ tự tính lại khi khách đặt đơn (cần chạy migration 017). Để trống ô số = dùng số mặc định.">
+            <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={f.ptOn !== false} onChange={(e) => set('ptOn', e.target.checked)} className="accent-orange-500" />Bật tích điểm (chỉ khách có tài khoản, cộng khi đơn Hoàn thành)</label>
+            {f.ptOn !== false && <div className="grid gap-3 sm:grid-cols-3">{input('ptPer', 'Mua bao nhiêu ₫ được 1 điểm', { num: true, def: 10000 })}{input('ptVal', '1 điểm = bao nhiêu ₫', { num: true, def: 200 })}{input('ptMax', 'Điểm trả tối đa (% đơn)', { num: true, def: 50 })}</div>}
+            <label className="flex items-center gap-2 pt-2 text-sm text-white"><input type="checkbox" checked={f.refOn !== false} onChange={(e) => set('refOn', e.target.checked)} className="accent-orange-500" />Bật mã giới thiệu bạn bè (mỗi tài khoản có 1 mã, xem ở Tài khoản → Điểm thưởng)</label>
+            {f.refOn !== false && <div className="grid gap-3 sm:grid-cols-2">{input('refOff', 'Bạn mới được giảm (₫, đơn đầu tiên)', { num: true, def: 20000 })}{input('refPts', 'Người giới thiệu được (điểm)', { num: true, def: 50 })}</div>}
+            <p className="text-xs text-zinc-500">Mặc định: 10.000₫ = 1 điểm, 1 điểm = 200₫ (≈ hoàn 2%), trả bằng điểm tối đa 50% đơn. Mã giới thiệu chỉ dùng cho đơn đầu tiên của số điện thoại đó, không dùng được mã của chính mình; người giới thiệu nhận điểm khi đơn của bạn mới giao xong.</p>
           </Group>
           <Group title="Phí giao hàng">
             {input('shipFee', 'Phí giao hàng chung (₫)', { num: true })}{input('freeShipOver', 'Miễn phí ship từ (₫)', { num: true })}

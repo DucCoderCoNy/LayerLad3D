@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { Ban, Check, ChevronDown, Heart, LayoutDashboard, LogOut, MapPin, Package, Pencil, Plus, RotateCcw, Search, Shield, Star, Trash2, Truck, UserRound } from 'lucide-react'
+import { Ban, Check, ChevronDown, Coins, Heart, LayoutDashboard, LogOut, MapPin, Package, Pencil, Plus, RotateCcw, Search, Shield, Star, Trash2, Truck, UserRound } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useCart } from '../context/CartContext.jsx'
 import { useWish } from '../context/WishlistContext.jsx'
@@ -17,8 +17,11 @@ import { CANCEL_REASONS, REFUNDABLE, canCancel, cancelMyOrder, expireDeposits } 
 import DepositBox from '../components/DepositBox.jsx'
 import { noteText } from '../lib/product.js'
 import { canEditNotes, notableItems, saveMyNotes } from '../lib/orderNotes.js'
+import { pointsLog, useLoyalty } from '../lib/loyalty.js'
+import CopyBtn from '../components/CopyBtn.jsx'
+import { copyText } from '../lib/clipboard.js'
 
-const TABS = [['overview', 'Tổng quan', LayoutDashboard], ['orders', 'Đơn hàng', Package], ['address', 'Sổ địa chỉ', MapPin], ['profile', 'Hồ sơ', UserRound], ['wish', 'Yêu thích', Heart], ['security', 'Bảo mật', Shield]]
+const TABS = [['overview', 'Tổng quan', LayoutDashboard], ['orders', 'Đơn hàng', Package], ['address', 'Sổ địa chỉ', MapPin], ['profile', 'Hồ sơ', UserRound], ['wish', 'Yêu thích', Heart], ['points', 'Điểm thưởng', Coins], ['security', 'Bảo mật', Shield]]
 const ACTIVE = ['deposit', 'new', 'confirmed', 'preparing', 'printing', 'finishing']
 const FILTERS = [['all', 'Tất cả', () => true], ['deposit', 'Chờ cọc', (o) => o.status === 'deposit'], ['active', 'Đang xử lý', (o) => ACTIVE.includes(o.status)], ['shipping', 'Đang giao', (o) => o.status === 'shipping'], ['done', 'Hoàn thành', (o) => o.status === 'done'], ['cancelled', 'Đã hủy', (o) => o.status === 'cancelled']]
 const card = 'rounded-2xl border border-white/10 bg-ink-800 p-5'
@@ -73,6 +76,7 @@ export default function Account() {
           {tab === 'address' && <Addresses {...ctx} />}
           {tab === 'profile' && <Profile {...ctx} />}
           {tab === 'wish' && <Wish {...ctx} />}
+          {tab === 'points' && <Points {...ctx} />}
           {tab === 'security' && <Security {...ctx} />}
         </section>
       </div>
@@ -359,6 +363,40 @@ function Profile({ user }) {
 }
 
 /* ---------- Yêu thích ---------- */
+function Points({ user, mine }) {
+  const L = useLoyalty(user), log = pointsLog(user.id, mine), link = L.code ? `${location.origin}/?ref=${L.code}` : ''
+  const [shared, setShared] = useState(false)
+  const share = async () => { try { if (navigator.share) return await navigator.share({ title: 'LayerLab 3D', text: `Dùng mã ${L.code} để được giảm ${formatVND(L.refOff)} cho đơn đầu tiên ở LayerLab 3D`, url: link }) } catch { return } if (await copyText(link)) { setShared(true); setTimeout(() => setShared(false), 2000) } }
+  if (L.loading) return <p className="text-zinc-500">Đang tải…</p>
+  if (!L.ptOn && !L.refOn) return <div className={card}><p className="text-zinc-400">Chương trình khách thân thiết đang tạm dừng.</p></div>
+  return (
+    <div className="space-y-4">
+      {L.ptOn && <div className={card}>
+        <p className="text-sm text-zinc-400">Điểm hiện có</p>
+        <p className="font-display text-4xl font-bold text-accent">{L.points || 0} <span className="text-lg text-zinc-400">điểm</span></p>
+        <p className="mt-1 text-sm text-zinc-400">≈ {formatVND((L.points || 0) * L.ptVal)} – dùng ở bước thanh toán, tối đa {L.ptMax}% giá trị đơn.</p>
+        <p className="mt-3 text-xs text-zinc-500">Cứ {formatVND(L.ptPer)} tiền hàng được 1 điểm, cộng khi đơn giao xong. Đơn bị hủy thì điểm đã dùng được trả lại.</p>
+      </div>}
+      {L.refOn && L.code && <div className={card}>
+        <h2 className="font-semibold text-white">Giới thiệu bạn bè</h2>
+        <p className="mt-1 text-sm text-zinc-400">Bạn bè dùng mã của bạn được <b className="text-white">giảm {formatVND(L.refOff)}</b> cho đơn đầu tiên{L.ptOn && L.refPts > 0 && <>, bạn nhận <b className="text-white">+{L.refPts} điểm</b> khi đơn của họ giao xong</>}.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="rounded-lg border border-dashed border-accent px-3 py-1.5 font-display text-lg font-bold tracking-widest text-accent">{L.code}</span><CopyBtn text={L.code} />
+          <button type="button" onClick={share} className="rounded-lg border border-white/15 px-3 py-1.5 text-sm text-zinc-200 hover:border-white/40">{shared ? 'Đã chép link ✓' : 'Chia sẻ link'}</button>
+        </div>
+        <p className="mt-3 text-sm text-zinc-500">Đã giới thiệu thành công: <b className="text-white">{L.refDone || 0}</b> bạn{L.refWait > 0 && ` · ${L.refWait} đơn đang chờ giao`}</p>
+      </div>}
+      {L.ptOn && <div className={card}>
+        <h2 className="mb-3 font-semibold text-white">Lịch sử điểm</h2>
+        {log.length ? <ul className="divide-y divide-white/5 text-sm">{log.map((x, k) => (
+          <li key={k} className="flex items-center justify-between gap-3 py-2"><span className="min-w-0 text-zinc-300">{x.text}<small className="block text-xs text-zinc-500">{fmtDate(x.t)}{x.wait && ' · cộng khi đơn giao xong'}</small></span>
+            <b className={x.pts < 0 ? 'text-zinc-400' : x.wait ? 'text-zinc-500' : 'text-emerald-400'}>{x.pts > 0 ? '+' : ''}{x.pts}</b></li>))}</ul>
+          : <p className="text-sm text-zinc-500">Chưa có điểm. <Link to="/shop" className="text-accent hover:underline">Mua sắm ngay</Link></p>}
+      </div>}
+    </div>
+  )
+}
+
 function Wish({ wish, products }) {
   const list = wish.ids.map((id) => products.find((p) => p.id === id && p.active)).filter(Boolean)
   return (

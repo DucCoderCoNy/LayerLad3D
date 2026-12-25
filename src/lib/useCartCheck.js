@@ -7,7 +7,7 @@ import { formatVND } from '../data/products.js'
 /** Kiểm tra giỏ với sản phẩm đang bán (trang Giỏ hàng + Thanh toán): tự cập nhật giá mới, giảm số lượng vượt tồn kho và báo cho khách.
  *  live[key] = liveOf(...), bad = món ngừng bán / hết hàng (phải xóa mới đặt được). Máy chủ vẫn tự tính lại giá khi đặt – đây chỉ để khách khỏi bất ngờ. */
 export function useCartCheck() {
-  const { items, setItems } = useCart(), [products] = useStore('products'), loaded = useLoaded(), [notes, setNotes] = useState([])
+  const { raw: items, setItems } = useCart(), [products] = useStore('products'), loaded = useLoaded(), [notes, setNotes] = useState([])
   const live = useMemo(() => Object.fromEntries(items.map((i) => [i.key, loaded ? liveOf(i, products) : null])), [items, products, loaded])
   useEffect(() => {
     if (!loaded) return

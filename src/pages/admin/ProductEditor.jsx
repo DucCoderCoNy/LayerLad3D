@@ -5,7 +5,7 @@ import { uid, useStore } from '../../lib/store.js'
 import { uploadImage } from '../../lib/upload.js'
 import { productPath, slugify } from '../../lib/seo.js'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
-import { MAX_NOTE_FIELDS, needsChoice } from '../../lib/product.js'
+import { MAX_NOTE_FIELDS, MAX_TIERS, needsChoice, tierPrice, tiersOf } from '../../lib/product.js'
 import { shownSold, soldMinOf } from '../../lib/sold.js'
 import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import ProductCard from '../../components/ProductCard.jsx'
@@ -34,7 +34,7 @@ const Card = ({ id, title, hint, children }) => (
 /** Form sửa / thêm sản phẩm toàn màn hình: chia mục, menu nhảy nhanh, xem trước thẻ sản phẩm, danh sách việc còn thiếu */
 export default function ProductEditor({ product, onClose }) {
   const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors'), [st] = useStore('settings'), [addQ, setAddQ] = useState('')
-  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [], noteFields: product.noteFields || [], noteHint: product.noteHint || '', addons: product.addons || [] } : { ...EMPTY, category: cats[0]?.id || '' }), [product]) // eslint-disable-line
+  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [], noteFields: product.noteFields || [], noteHint: product.noteHint || '', addons: product.addons || [], tiers: product.tiers || [] } : { ...EMPTY, tiers: [], category: cats[0]?.id || '' }), [product]) // eslint-disable-line
   const [e, setE] = useState(init), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [drag, setDrag] = useState(false), [sec, setSec] = useState('co-ban')
   const body = useRef(null)
   const set = (k, v) => setE((c) => ({ ...c, [k]: v }))
@@ -98,7 +98,7 @@ export default function ProductEditor({ product, onClose }) {
     const variants = e.variants.map((v) => ({ ...v, name: v.name.trim(), price: Math.max(0, +v.price || 0), stock: Math.max(0, Math.floor(+v.stock || 0)), image: imgs.includes(v.image) ? v.image : '' }))
     const specs = e.specs.filter((x) => x.k.trim() && x.v.trim()).map((x) => ({ k: x.k.trim(), v: x.v.trim() }))
     const noteFields = e.noteFields.slice(0, MAX_NOTE_FIELDS).map((x) => ({ id: x.id || uid('nf'), label: x.label.trim().slice(0, 40), ph: (x.ph || '').trim().slice(0, 60), max: Math.min(200, Math.max(1, Math.floor(+x.max || 30))), req: !!x.req }))
-    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, soldExtra: Math.max(0, Math.floor(+e.soldExtra || 0)), addons: (e.addons || []).filter((x) => x !== e.id).slice(0, 4), images: imgs, image: imgs[0] || '', variants, specs, noteFields, noteHint: noteFields.length ? (e.noteHint || '').trim().slice(0, 200) : '',
+    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, soldExtra: Math.max(0, Math.floor(+e.soldExtra || 0)), addons: (e.addons || []).filter((x) => x !== e.id).slice(0, 4), images: imgs, image: imgs[0] || '', variants, specs, noteFields, tiers: tiersOf(e), noteHint: noteFields.length ? (e.noteHint || '').trim().slice(0, 200) : '',
       ...(variants.length && { price: Math.min(...variants.map((v) => v.price)), stock: variants.reduce((t, v) => t + v.stock, 0) }) }
     const old = p.id && products.find((x) => x.id === p.id)
     if (old && old.stock !== p.stock) logMoves([prodMove(p, p.stock - old.stock, 'Điều chỉnh', p.stock, { note: 'Sửa tồn kho trong trang Sản phẩm' })])
@@ -177,6 +177,17 @@ export default function ProductEditor({ product, onClose }) {
                   <p className="text-sm text-zinc-400">Cửa hàng hiện: giá từ <b className="text-white">{formatVND(vPrice)}</b> · tổng tồn kho <b className="text-white">{vStock}</b></p>
                 </>)}
               <button type="button" onClick={addVar} className="flex items-center gap-1 text-sm font-medium text-accent"><Plus size={15} />{hasVar ? 'Thêm phân loại' : 'Chia phân loại (giá / tồn kho riêng từng loại)'}</button>
+              <div className="border-t border-white/10 pt-4">
+                <p className="mb-2 text-sm text-white">Giảm giá khi mua nhiều <span className="text-zinc-500">(tối đa 3 mức – số lượng tính chung mọi màu / phân loại, áp dụng trước mã khuyến mãi)</span></p>
+                {e.tiers.map((t, i) => (
+                  <div key={i} className="mb-2 flex flex-wrap items-center gap-2 text-sm text-zinc-400">Từ
+                    <input type="number" min="2" value={t.min} onChange={(x) => set('tiers', e.tiers.map((y, j) => (j === i ? { ...y, min: x.target.value } : y)))} aria-label="Số lượng từ" className={`${inp} w-20`} />cái giảm
+                    <input type="number" min="1" max="90" value={t.pct} onChange={(x) => set('tiers', e.tiers.map((y, j) => (j === i ? { ...y, pct: x.target.value } : y)))} aria-label="Phần trăm giảm" className={`${inp} w-20`} />%
+                    {+t.min >= 2 && +t.pct > 0 && <span className="text-xs text-emerald-400">→ {formatVND(tierPrice(hasVar ? vPrice : +e.price || 0, Math.min(90, +t.pct)))}/cái{hasVar && ' (loại rẻ nhất)'}</span>}
+                    <button type="button" onClick={() => set('tiers', e.tiers.filter((_, j) => j !== i))} aria-label="Xóa mức" className="p-1.5 text-zinc-400 hover:text-red-400"><Trash2 size={15} /></button>
+                  </div>))}
+                {e.tiers.length < MAX_TIERS && <button type="button" onClick={() => set('tiers', [...e.tiers, { min: (+e.tiers.at(-1)?.min || 1) + 2, pct: (+e.tiers.at(-1)?.pct || 0) + 5 }])} className="flex items-center gap-1 text-sm font-medium text-accent"><Plus size={15} />Thêm mức giảm</button>}
+              </div>
             </Card>
 
             <Card id="anh" title={`Ảnh sản phẩm (${imgs.length}/${MAX_IMAGES})`} hint="Ảnh đầu tiên là ảnh bìa. Kéo thả ảnh vào khung hoặc bấm để chọn; dùng mũi tên để đổi thứ tự.">

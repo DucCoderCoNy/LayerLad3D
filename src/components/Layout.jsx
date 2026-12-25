@@ -11,9 +11,11 @@ import SeasonFx from './SeasonFx.jsx'
 import FestivalDecoration from './FestivalDecoration.jsx'
 import TetExtras from './TetExtras.jsx'
 import { track } from '../lib/stats.js'
+import { captureRef } from '../lib/loyalty.js'
 
 export default function Layout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  useEffect(() => { if (search.includes('ref=')) captureRef(search) }, [search]) // link giới thiệu ?ref=MÃ
   useEffect(() => window.scrollTo(0, 0), [pathname])
   useEffect(() => { const t = setTimeout(() => track('pv', { path: pathname }), 1500); return () => clearTimeout(t) }, [pathname]) // chờ biết vai trò (admin không đếm), bỏ qua trang chuyển hướng ngay
   return (

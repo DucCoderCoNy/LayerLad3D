@@ -14,6 +14,7 @@ import ProductDescription from '../components/ProductDescription.jsx'
 import ImageViewer from '../components/ImageViewer.jsx'
 import RecentlyViewed from '../components/RecentlyViewed.jsx'
 import { pushRecent } from '../lib/recent.js'
+import { track } from '../lib/stats.js'
 import { useCart } from '../context/CartContext.jsx'
 import ProductCard from '../components/ProductCard.jsx'
 import { Thumb } from '../components/ui.jsx'
@@ -41,7 +42,7 @@ export default function ProductDetail() {
       offers: { '@type': 'Offer', priceCurrency: 'VND', price: v ? v.price : p.price, availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } },
   })
   const promos = usePublicPromos(), [copied, setCopied] = useState(''), [viewer, setViewer] = useState(false), [shared, setShared] = useState('')
-  useEffect(() => { if (p?.id) pushRecent(p.id) }, [p?.id]) // ghi lại để hiện "Bạn đã xem gần đây"
+  useEffect(() => { if (p?.id) { pushRecent(p.id); const t = setTimeout(() => track('view', { id: p.id }), 1500); return () => clearTimeout(t) } }, [p?.id]) // ghi lại để hiện "Bạn đã xem gần đây"
   // Thanh mua hàng dính đáy màn hình (điện thoại) khi nút mua chính đã cuộn khuất
   const buyRef = useRef(null), [bar, setBar] = useState(false), touch = useRef(null)
   useEffect(() => {

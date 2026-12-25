@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { track } from '../lib/stats.js'
 
 const CartContext = createContext(null)
 export const useCart = () => useContext(CartContext)
@@ -17,7 +18,7 @@ export function CartProvider({ children }) {
       if (cur.some((i) => i.key === key)) return cur.map((i) => (i.key === key ? { ...i, qty: i.qty + qty } : i))
       return [...cur, { key, id: p.id, name: v ? `${p.name} – ${v.name}` : p.name, price: v ? +v.price : p.price, image: v?.image || p.images?.[0] || p.image, hue: p.hue, color, qty, ...(v && { variant: v.id, vname: v.name }), ...(notes.length && { notes }) }]
     })
-    setOpen(true)
+    setOpen(true); track('cart')
   }
   /** Món tùy biến (móc khóa, thời khóa biểu): it = { id:'cfg-...', name, price, color, cfg, hue } – server tính lại giá từ cfg */
   const addConfigured = (it, qty = 1) => {

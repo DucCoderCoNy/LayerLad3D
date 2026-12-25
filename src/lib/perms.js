@@ -55,5 +55,5 @@ export const permSummary = (perms) => AREAS.filter((a) => lv(perms, a.key) > 0).
 export const COL_LABEL = {
   orders: 'Đơn hàng', requests: 'Yêu cầu báo giá', customers: 'Khách hàng', promos: 'Khuyến mãi', banktx: 'Tiền vào (SePay)', products: 'Sản phẩm', categories: 'Danh mục', colors: 'Màu nhựa',
   wo: 'Đơn xưởng', printers: 'Máy in', printprofiles: 'Thông số in', wlog: 'Nhật ký in lỗi', pjobs: 'Lần in máy thật', ws: 'Kho', wmove: 'Xuất nhập kho',
-  suppliers: 'Nhà cung cấp', wset: 'Cài đặt xưởng', wc: 'Thu chi', recurring: 'Chi phí định kỳ', posts: 'Bài viết', showcase: 'Thư viện', settings: 'Cài đặt web', profiles: 'Tài khoản & quyền', records: 'Khôi phục dữ liệu',
+  suppliers: 'Nhà cung cấp', wset: 'Cài đặt xưởng', wc: 'Thu chi', recurring: 'Chi phí định kỳ', posts: 'Bài viết', showcase: 'Thư viện', settings: 'Cài đặt web', profiles: 'Tài khoản & quyền', stats: 'Lượt truy cập', records: 'Khôi phục dữ liệu',
 }

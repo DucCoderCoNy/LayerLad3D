@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { track } from '../lib/stats.js'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react'
@@ -92,6 +93,7 @@ export default function Shop() {
   ].filter(Boolean)
   const nFilters = tags.filter((t) => !t[0].startsWith('“')).length
 
+  useEffect(() => { if (!q || !loaded) return; const t = setTimeout(() => track('search', { q, n: active.filter((p) => matchProduct(p, q, cats)).length }), 1200); return () => clearTimeout(t) }, [q, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!sheet) return; const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o } }, [sheet])
 
   const mini = (on) => `whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs transition ${on ? 'border-accent/60 bg-accent/10 font-semibold text-accent' : 'border-white/10 text-zinc-400 hover:text-white'}`

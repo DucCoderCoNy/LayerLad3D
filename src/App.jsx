@@ -51,6 +51,7 @@ const AdminCustomers = L(() => import('./pages/admin/AdminCustomers.jsx'))
 const AdminPromos = L(() => import('./pages/admin/AdminPromos.jsx'))
 const QuickView = L(() => import('./pages/admin/QuickView.jsx'))
 const AdminActivity = L(() => import('./pages/admin/AdminActivity.jsx'))
+const AdminAnalytics = L(() => import('./pages/admin/AdminAnalytics.jsx'))
 const AdminRestore = L(() => import('./pages/admin/AdminRestore.jsx'))
 
 export default function App() {
@@ -112,6 +113,7 @@ export default function App() {
           <Route path="costing" element={<AdminCosting />} />
           <Route path="settings" element={<AdminSettings />} />
           <Route path="activity" element={<AdminActivity />} />
+          <Route path="analytics" element={<AdminAnalytics />} />
           <Route path="restore" element={<AdminRestore />} />
         </Route>
       </Routes>

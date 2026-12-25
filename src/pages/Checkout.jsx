@@ -10,6 +10,7 @@ import CheckoutSteps from '../components/CheckoutSteps.jsx'
 import CopyBtn from '../components/CopyBtn.jsx'
 import { useCartCheck } from '../lib/useCartCheck.js'
 import { etaRange, loadAddr, saveAddr } from '../lib/cartUtils.js'
+import { track } from '../lib/stats.js'
 import { useTitle } from '../lib/seo.js'
 import { ShipBox, Steps } from '../components/OrderTracking.jsx'
 import { PAYMENT_METHODS, qrUrl } from '../lib/payments.js'
@@ -68,6 +69,7 @@ export default function Checkout() {
   const [promo, setPromo] = useState({ res: { disc: null, ship: null }, codes: [] }) // mã khuyến mãi (máy chủ tính lại khi đặt)
   const pd = promo.res.disc, ps = promo.res.ship, off = Math.min((pd?.off || 0) + (ps?.off || 0), total + ship), grand = total + ship - off
   const dep = f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, grand) : 0 // đơn COD phải cọc trước, tính trên số tiền sau giảm (máy chủ tính lại)
+  useEffect(() => { if (items.length) track('checkout') }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.classList.add('checkout-bar'); return () => document.documentElement.classList.remove('checkout-bar') }, [])
   const set = (k) => (e) => { if (k === 'address') setPick(null); setF({ ...f, [k]: e.target.value }) }
   const errs = check(f), show = (k) => touched[k] && errs[k]
@@ -92,7 +94,7 @@ export default function Checkout() {
         // Lưu địa chỉ mới vào sổ (lỗi cũng không chặn đơn đã đặt)
         if (isNew && keep) await saveProfile({ addresses: upsertAddr(book, { label: book.length ? 'Khác' : 'Nhà riêng', name: customer.name, phone: customer.phone, address: customer.address, zone, def: !book.length }) }).catch(() => {})
         if (!user) saveAddr(remember ? { name: customer.name, phone: customer.phone, address: customer.address, zone } : {})
-        forgetCode(); clear(); nav('/order/' + id)
+        track('order'); forgetCode(); clear(); nav('/order/' + id)
       })
       .catch((x) => { setErr(x.message); setBusy(false) })
   }

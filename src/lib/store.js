@@ -32,6 +32,7 @@ const SEED = {
   promos: [],               // chương trình / mã khuyến mãi (Admin: Bán hàng → Khuyến mãi); khách chỉ thấy mã công khai qua promo_list()
   customers: [],            // ghi chú nội bộ theo khách (id = số điện thoại chuẩn hóa); lịch sử mua tính từ đơn hàng
   orders: [],
+  stats: [],                // lượt truy cập: 1 bản ghi / ngày 'd-YYYY-MM-DD' chỉ chứa bộ đếm (src/lib/stats.js, migration 016) – Admin: Bán hàng → Lượt truy cập
   requests: [],
   wo: [], ws: [], wc: [], wset: { ...DEFSET }, // xưởng: đơn, kho, thu chi, thông số giá vốn
   alog: [],                 // nhật ký thao tác: ai làm gì, lúc nào (chỉ admin xem – Admin: Hệ thống → Nhật ký thao tác)

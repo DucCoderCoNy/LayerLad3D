@@ -10,10 +10,12 @@ import MobileNav from './MobileNav.jsx'
 import SeasonFx from './SeasonFx.jsx'
 import FestivalDecoration from './FestivalDecoration.jsx'
 import TetExtras from './TetExtras.jsx'
+import { track } from '../lib/stats.js'
 
 export default function Layout() {
   const { pathname } = useLocation()
   useEffect(() => window.scrollTo(0, 0), [pathname])
+  useEffect(() => { const t = setTimeout(() => track('pv', { path: pathname }), 1500); return () => clearTimeout(t) }, [pathname]) // chờ biết vai trò (admin không đếm), bỏ qua trang chuyển hướng ngay
   return (
     <div className="flex min-h-screen flex-col pt-[env(safe-area-inset-top)] max-md:pb-[calc(3.75rem+env(safe-area-inset-bottom))]">
       {/* Dải nền dưới tai thỏ / giờ-pin của iPhone (chỉ có chiều cao khi web chạy toàn màn hình), nội dung cuộn không lọt vào đó */}

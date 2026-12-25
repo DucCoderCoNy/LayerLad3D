@@ -179,6 +179,7 @@ export default function ProductEditor({ product, onClose }) {
               <button type="button" onClick={addVar} className="flex items-center gap-1 text-sm font-medium text-accent"><Plus size={15} />{hasVar ? 'Thêm phân loại' : 'Chia phân loại (giá / tồn kho riêng từng loại)'}</button>
               <div className="border-t border-white/10 pt-4">
                 <p className="mb-2 text-sm text-white">Giảm giá khi mua nhiều <span className="text-zinc-500">(tối đa 3 mức – số lượng tính chung mọi màu / phân loại, áp dụng trước mã khuyến mãi)</span></p>
+                {st.tierOn === false && <p className="mb-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-200">Cả shop đang tắt giảm giá mua nhiều (Quản lý trang bán hàng → Khách thân thiết & mua nhiều) – mức đặt ở đây chưa áp dụng cho khách.</p>}
                 {e.tiers.map((t, i) => (
                   <div key={i} className="mb-2 flex flex-wrap items-center gap-2 text-sm text-zinc-400">Từ
                     <input type="number" min="2" value={t.min} onChange={(x) => set('tiers', e.tiers.map((y, j) => (j === i ? { ...y, min: x.target.value } : y)))} aria-label="Số lượng từ" className={`${inp} w-20`} />cái giảm
@@ -260,7 +261,7 @@ export default function ProductEditor({ product, onClose }) {
                   {[['Bán thực tế', real], ['Cộng thêm', extra], ['Khách đang thấy', show ? `Đã bán ${show}` : `Ẩn (dưới ${min})`]].map(([l, n]) => <div key={l} className="rounded-xl border border-white/10 bg-ink-900 p-3"><p className="text-xs text-zinc-500">{l}</p><b className="mt-1 block text-sm text-white sm:text-base">{n}</b></div>)}
                 </div>
                 <Field label="Đã bán ngoài hệ thống (cái) – chỉ ghi số đã bán thật nhưng không có trong mục Đơn hàng"><input type="number" min="0" value={e.soldExtra ?? ''} onChange={(x) => set('soldExtra', x.target.value)} placeholder="0" className={`${inp} sm:max-w-xs`} /></Field>
-                <p className="text-xs text-zinc-500">Vd bán trước khi có web, bán ở hội chợ. Ghi số không đúng thật là thông tin sai cho khách (Luật Bảo vệ quyền lợi người tiêu dùng). Đủ {min} lượt mới hiện cho khách – đổi ngưỡng ở Cài đặt → Giao diện.</p>
+                <p className="text-xs text-zinc-500">Vd bán trước khi có web, bán ở hội chợ. Ghi số không đúng thật là thông tin sai cho khách (Luật Bảo vệ quyền lợi người tiêu dùng). Đủ {min} lượt mới hiện cho khách – đổi ngưỡng ở Quản lý trang bán hàng → Giao diện.</p>
               </> })()}
               <div className="border-t border-white/10 pt-4">
                 <p className="mb-2 text-sm text-white">Thường mua kèm <span className="text-zinc-500">({e.addons.length}/4 – khách tick để thêm cùng lúc)</span></p>

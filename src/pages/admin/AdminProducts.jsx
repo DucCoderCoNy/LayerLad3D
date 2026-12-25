@@ -5,6 +5,7 @@ import { uid, useStore } from '../../lib/store.js'
 import { productPath, slugify } from '../../lib/seo.js'
 import { RULE_DEFAULTS } from '../../lib/rules.js'
 import { shownSold, soldMinOf } from '../../lib/sold.js'
+import { tierOnOf, tiersOf } from '../../lib/product.js'
 import ProductImport, { HEADERS } from './ProductImport.jsx'
 import ProductEditor, { Switch } from './ProductEditor.jsx'
 import RestockPanel, { useRestockWaiting } from './RestockPanel.jsx'
@@ -89,6 +90,7 @@ export default function AdminProducts() {
       <span>{catName(p.category)}</span>
       {imgsOf(p).length ? <span>{imgsOf(p).length} ảnh</span> : <span className="text-sky-400">thiếu ảnh</span>}
       {!p.desc?.trim() && <span className="text-zinc-400">thiếu mô tả</span>}
+      {tiersOf(p).map((t) => <span key={t.min} className={tierOnOf(st) ? 'text-emerald-400' : 'text-zinc-500 line-through'} title={tierOnOf(st) ? 'Giảm giá khi mua nhiều' : 'Đang tắt giảm mua nhiều ở Cài đặt'}>−{t.pct}% từ {t.min} cái</span>)}
     </span>
   )
 

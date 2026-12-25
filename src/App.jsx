@@ -28,6 +28,8 @@ const AdminShowcase = L(() => import('./pages/admin/AdminShowcase.jsx'))
 const AdminReport = L(() => import('./pages/admin/AdminReport.jsx'))
 const AdminUsers = L(() => import('./pages/admin/AdminUsers.jsx'))
 const AdminSettings = L(() => import('./pages/admin/AdminSettings.jsx'))
+const StorefrontHome = L(() => import('./pages/admin/StorefrontHome.jsx'))
+const RestockPanel = L(() => import('./pages/admin/RestockPanel.jsx'))
 const WorkshopOrders = L(() => import('./pages/admin/WorkshopOrders.jsx'))
 const WorkshopQueue = L(() => import('./pages/admin/WorkshopQueue.jsx'))
 const WorkshopStock = L(() => import('./pages/admin/WorkshopStock.jsx'))
@@ -112,6 +114,13 @@ export default function App() {
           <Route path="cash" element={<WorkshopCash />} />
           <Route path="costing" element={<AdminCosting />} />
           <Route path="settings" element={<AdminSettings />} />
+          {/* Quản lý trang bán hàng – các phần cài đặt của trang khách mở riêng (key để mỗi trang có bản nháp riêng) */}
+          <Route path="storefront" element={<StorefrontHome />} />
+          <Route path="look" element={<AdminSettings key="look" only="look" />} />
+          <Route path="notice" element={<AdminSettings key="notice" only="notice" />} />
+          <Route path="payship" element={<AdminSettings key="pay" only="pay" />} />
+          <Route path="loyalty" element={<AdminSettings key="loyal" only="loyal" />} />
+          <Route path="restock" element={<RestockPanel />} />
           <Route path="activity" element={<AdminActivity />} />
           <Route path="analytics" element={<AdminAnalytics />} />
           <Route path="restore" element={<AdminRestore />} />

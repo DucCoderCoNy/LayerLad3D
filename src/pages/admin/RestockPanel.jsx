@@ -16,8 +16,9 @@ export default function RestockPanel({ onClose }) {
     .sort((a, b) => (+(b.p?.stock > 0) - +(a.p?.stock > 0)) || b.rows.length - a.rows.length) // món đã có hàng lại lên đầu
   const mark = (ids, state) => setRs(rs.map((r) => (ids.includes(r.id) ? { ...r, state, doneAt: Date.now() } : r)))
   const copy = async (r, p) => { await copyText(restockMsg(r, location.origin + (p ? productPath(p) : '/shop'))); setCopied(r.id); setTimeout(() => setCopied(''), 2000) }
-  return (
-    <Modal title="Khách chờ báo có hàng" onClose={onClose} wide>
+  // Có onClose = khung nổi trong trang Sản phẩm; không có = trang riêng (Quản lý trang bán hàng → Khách chờ hàng)
+  const body = (
+    <>
       <div className="mb-3 flex gap-2 text-sm">
         <button type="button" onClick={() => setDone(false)} className={`rounded-lg px-3 py-1.5 ${!done ? 'bg-accent/15 text-accent' : 'text-zinc-400'}`}>Đang chờ</button>
         <button type="button" onClick={() => setDone(true)} className={`rounded-lg px-3 py-1.5 ${done ? 'bg-accent/15 text-accent' : 'text-zinc-400'}`}>Đã báo</button>
@@ -39,6 +40,8 @@ export default function RestockPanel({ onClose }) {
               </li>))}</ul>
           </div>))}</div>)}
       <p className="mt-3 text-xs text-zinc-500">Bấm "Zalo" để mở chat với khách – tin nhắn báo có hàng đã được sao chép sẵn, chỉ cần dán và gửi.{' '}Có Telegram thì bot tự báo khi món hết hàng được nhập kho lại.</p>
-    </Modal>
+    </>
   )
+  return onClose ? <Modal title="Khách chờ báo có hàng" onClose={onClose} wide>{body}</Modal>
+    : <div className="max-w-3xl space-y-4"><h1 className="font-display text-3xl font-bold text-white">Khách chờ báo có hàng</h1><div className="rounded-2xl border border-white/10 bg-ink-800 p-5">{body}</div></div>
 }

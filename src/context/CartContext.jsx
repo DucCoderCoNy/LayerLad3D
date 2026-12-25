@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { track } from '../lib/stats.js'
 import { useStore } from '../lib/store.js'
-import { withTiers } from '../lib/product.js'
+import { tierOnOf, withTiers } from '../lib/product.js'
 
 const CartContext = createContext(null)
 export const useCart = () => useContext(CartContext)
@@ -43,7 +43,7 @@ export function CartProvider({ children }) {
   const clear = () => setItems([])
 
   // items = giá sau giảm mua nhiều (price, base, tierPct); raw = đúng như lưu trong máy (giá gốc)
-  const [products] = useStore('products'), priced = useMemo(() => withTiers(items, products), [items, products])
+  const [products] = useStore('products'), [st] = useStore('settings'), on = tierOnOf(st), priced = useMemo(() => withTiers(items, products, on), [items, products, on])
   const value = useMemo(() => ({
     items: priced, raw: items, addItem, addConfigured, setQty, removeItem, undo, undoRemove, clear, open, setOpen, setItems,
     count: items.reduce((s, i) => s + i.qty, 0),

@@ -8,7 +8,7 @@ import { DEFSET } from './workshop.js'
 import { slugify } from './slug.js'
 import { DEFAULT_COLORS } from '../data/colors.js'
 import { evalPromo, withPromo } from './promo.js'
-import { withTiers } from './product.js'
+import { tierOnOf, withTiers } from './product.js'
 import { applyLoyal, loyalCfg } from './loyalty.js'
 import { areaOf, canWriteCol, FIN_KEYS, lv } from './perms.js'
 
@@ -168,7 +168,7 @@ export async function placeOrder(o) {
   if (!supa) {
     // Giảm mua nhiều → mã khuyến mãi → mã giới thiệu + điểm: tính lại như các trigger 017 / 014 – không tin số giảm gửi lên
     if (!o.manual && !o.external && !['admin', 'staff'].includes(role)) {
-      const items = withTiers(o.items, read('products')), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0)
+      const items = withTiers(o.items, read('products'), tierOnOf(read('settings'))), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0)
       o = { ...o, items, subtotal, total: subtotal + (+o.ship || 0) }
       o = withPromo(o, evalPromo({ items: o.items, ship: o.ship, phone: o.customer?.phone, codes: o.promoCodes, strict: true }))
       o = applyLoyal(o, loyalCfg(read('settings')))

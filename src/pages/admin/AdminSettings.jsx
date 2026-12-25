@@ -17,8 +17,12 @@ import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 import { formatVND } from '../../data/products.js'
 import { PRINT_NOTE_DEFAULT } from '../../lib/product.js'
 import SeasonSettings from './SeasonSettings.jsx'
+import LoyalStats from './LoyalStats.jsx'
 
-const TABS = [['shop', 'Cửa hàng'], ['pay', 'Thanh toán & giao hàng'], ['price', 'Giá in'], ['look', 'Giao diện'], ['notice', 'Thông báo & mở bán'], ['rules', 'Quy tắc & cảnh báo'], ['msg', 'Tin nhắn mẫu'], ['account', 'Tài khoản & dữ liệu']]
+const TABS = [['shop', 'Cửa hàng'], ['price', 'Giá in'], ['rules', 'Quy tắc & cảnh báo'], ['msg', 'Tin nhắn mẫu'], ['account', 'Tài khoản & dữ liệu']]
+// Các phần của trang bán hàng: mở riêng từ menu "Quản lý trang bán hàng" (<AdminSettings only="look" />…)
+export const SHOP_PARTS = { look: 'Giao diện trang bán hàng', notice: 'Thông báo & mở bán', pay: 'Thanh toán & giao hàng', loyal: 'Khách thân thiết & mua nhiều' }
+const tabName = (k) => SHOP_PARTS[k] || TABS.find((t) => t[0] === k)?.[1] || k
 
 // Khóa lồng nhau viết dạng "nhóm|khóa" (vì tên khóa con có thể chứa dấu chấm, vd layerMult|0.12)
 const getK = (o, k) => { const [a, b] = k.split('|'); return b === undefined ? o[a] : o[a]?.[b] }
@@ -32,10 +36,10 @@ const SAMPLE = { id: 'DH123ABC', createdAt: Date.now(), status: 'new', total: 18
 const Group = ({ title, hint, children, wide }) => <fieldset className={`space-y-3 rounded-2xl border border-white/10 bg-ink-800 p-5 ${wide ? 'xl:col-span-2' : ''}`}><legend className="px-2 font-semibold text-accent">{title}</legend>{children}{hint && <p className="text-xs text-zinc-500">{hint}</p>}</fieldset>
 
 /** Cài đặt hệ thống chia thành các tab. Mọi thay đổi chỉ áp dụng khi bấm "Lưu cài đặt"; có kiểm tra dữ liệu trước khi lưu và cảnh báo nếu rời trang khi chưa lưu. */
-export default function AdminSettings() {
+export default function AdminSettings({ only }) {
   const [st, setSt] = useStore('settings'), [users, setUsers] = useStore('users')
   const { user, logout } = useAuth()
-  const [f, setF] = useState(st), [tab, setTab] = useState('shop'), [errs, setErrs] = useState([]), [saved, setSaved] = useState(false)
+  const [f, setF] = useState(st), [tab, setTab] = useState(only || 'shop'), [errs, setErrs] = useState([]), [saved, setSaved] = useState(false)
   const dirty = useMemo(() => JSON.stringify(f) !== JSON.stringify(st), [f, st])
   const set = (k, v) => { setSaved(false); setF((c) => setK(c, k, v)) }
   useEffect(() => { if (!dirty) return; const h = (e) => { e.preventDefault(); e.returnValue = '' }; window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h) }, [dirty])
@@ -52,8 +56,8 @@ export default function AdminSettings() {
     if (f.bankAccount && !/^\d{6,19}$/.test(f.bankAccount)) add('pay', 'Số tài khoản chỉ gồm 6–19 chữ số')
     for (const [k, l] of [['shipFee', 'Phí giao hàng'], ['freeShipOver', 'Miễn phí ship từ'], ['pricePerGram', 'Giá / gram'], ['pricePerHour', 'Giá / giờ in'], ['designFee', 'Phí thiết kế'], ['minCustomPrice', 'Giá tối thiểu']]) if (f[k] != null && !(Number(f[k]) >= 0)) add(k.includes('ship') || k.includes('Ship') ? 'pay' : 'price', `${l} không được âm`)
     if (f.depositPct !== '' && f.depositPct != null && !(+f.depositPct >= 0 && +f.depositPct <= 100)) add('pay', 'Tiền cọc phải từ 0 đến 100%')
-    if (f.ptMax !== '' && f.ptMax != null && !(+f.ptMax >= 0 && +f.ptMax <= 100)) add('pay', 'Điểm trả tối đa phải từ 0 đến 100%')
-    if (f.ptPer !== '' && f.ptPer != null && +f.ptPer < 1000) add('pay', 'Số tiền để được 1 điểm phải từ 1.000₫')
+    if (f.ptMax !== '' && f.ptMax != null && !(+f.ptMax >= 0 && +f.ptMax <= 100)) add('loyal', 'Điểm trả tối đa phải từ 0 đến 100%')
+    if (f.ptPer !== '' && f.ptPer != null && +f.ptPer < 1000) add('loyal', 'Số tiền để được 1 điểm phải từ 1.000₫')
     if (f.depositHours !== '' && f.depositHours != null && !(+f.depositHours >= 1 && +f.depositHours <= 720)) add('pay', 'Hạn chuyển cọc phải từ 1 đến 720 giờ')
     for (const z of f.shipZones || []) { if (!z.name.trim()) add('pay', 'Có khu vực giao hàng chưa đặt tên'); if (!(Number(z.fee) >= 0)) add('pay', `Phí khu vực "${z.name}" không hợp lệ`) }
     for (const [g, o] of [['materialMult', f.materialMult || {}], ['layerMult', f.layerMult || {}]]) for (const [k, v] of Object.entries(o)) if (!(Number(v) > 0 && Number(v) <= 10)) add('price', `Hệ số ${g === 'layerMult' ? 'layer ' + k : k} phải trong khoảng 0–10`)
@@ -61,7 +65,8 @@ export default function AdminSettings() {
     if (f.announceOn && !f.announceText?.trim()) add('look', 'Đã bật thanh thông báo nhưng chưa nhập nội dung')
     for (const [id, d] of Object.entries(f.season?.dates || {})) if (!!d.from !== !!d.to) add('notice', `Dịp lễ "${id}": cần nhập đủ cả ngày bắt đầu và ngày kết thúc`)
     for (const [k, l] of [['bankHours', 'Nhắc chuyển khoản'], ['shippingDays', 'Đơn đang giao quá'], ['lapsedDays', 'Khách lâu chưa mua'], ['lowStock', 'Sản phẩm sắp hết']]) { const v = f.rules?.[k]; if (v != null && v !== '' && !(Number.isInteger(+v) && +v >= 1 && +v <= 3650)) add('rules', `"${l}" phải là số nguyên từ 1 đến 3650`) }
-    return e
+    const vis = only ? [only] : TABS.map((t) => t[0]) // chỉ báo lỗi của phần đang mở
+    return e.filter((x) => vis.includes(x.tab))
   }
   const save = () => { const e = validate(); setErrs(e); if (e.length) return setTab(e[0].tab); setSt(f); setSaved(true) }
 
@@ -104,11 +109,12 @@ export default function AdminSettings() {
 
   return (
     <div className="max-w-7xl space-y-5 pb-24">
-      <h1 className="font-display text-3xl font-bold text-white">Cài đặt hệ thống</h1>
-      <div className="flex gap-1 overflow-x-auto border-b border-white/10" role="tablist">
+      <h1 className="font-display text-3xl font-bold text-white">{only ? SHOP_PARTS[only] : 'Cài đặt hệ thống'}</h1>
+      {!only && <p className="-mt-3 text-sm text-zinc-500">Giao diện, thông báo & mở bán, thanh toán & giao hàng, khách thân thiết nằm ở menu <b className="text-zinc-300">Quản lý trang bán hàng</b>.</p>}
+      {!only && <div className="flex gap-1 overflow-x-auto border-b border-white/10" role="tablist">
         {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap px-4 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold text-white' : 'text-zinc-400 hover:text-white'}`}>{l}{errs.some((e) => e.tab === k) && <i className="ml-1.5 inline-block h-2 w-2 rounded-full bg-red-400" />}</button>)}
-      </div>
-      {errs.length > 0 && <ul className="space-y-1 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{errs.map((e, i) => <li key={i}><button type="button" onClick={() => setTab(e.tab)} className="text-left underline-offset-2 hover:underline">• {e.msg} <span className="text-red-300/60">({TABS.find((t) => t[0] === e.tab)[1]})</span></button></li>)}</ul>}
+      </div>}
+      {errs.length > 0 && <ul className="space-y-1 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{errs.map((e, i) => <li key={i}><button type="button" onClick={() => setTab(e.tab)} className="text-left underline-offset-2 hover:underline">• {e.msg} <span className="text-red-300/60">({tabName(e.tab)})</span></button></li>)}</ul>}
 
       {tab === 'shop' && (
         <div className="grid items-start gap-5 xl:grid-cols-2">
@@ -143,13 +149,6 @@ export default function AdminSettings() {
           <Group title="Tự xác nhận chuyển khoản (SePay · MB Bank)" wide hint="Khách chuyển khoản đúng nội dung (mã đơn) → SePay báo về web → đơn tự ghi tiền: đơn chờ cọc đủ tiền tự chuyển sang “Mới”, đơn chuyển khoản đủ tiền thành “Đã thanh toán”. Khoản nào không tìm thấy đơn hiện ở Đơn hàng → Tiền vào chưa khớp đơn.">
             <SepayBox on={f.autoBank} setOn={(v) => set('autoBank', v)} account={f.bankAccount} />
           </Group>
-          <Group title="Khách thân thiết: điểm thưởng & mã giới thiệu" hint="Máy chủ tự tính lại khi khách đặt đơn (cần chạy migration 017). Để trống ô số = dùng số mặc định.">
-            <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={f.ptOn !== false} onChange={(e) => set('ptOn', e.target.checked)} className="accent-orange-500" />Bật tích điểm (chỉ khách có tài khoản, cộng khi đơn Hoàn thành)</label>
-            {f.ptOn !== false && <div className="grid gap-3 sm:grid-cols-3">{input('ptPer', 'Mua bao nhiêu ₫ được 1 điểm', { num: true, def: 10000 })}{input('ptVal', '1 điểm = bao nhiêu ₫', { num: true, def: 200 })}{input('ptMax', 'Điểm trả tối đa (% đơn)', { num: true, def: 50 })}</div>}
-            <label className="flex items-center gap-2 pt-2 text-sm text-white"><input type="checkbox" checked={f.refOn !== false} onChange={(e) => set('refOn', e.target.checked)} className="accent-orange-500" />Bật mã giới thiệu bạn bè (mỗi tài khoản có 1 mã, xem ở Tài khoản → Điểm thưởng)</label>
-            {f.refOn !== false && <div className="grid gap-3 sm:grid-cols-2">{input('refOff', 'Bạn mới được giảm (₫, đơn đầu tiên)', { num: true, def: 20000 })}{input('refPts', 'Người giới thiệu được (điểm)', { num: true, def: 50 })}</div>}
-            <p className="text-xs text-zinc-500">Mặc định: 10.000₫ = 1 điểm, 1 điểm = 200₫ (≈ hoàn 2%), trả bằng điểm tối đa 50% đơn. Mã giới thiệu chỉ dùng cho đơn đầu tiên của số điện thoại đó, không dùng được mã của chính mình; người giới thiệu nhận điểm khi đơn của bạn mới giao xong.</p>
-          </Group>
           <Group title="Phí giao hàng">
             {input('shipFee', 'Phí giao hàng chung (₫)', { num: true })}{input('freeShipOver', 'Miễn phí ship từ (₫)', { num: true })}
             <p className="pt-1 text-sm text-zinc-300">Phí theo khu vực</p>
@@ -158,6 +157,20 @@ export default function AdminSettings() {
             <button type="button" onClick={() => set('shipZones', [...(f.shipZones || []), { id: 'z' + Date.now().toString(36), name: 'Khu vực mới', fee: 30000 }])} className={btn2}>+ Thêm khu vực</button>
             <p className="text-xs text-zinc-500">Đơn đạt mức "Miễn phí ship từ" vẫn được miễn phí. Nếu xóa hết khu vực, hệ thống dùng phí chung.</p>
           </Group>
+        </div>)}
+
+      {tab === 'loyal' && (
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <Group title="Khuyến mãi & khách thân thiết" hint="Máy chủ tự tính lại khi khách đặt đơn (migration 017, 018). Để trống ô số = dùng số mặc định.">
+            <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={f.tierOn !== false} onChange={(e) => set('tierOn', e.target.checked)} className="accent-orange-500" />Bật giảm giá khi mua nhiều</label>
+            <p className="-mt-1 text-xs text-zinc-500">Mức giảm đặt riêng từng món ở Sản phẩm → sửa → Giá & tồn kho. Tắt ở đây thì mọi món thôi giảm, các mức đã đặt vẫn giữ để bật lại.</p>
+            <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={f.ptOn !== false} onChange={(e) => set('ptOn', e.target.checked)} className="accent-orange-500" />Bật tích điểm (chỉ khách có tài khoản, cộng khi đơn Hoàn thành)</label>
+            {f.ptOn !== false && <div className="grid gap-3 sm:grid-cols-3">{input('ptPer', 'Mua bao nhiêu ₫ được 1 điểm', { num: true, def: 10000 })}{input('ptVal', '1 điểm = bao nhiêu ₫', { num: true, def: 200 })}{input('ptMax', 'Điểm trả tối đa (% đơn)', { num: true, def: 50 })}</div>}
+            <label className="flex items-center gap-2 pt-2 text-sm text-white"><input type="checkbox" checked={f.refOn !== false} onChange={(e) => set('refOn', e.target.checked)} className="accent-orange-500" />Bật mã giới thiệu bạn bè (mỗi tài khoản có 1 mã, xem ở Tài khoản → Điểm thưởng)</label>
+            {f.refOn !== false && <div className="grid gap-3 sm:grid-cols-2">{input('refOff', 'Bạn mới được giảm (₫, đơn đầu tiên)', { num: true, def: 20000 })}{input('refPts', 'Người giới thiệu được (điểm)', { num: true, def: 50 })}</div>}
+            <p className="text-xs text-zinc-500">Mặc định: 10.000₫ = 1 điểm, 1 điểm = 200₫ (≈ hoàn 2%), trả bằng điểm tối đa 50% đơn. Mã giới thiệu chỉ dùng cho đơn đầu tiên của số điện thoại đó, không dùng được mã của chính mình; người giới thiệu nhận điểm khi đơn của bạn mới giao xong.</p>
+          </Group>
+          <LoyalStats />
         </div>)}
 
       {tab === 'price' && (

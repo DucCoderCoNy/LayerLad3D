@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChevronRight, Eye, Menu as MenuIcon, X, ClipboardCheck, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, TicketPercent, Users, Wallet } from 'lucide-react'
+import { Bell, Gift, Megaphone, Store, ChevronRight, Eye, Menu as MenuIcon, X, ClipboardCheck, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, TicketPercent, Users, Wallet } from 'lucide-react'
 import { supa, useLoaded, useStore } from '../../lib/store.js'
 import { syncSold } from '../../lib/sold.js'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -17,12 +17,12 @@ startOrderSync() // đồng bộ 2 chiều đơn Bán hàng ↔ đơn xưởng (
 const MENU = [
   { to: '/admin/nhanh', label: 'Xem nhanh', icon: Smartphone },
   { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
-  { label: 'Bán hàng', icon: ClipboardList, items: [['/admin/orders', 'Đơn hàng', ClipboardList], ['/admin/channel-orders', 'Đơn ngoài web', ClipboardList], ['/admin/receivables', 'Công nợ & thu tiền', Wallet], ['/admin/customers', 'Khách hàng', Contact], ['/admin/promos', 'Khuyến mãi', TicketPercent], ['/admin/insights', 'Phân tích bán hàng', BarChart3], ['/admin/analytics', 'Lượt truy cập', Eye], ['/admin/requests', 'Yêu cầu báo giá', FileUp]] },
+  { label: 'Bán hàng', icon: ClipboardList, items: [['/admin/orders', 'Đơn hàng', ClipboardList], ['/admin/channel-orders', 'Đơn ngoài web', ClipboardList], ['/admin/receivables', 'Công nợ & thu tiền', Wallet], ['/admin/customers', 'Khách hàng', Contact], ['/admin/insights', 'Phân tích bán hàng', BarChart3], ['/admin/requests', 'Yêu cầu báo giá', FileUp]] },
+  { label: 'Quản lý trang bán hàng', icon: Store, items: [['/admin/storefront', 'Tổng quan trang bán hàng', LayoutDashboard], ['/admin/look', 'Giao diện', Palette], ['/admin/notice', 'Thông báo & mở bán', Megaphone], ['/admin/payship', 'Thanh toán & giao hàng', Wallet], ['/admin/promos', 'Khuyến mãi', TicketPercent], ['/admin/loyalty', 'Khách thân thiết & mua nhiều', Gift], ['/admin/restock', 'Khách chờ hàng', Bell], ['/admin/analytics', 'Lượt truy cập', Eye], ['/admin/posts', 'Bài viết', Newspaper], ['/admin/showcase', 'Thư viện & đánh giá', Images]] },
   { label: 'Sản phẩm', icon: Boxes, items: [['/admin/products', 'Sản phẩm', Boxes], ['/admin/categories', 'Danh mục', Tags], ['/admin/colors', 'Màu nhựa', Palette]] },
   { label: 'Xưởng in', icon: Printer, items: [['/admin/workshop-home', 'Tổng quan xưởng', LayoutDashboard], ['/admin/workshop-board', 'Bảng công việc', ClipboardList], ['/admin/workshop', 'Đơn xưởng', Printer], ['/admin/printers', 'Máy in', Printer], ['/admin/print-profiles', 'Thông số in nhựa', Palette], ['/admin/queue', 'Hàng đợi in', CalendarClock], ['/admin/calendar', 'Lịch in', CalendarDays]] },
   { label: 'Tài chính', icon: Wallet, items: [['/admin/finance', 'Tổng quan tài chính', BarChart3], ['/admin/cash', 'Thu chi', Wallet], ['/admin/report', 'Báo cáo tháng', BarChart3], ['/admin/costing', 'Giá vốn & sao lưu', Calculator]] },
   { label: 'Kho', icon: Package, items: [['/admin/warehouse', 'Tổng quan kho', Package], ['/admin/stock', 'Kho nhựa & vật tư', Boxes], ['/admin/stocktake', 'Kiểm kho', ClipboardList], ['/admin/warehouse-log', 'Lịch sử xuất nhập', CalendarClock]] },
-  { label: 'Nội dung', icon: Newspaper, items: [['/admin/posts', 'Bài viết', Newspaper], ['/admin/showcase', 'Thư viện & đánh giá', Images]] },
   { label: 'Hệ thống', icon: Settings, items: [['/admin/users', 'Người dùng & quyền', Users], ['/admin/activity', 'Nhật ký thao tác', History], ['/admin/restore', 'Khôi phục dữ liệu', LifeBuoy], ['/admin/settings', 'Cài đặt', Settings]] },
 ]
 
@@ -37,8 +37,8 @@ function Group({ g, badges = {} }) {
   return (
     <div onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={hide}>
       <button type="button" onClick={(e) => (pos ? setPos(null) : show(e.currentTarget.parentElement))} aria-expanded={!!pos}
-        className={`flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${active ? 'bg-white/10 font-semibold text-white' : 'text-zinc-300 hover:bg-white/10'}`}>
-        <Icon size={18} />{g.label}{g.items.some(([to]) => badges[to]) && <b className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-onaccent">{g.items.reduce((n, [to]) => n + (badges[to] || 0), 0)}</b>}<ChevronRight size={14} className="ml-auto hidden md:block" />
+        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm leading-tight ${active ? 'bg-white/10 font-semibold text-white' : 'text-zinc-300 hover:bg-white/10'}`}>
+        <Icon size={18} className="shrink-0" /><span className="min-w-0">{g.label}</span>{g.items.some(([to]) => badges[to]) && <b className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1 text-[11px] text-onaccent">{g.items.reduce((n, [to]) => n + (badges[to] || 0), 0)}</b>}<ChevronRight size={14} className="ml-auto hidden shrink-0 md:block" />
       </button>
       {pos && (
         <div style={{ position: 'fixed', top: pos.top, left: pos.left }} onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={hide}
@@ -78,9 +78,9 @@ const menuFor = (u) => MENU.map((m) => (m.items ? { ...m, items: m.items.filter(
 /** Khung trang quản trị + chặn người không có quyền (admin vào hết; thành viên xưởng theo quyền – src/lib/perms.js) */
 export default function AdminLayout() {
   const { user, logout, ready } = useAuth(), { pathname } = useLocation()
-  const [orders] = useStore('orders'), [reqs] = useStore('requests')
+  const [orders] = useStore('orders'), [reqs] = useStore('requests'), [rs] = useStore('restock')
   const fresh = orders.filter((o) => o.status === 'new' || o.status === 'deposit' || o.refund?.state === 'pending').length, pend = reqs.filter((r) => r.status === 'pending').length
-  const badges = { '/admin/orders': fresh, '/admin/requests': pend }
+  const badges = { '/admin/orders': fresh, '/admin/requests': pend, '/admin/restock': rs.filter((r) => r.state === 'wait').length }
   const [sound, setSound] = useState(() => localStorage.getItem('ll3d:sound') !== 'off'), seen = useRef(null), [drawer, setDrawer] = useState(false)
   useEffect(() => setDrawer(false), [pathname])
   const canSee = user?.role === 'admin' || user?.role === 'staff'

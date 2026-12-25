@@ -47,8 +47,12 @@ const check = (f) => ({
 
 export default function Checkout() {
   useTitle('Thanh toán', 'Hoàn tất đơn hàng LayerLab 3D: COD hoặc chuyển khoản VietQR.', { noindex: true })
-  const { items, total, clear } = useCart()
+  const cart = useCart(), { clear } = cart
   const { user, saveProfile } = useAuth()
+  // Tài khoản shop (admin / thành viên) đặt ở đây = đơn shop tự lên: máy chủ không bắt cọc, không áp giảm mua nhiều / mã / điểm → hiện đúng như vậy
+  const shopAcc = ['admin', 'staff'].includes(user?.role)
+  const items = shopAcc ? cart.items.map(({ base, tierPct, ...i }) => (base ? { ...i, price: base } : i)) : cart.items // eslint-disable-line no-unused-vars
+  const total = items.reduce((s, i) => s + i.qty * i.price, 0)
   const [st] = useStore('settings')
   const { notes, bad } = useCartCheck()
   const [busy, setBusy] = useState(false)
@@ -68,14 +72,14 @@ export default function Checkout() {
   const isNew = !!user && f.address.trim().length >= 8 && !hasAddr(book, f.address) && book.length < MAX_ADDR
   const zone = f.zone || st.shipZones?.[0]?.id || '', ship = shipOf(st, total, zone)
   const [promo, setPromo] = useState({ res: { disc: null, ship: null }, codes: [] }) // mã khuyến mãi (máy chủ tính lại khi đặt)
-  const pd = promo.res.disc, ps = promo.res.ship, off0 = Math.min((pd?.off || 0) + (ps?.off || 0), total + ship)
+  const pd = promo.res.disc, ps = promo.res.ship, off0 = shopAcc ? 0 : Math.min((pd?.off || 0) + (ps?.off || 0), total + ship)
   // Mã giới thiệu (đơn đầu tiên) + dùng điểm thưởng – tính sau mã khuyến mãi, máy chủ tính lại khi đặt (migration 017)
   const [refC, setRefC] = useState(savedRef), [usePts, setUsePts] = useState(false), L = useLoyalty(user, refC, f.phone)
-  const refOff = L.refOn && L.ref?.ok ? Math.min(L.refOff, total + ship - off0) : 0
-  const ptsMax = user && L.ptOn && L.ptVal > 0 ? Math.max(0, Math.min(L.points || 0, Math.floor(((total + ship - off0 - refOff) * L.ptMax) / 100 / L.ptVal))) : 0
+  const refOff = !shopAcc && L.refOn && L.ref?.ok ? Math.min(L.refOff, total + ship - off0) : 0
+  const ptsMax = !shopAcc && user && L.ptOn && L.ptVal > 0 ? Math.max(0, Math.min(L.points || 0, Math.floor(((total + ship - off0 - refOff) * L.ptMax) / 100 / L.ptVal))) : 0
   const ptsUse = usePts ? ptsMax : 0, ptsOff = ptsUse * L.ptVal, off = off0 + refOff + ptsOff, grand = total + ship - off
-  const earn = L.ptOn ? Math.floor(Math.max(0, grand - ship) / L.ptPer) : 0
-  const dep = f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, grand) : 0 // đơn COD phải cọc trước, tính trên số tiền sau giảm (máy chủ tính lại)
+  const earn = !shopAcc && L.ptOn ? Math.floor(Math.max(0, grand - ship) / L.ptPer) : 0
+  const dep = !shopAcc && f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, grand) : 0 // đơn COD phải cọc trước, tính trên số tiền sau giảm (máy chủ tính lại)
   useEffect(() => { if (items.length) track('checkout') }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.classList.add('checkout-bar'); return () => document.documentElement.classList.remove('checkout-bar') }, [])
   const set = (k) => (e) => { if (k === 'address') setPick(null); setF({ ...f, [k]: e.target.value }) }
@@ -146,11 +150,12 @@ export default function Checkout() {
                 <input type="radio" name="pay" checked={f.payment === v} onChange={() => setF({ ...f, payment: v })} className="accent-orange-500" />
                 <I size={22} className={f.payment === v ? 'shrink-0 text-accent' : 'shrink-0 text-zinc-400'} />
                 <span className="min-w-0"><span className="block text-sm font-medium text-white">{l}</span>
-                  <small className="block text-xs text-zinc-500">{v === 'cod' && depPct(st) > 0 ? `Cần đặt cọc trước ${depPct(st)}% qua chuyển khoản, phần còn lại trả khi nhận` : v === 'bank' && autoBankOn(st) ? 'Có mã QR sau khi đặt – hệ thống tự xác nhận trong khoảng 1 phút' : d}</small></span>
+                  <small className="block text-xs text-zinc-500">{v === 'cod' && !shopAcc && depPct(st) > 0 ? `Cần đặt cọc trước ${depPct(st)}% qua chuyển khoản, phần còn lại trả khi nhận` : v === 'bank' && autoBankOn(st) ? 'Có mã QR sau khi đặt – hệ thống tự xác nhận trong khoảng 1 phút' : d}</small></span>
               </label>) })}
           </div>
           {dep > 0 && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">Đơn thanh toán khi nhận hàng cần <b>đặt cọc {depPct(st)}% = {formatVND(dep)}</b> qua chuyển khoản (có mã QR sau khi đặt). Shop nhận cọc thì mới bắt đầu làm đơn; phần còn lại {formatVND(grand - dep)} trả khi nhận hàng. Sau {depHours(st)} giờ chưa cọc, đơn tự hủy.</p>}
         </Sec>
+        {shopAcc ? <p className="rounded-2xl border border-sky-500/40 bg-sky-500/10 p-4 text-sm text-sky-100"><b>Bạn đang đăng nhập tài khoản shop ({user.role === 'admin' ? 'admin' : 'thành viên'}).</b> Đơn đặt ở đây được tính như đơn shop tự lên: không cần cọc, không áp giảm giá mua nhiều, mã khuyến mãi, mã giới thiệu hay điểm thưởng. Muốn thử đúng như khách, hãy mở tab ẩn danh (Ctrl + Shift + N) rồi đặt đơn.</p> :
         <Sec n="4" title="Mã giảm giá"><PromoBox items={items} ship={ship} phone={f.phone} onChange={setPromo} />
           {L.refOn && L.refOff > 0 && (
             <Field label={`Mã giới thiệu của bạn bè (đơn đầu tiên giảm ${formatVND(L.refOff)})`}>
@@ -162,7 +167,7 @@ export default function Checkout() {
               <input type="checkbox" checked={usePts && ptsMax > 0} disabled={!ptsMax} onChange={(e) => setUsePts(e.target.checked)} className="h-4 w-4 accent-orange-500" />
               <span>Bạn có <b className="text-white">{L.points} điểm</b>{ptsMax > 0 ? <> – dùng <b className="text-white">{ptsMax} điểm</b> giảm <b className="text-emerald-400">{formatVND(ptsMax * L.ptVal)}</b></> : ' – đơn này chưa dùng được điểm'}<small className="block text-xs text-zinc-500">1 điểm = {formatVND(L.ptVal)}, trả tối đa {L.ptMax}% giá trị đơn</small></span>
             </label>) : <p className="text-xs text-zinc-500">Mua {formatVND(L.ptPer)} được 1 điểm (1 điểm = {formatVND(L.ptVal)}) – cộng khi đơn giao xong.</p>)}
-        </Sec>
+        </Sec>}
       </div>
       <aside id="tom-tat-don" className="h-fit scroll-mt-20 rounded-2xl border border-white/10 bg-ink-800 p-6 md:sticky md:top-24 md:col-span-2">
         <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold text-white">Đơn hàng ({items.reduce((s, i) => s + i.qty, 0)} sản phẩm)</h2><Link to="/gio-hang" className="text-sm text-accent hover:underline">Sửa giỏ hàng</Link></div>

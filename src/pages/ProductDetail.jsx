@@ -5,7 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Expand, Gift, Info, MessageCircle, Mi
 import { formatVND } from '../data/products.js'
 import { useLoaded, useStore } from '../lib/store.js'
 import { findBySlug, useTitle } from '../lib/seo.js'
-import { colorsOf, imagesOf, needsChoice, noteFieldsOf, priceRange, printNotesOf, tierNext, tierPct, tierPrice, tiersOf, variantsOf } from '../lib/product.js'
+import { colorsOf, imagesOf, needsChoice, noteFieldsOf, priceRange, printNotesOf, tierNext, tierOnOf, tierPct, tierPrice, tiersOf, variantsOf } from '../lib/product.js'
 import RestockBox from '../components/RestockBox.jsx'
 import { shownSold, soldText } from '../lib/sold.js'
 import { copyText } from '../lib/clipboard.js'
@@ -74,7 +74,7 @@ export default function ProductDetail() {
   }
   const price = v ? +v.price : vs.length ? Math.min(...vs.map((x) => +x.price || 0)) : p.price
   // Giảm giá mua nhiều: tính cả số đã có trong giỏ (cùng sản phẩm, mọi màu / phân loại)
-  const tiers = tiersOf(p), inCart = cartItems.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0), tp = tierPct(p, qty + inCart), tn = tierNext(p, qty + inCart)
+  const tiers = tierOnOf(st) ? tiersOf(p) : [], inCart = cartItems.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0), tp = tiers.length ? tierPct(p, qty + inCart) : 0, tn = tiers.length ? tierNext(p, qty + inCart) : null
   const sub = tierPrice(price, tp) * qty + addons.filter((x) => adds.includes(x.id)).reduce((t, x) => t + x.price, 0), left = st.freeShipOver ? st.freeShipOver - cartTotal - sub : 0
   const zones = (st.shipZones || []).filter((z) => +z.fee >= 0), shipFrom = zones.length ? Math.min(...zones.map((z) => +z.fee)) : +st.shipFee || 0
   const sold = shownSold(p, st), zalo = st.zalo || SITE.zalo

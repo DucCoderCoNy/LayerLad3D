@@ -12,7 +12,7 @@ import { freeShipGap, liveOf } from '../lib/cartUtils.js'
 
 /** Giỏ hàng trượt từ cạnh phải: thanh tiến độ miễn phí ship, gợi ý mua thêm, tới thanh toán */
 export default function CartDrawer() {
-  const { items, open, setOpen, setQty, removeItem, total, addItem } = useCart()
+  const { items, open, setOpen, setQty, removeItem, undo, undoRemove, total, addItem } = useCart()
   const [st] = useStore('settings'), [products] = useStore('products'), [colors] = useStore('colors')
   const gap = items.length ? freeShipGap(st, total) : null
   useEffect(() => {
@@ -84,6 +84,10 @@ export default function CartDrawer() {
               </div>
             </section>)}
         </div>
+        {undo && (
+          <div role="status" className="flex items-center gap-3 border-t border-white/10 bg-ink-800 px-5 py-3 text-sm text-zinc-200">
+            <span className="min-w-0 flex-1 truncate">Đã xóa “{undo.it.name}”</span><button type="button" onClick={undoRemove} className="shrink-0 font-semibold text-accent hover:underline">Hoàn tác</button>
+          </div>)}
         {items.length > 0 && (
           <div className="border-t border-white/10 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             <div className="mb-3 flex justify-between text-lg"><span className="text-zinc-400">Tạm tính</span><b className="text-white">{formatVND(total)}</b></div>

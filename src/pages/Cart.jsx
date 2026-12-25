@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Info, Minus, Plus, Trash2 } from 'lucide-react'
 import { useCart } from '../context/CartContext.jsx'
@@ -16,13 +16,8 @@ import { colorsOf, imagesOf, needsChoice, noteText } from '../lib/product.js'
 /** Trang giỏ hàng đầy đủ (ngoài ngăn kéo giỏ nhanh) */
 export default function Cart() {
   useTitle('Giỏ hàng')
-  const { items, setItems, setQty, removeItem, total, addItem, setOpen } = useCart(), [st] = useStore('settings'), [products] = useStore('products'), [colors] = useStore('colors')
+  const { items, setQty, removeItem, undo, undoRemove, total, addItem, setOpen } = useCart(), [st] = useStore('settings'), [products] = useStore('products'), [colors] = useStore('colors')
   const gap = freeShipGap(st, total), { live, notes, bad } = useCartCheck()
-  // Xóa nhầm → hoàn tác trong 6 giây
-  const [undo, setUndo] = useState(null), timer = useRef(0)
-  const remove = (i) => { const at = items.findIndex((x) => x.key === i.key); removeItem(i.key); setUndo({ i, at }); clearTimeout(timer.current); timer.current = setTimeout(() => setUndo(null), 6000) }
-  const restore = () => { if (!undo) return; setItems((c) => (c.some((x) => x.key === undo.i.key) ? c : [...c.slice(0, undo.at), undo.i, ...c.slice(undo.at)])); setUndo(null) }
-  useEffect(() => () => clearTimeout(timer.current), [])
   // Điện thoại: thanh tổng tiền + Thanh toán dính đáy (thay chỗ thanh điều hướng)
   useEffect(() => { if (!items.length || !matchMedia('(max-width: 767px)').matches) return; document.documentElement.classList.add('has-buybar'); return () => document.documentElement.classList.remove('has-buybar') }, [items.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -33,7 +28,7 @@ export default function Cart() {
 
   const undoBar = undo && (
     <div role="status" className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex w-fit max-w-[92vw] items-center gap-3 rounded-xl border border-white/10 bg-ink-800 px-4 py-2.5 text-sm text-zinc-200 shadow-xl md:bottom-6">
-      <span className="truncate">Đã xóa “{undo.i.name}”</span><button type="button" onClick={restore} className="shrink-0 font-semibold text-accent hover:underline">Hoàn tác</button>
+      <span className="truncate">Đã xóa “{undo.it.name}”</span><button type="button" onClick={undoRemove} className="shrink-0 font-semibold text-accent hover:underline">Hoàn tác</button>
     </div>)
   if (!items.length) return (
     <div className="mx-auto max-w-3xl px-5 py-24 text-center"><h1 className="font-display text-3xl font-bold text-white">Giỏ hàng trống</h1>
@@ -68,7 +63,7 @@ export default function Cart() {
                       <span className="w-8 text-center text-white" aria-live="polite">{i.qty}</span>
                       <button aria-label="Tăng số lượng" disabled={i.qty >= max} title={i.qty >= max ? `Chỉ còn ${max} sản phẩm` : undefined} onClick={() => setQty(i.key, Math.min(max, i.qty + 1))} className="grid h-9 w-9 place-items-center rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40"><Plus size={14} /></button>
                     </>}
-                    <button aria-label={`Xóa ${i.name} khỏi giỏ`} onClick={() => remove(i)} className="ml-auto flex items-center gap-1 p-2 text-sm text-zinc-500 hover:text-red-400"><Trash2 size={17} /><span className="max-sm:hidden">Xóa</span></button>
+                    <button aria-label={`Xóa ${i.name} khỏi giỏ`} onClick={() => removeItem(i.key)} className="ml-auto flex items-center gap-1 p-2 text-sm text-zinc-500 hover:text-red-400"><Trash2 size={17} /><span className="max-sm:hidden">Xóa</span></button>
                   </div>
                 </div>
               </li>)

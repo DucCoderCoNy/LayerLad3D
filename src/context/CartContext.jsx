@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { track } from '../lib/stats.js'
 
 const CartContext = createContext(null)
@@ -30,13 +30,20 @@ export function CartProvider({ children }) {
     setOpen(true)
   }
   const setQty = (key, qty) => setItems((c) => c.map((i) => (i.key === key ? { ...i, qty: Math.max(1, qty) } : i)))
-  const removeItem = (key) => setItems((c) => c.filter((i) => i.key !== key))
+  // Xóa món → nhớ 6 giây để bấm "Hoàn tác" (ngăn giỏ trượt và trang /gio-hang dùng chung)
+  const [undo, setUndo] = useState(null), ut = useRef(0)
+  const removeItem = (key) => {
+    const at = items.findIndex((i) => i.key === key)
+    if (at >= 0) { setUndo({ it: items[at], at }); clearTimeout(ut.current); ut.current = setTimeout(() => setUndo(null), 6000) }
+    setItems((c) => c.filter((i) => i.key !== key))
+  }
+  const undoRemove = () => { if (!undo) return; setItems((c) => (c.some((x) => x.key === undo.it.key) ? c : [...c.slice(0, undo.at), undo.it, ...c.slice(undo.at)])); setUndo(null); clearTimeout(ut.current) }
   const clear = () => setItems([])
 
   const value = useMemo(() => ({
-    items, addItem, addConfigured, setQty, removeItem, clear, open, setOpen, setItems,
+    items, addItem, addConfigured, setQty, removeItem, undo, undoRemove, clear, open, setOpen, setItems,
     count: items.reduce((s, i) => s + i.qty, 0),
     total: items.reduce((s, i) => s + i.qty * i.price, 0),
-  }), [items, open])
+  }), [items, open, undo])
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

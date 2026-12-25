@@ -22,6 +22,7 @@ import PromoBox from '../components/PromoBox.jsx'
 import { forgetCode } from '../lib/promo.js'
 import { normRef, savedRef, useLoyalty } from '../lib/loyalty.js'
 import { autoBankOn, useLivePay } from '../lib/sepay.js'
+import { GIFT_MSG_MAX, giftFeeOf, giftOnOf } from '../lib/gift.js'
 
 /** Phí ship: miễn phí khi đơn đạt ngưỡng trong Cài đặt */
 export const shipOf = (st, subtotal, zone) => {
@@ -51,7 +52,7 @@ export default function Checkout() {
   const { user, saveProfile } = useAuth()
   // Tài khoản shop (admin / thành viên) đặt ở đây = đơn shop tự lên: máy chủ không bắt cọc, không áp giảm mua nhiều / mã / điểm → hiện đúng như vậy
   const shopAcc = ['admin', 'staff'].includes(user?.role)
-  const items = shopAcc ? cart.items.map(({ base, tierPct, ...i }) => (base ? { ...i, price: base } : i)) : cart.items // eslint-disable-line no-unused-vars
+  const items = shopAcc ? cart.items.map(({ base, tierPct, ...i }) => (tierPct ? { ...i, price: base } : { ...i, ...(base && { base }) })) : cart.items // eslint-disable-line no-unused-vars
   const total = items.reduce((s, i) => s + i.qty * i.price, 0)
   const [st] = useStore('settings')
   const { notes, bad } = useCartCheck()
@@ -75,10 +76,11 @@ export default function Checkout() {
   const pd = promo.res.disc, ps = promo.res.ship, off0 = shopAcc ? 0 : Math.min((pd?.off || 0) + (ps?.off || 0), total + ship)
   // Mã giới thiệu (đơn đầu tiên) + dùng điểm thưởng – tính sau mã khuyến mãi, máy chủ tính lại khi đặt (migration 017)
   const [refC, setRefC] = useState(savedRef), [usePts, setUsePts] = useState(false), L = useLoyalty(user, refC, f.phone)
+  const [gift, setGift] = useState({ on: false, msg: '', noPrice: false }), giftFee = gift.on && giftOnOf(st) ? giftFeeOf(st) : 0
   const refOff = !shopAcc && L.refOn && L.ref?.ok ? Math.min(L.refOff, total + ship - off0) : 0
   const ptsMax = !shopAcc && user && L.ptOn && L.ptVal > 0 ? Math.max(0, Math.min(L.points || 0, Math.floor(((total + ship - off0 - refOff) * L.ptMax) / 100 / L.ptVal))) : 0
-  const ptsUse = usePts ? ptsMax : 0, ptsOff = ptsUse * L.ptVal, off = off0 + refOff + ptsOff, grand = total + ship - off
-  const earn = !shopAcc && L.ptOn ? Math.floor(Math.max(0, grand - ship) / L.ptPer) : 0
+  const ptsUse = usePts ? ptsMax : 0, ptsOff = ptsUse * L.ptVal, off = off0 + refOff + ptsOff, grand = total + ship - off + giftFee
+  const earn = !shopAcc && L.ptOn ? Math.floor(Math.max(0, grand - ship - giftFee) / L.ptPer) : 0
   const dep = !shopAcc && f.payment === 'cod' && depPct(st) > 0 ? depositOf(st, grand) : 0 // đơn COD phải cọc trước, tính trên số tiền sau giảm (máy chủ tính lại)
   useEffect(() => { if (items.length) track('checkout') }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.documentElement.classList.add('checkout-bar'); return () => document.documentElement.classList.remove('checkout-bar') }, [])
@@ -100,7 +102,7 @@ export default function Checkout() {
     const id = 'DH' + Date.now().toString(36).toUpperCase().slice(-5) + Math.random().toString(36).slice(2, 5).toUpperCase()
     setBusy(true); setErr('')
     const customer = { ...f, name: f.name.trim(), phone: f.phone.replace(/[\s.]/g, ''), address: f.address.trim(), zone }
-    placeOrder({ id, userId: user?.id || null, customer, items: items.map(({ image, ...i }) => i), subtotal: total, ship, discount: off, promoCodes: promo.codes, refCode: refOff > 0 ? normRef(refC) : '', pointsUse: ptsUse, total: grand, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
+    placeOrder({ id, userId: user?.id || null, customer, items: items.map(({ image, ...i }) => i), subtotal: total, ship, discount: off, promoCodes: promo.codes, refCode: refOff > 0 ? normRef(refC) : '', pointsUse: ptsUse, ...(giftFee > 0 && { gift: { on: true, msg: gift.msg.trim(), noPrice: gift.noPrice } }), total: grand, status: 'new', paid: false, payStatus: 'unpaid', createdAt: Date.now() })
       .then(async () => {
         // Lưu địa chỉ mới vào sổ (lỗi cũng không chặn đơn đã đặt)
         if (isNew && keep) await saveProfile({ addresses: upsertAddr(book, { label: book.length ? 'Khác' : 'Nhà riêng', name: customer.name, phone: customer.phone, address: customer.address, zone, def: !book.length }) }).catch(() => {})
@@ -141,6 +143,15 @@ export default function Checkout() {
           {st.shipZones?.length > 0 && <Field label="Khu vực giao hàng"><select value={zone} onChange={set('zone')} className={inp}>{st.shipZones.map((z) => <option key={z.id} value={z.id}>{z.name} – {total >= st.freeShipOver && st.freeShipOver > 0 ? 'Miễn phí' : formatVND(z.fee)}</option>)}</select></Field>}
           {eta && <p className="flex items-center gap-2 text-sm text-zinc-300"><Truck size={16} className="text-accent" />Dự kiến nhận hàng: <b className="text-white">{eta}</b></p>}
           <Field label="Ghi chú cho shop (không bắt buộc)"><textarea rows={2} value={f.note} onChange={set('note')} placeholder="Vd: giao giờ hành chính, gọi trước khi giao…" className={inp} /></Field>
+          {giftOnOf(st) && <div className={`rounded-xl border p-3 text-sm ${gift.on ? 'border-accent bg-accent/10' : 'border-white/10'}`}>
+            <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" checked={gift.on} onChange={(e) => setGift({ ...gift, on: e.target.checked })} className="h-4 w-4 accent-orange-500" />
+              <span><b className="text-white">🎁 Gói quà {giftFeeOf(st) > 0 ? `(+${formatVND(giftFeeOf(st))})` : '(miễn phí)'}</b><small className="block text-xs text-zinc-500">Hộp quà + thiệp viết lời nhắn của bạn (thiệp miễn phí)</small></span></label>
+            {gift.on && <div className="mt-3 space-y-2">
+              <textarea rows={2} maxLength={GIFT_MSG_MAX} value={gift.msg} onChange={(e) => setGift({ ...gift, msg: e.target.value })} placeholder="Lời nhắn trên thiệp (không bắt buộc), vd: Chúc mừng sinh nhật Lan!" className={inp} aria-label="Lời nhắn trên thiệp" />
+              <p className="text-right text-xs text-zinc-500">{gift.msg.length}/{GIFT_MSG_MAX}</p>
+              <label className="flex items-center gap-2 text-zinc-300"><input type="checkbox" checked={gift.noPrice} onChange={(e) => setGift({ ...gift, noPrice: e.target.checked })} className="accent-orange-500" />Không in giá trên phiếu giao (gửi tặng người khác)</label>
+            </div>}
+          </div>}
           {!user && <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-orange-500" />Ghi nhớ tên, SĐT, địa chỉ trên máy này cho lần sau <span className="text-zinc-500">(bỏ tick nếu dùng máy chung)</span></label>}
         </Sec>
         <Sec n="3" title="Thanh toán">
@@ -179,11 +190,12 @@ export default function Checkout() {
         <div className="mt-4 space-y-1 border-t border-white/10 pt-4 text-sm">
           <div className="flex justify-between text-zinc-400"><span>Tạm tính</span><span>{formatVND(total)}</span></div>
           <div className="flex justify-between text-zinc-400"><span>Phí giao hàng</span><span>{ship ? formatVND(ship) : 'Miễn phí'}</span></div>
+          {giftFee > 0 && <div className="flex justify-between text-zinc-400"><span>Gói quà + thiệp</span><span>{formatVND(giftFee)}</span></div>}
           {pd && <div className="flex justify-between text-emerald-400"><span>{pd.auto ? pd.name : `Mã ${pd.code}`}</span><span>−{formatVND(pd.off)}</span></div>}
           {ps && <div className="flex justify-between text-emerald-400"><span>{ps.auto ? ps.name : `Mã ${ps.code}`} (phí ship)</span><span>−{formatVND(ps.off)}</span></div>}
           {refOff > 0 && <div className="flex justify-between text-emerald-400"><span>Mã giới thiệu {normRef(refC)}</span><span>−{formatVND(refOff)}</span></div>}
           {ptsOff > 0 && <div className="flex justify-between text-emerald-400"><span>Dùng {ptsUse} điểm</span><span>−{formatVND(ptsOff)}</span></div>}
-          <div className="flex justify-between pt-2 text-lg font-bold text-white"><span>Tổng</span><span className="text-accent">{off > 0 && <s className="mr-2 text-sm font-normal text-zinc-500">{formatVND(total + ship)}</s>}{formatVND(grand)}</span></div>
+          <div className="flex justify-between pt-2 text-lg font-bold text-white"><span>Tổng</span><span className="text-accent">{off > 0 && <s className="mr-2 text-sm font-normal text-zinc-500">{formatVND(total + ship + giftFee)}</s>}{formatVND(grand)}</span></div>
           {off > 0 && <p className="text-right text-xs text-emerald-400">Bạn tiết kiệm {formatVND(off)}</p>}
           {earn > 0 && <p className="text-right text-xs text-zinc-400">{user ? <>Nhận <b className="text-accent">+{earn} điểm</b> khi đơn giao xong</> : <><Link to="/login" className="text-accent hover:underline">Đăng nhập</Link> để tích +{earn} điểm cho đơn này</>}</p>}
           {dep > 0 && <><div className="flex justify-between pt-1 text-amber-300"><span>Cọc trước ({depPct(st)}%)</span><b>{formatVND(dep)}</b></div><div className="flex justify-between text-zinc-400"><span>Trả khi nhận hàng</span><span>{formatVND(grand - dep)}</span></div></>}

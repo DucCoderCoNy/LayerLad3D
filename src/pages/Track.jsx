@@ -68,6 +68,7 @@ export default function Track() {
               <span>Thanh toán: {o.customer?.payment === 'bank' ? 'Chuyển khoản' : 'COD'}</span><Badge map={PAY_STATUS} v={payStatusOf(o)} />
               {paidOf(o) > 0 && dueOf(o) > 0 && <span>· Đã trả {formatVND(paidOf(o))}, còn <b className="text-accent">{formatVND(dueOf(o))}</b></span>}
             </div>
+            {o.status === 'done' && <Link to={`/danh-gia/${o.id}`} state={{ phone: normPhone(phone) }} className="inline-flex rounded-xl border border-amber-400/60 px-4 py-2 text-sm font-medium text-amber-300 hover:bg-amber-400/10">★ Đánh giá sản phẩm</Link>}
             {o.customer && <p className="rounded-xl bg-white/5 px-4 py-3 text-xs text-zinc-500">Người nhận: {o.customer.name} · {o.customer.phone} · {o.customer.address}</p>}
           </article>))}
       </div>

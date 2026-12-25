@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supa } from '../../lib/store.js'
+import { supa, useStore } from '../../lib/store.js'
 import { findChats, getConfig, saveConfig, sendTest } from '../../lib/telegram.js'
 import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 
@@ -11,6 +11,7 @@ export default function TelegramBox() {
   const [f, setF] = useState({ token: '', chat: '', orders: true, contact: true, daily: true, hour: 21, low: true, lowsup: true })
   const [busy, setBusy] = useState(''), [note, setNote] = useState(null), [chats, setChats] = useState(null)
   const set = (k, v) => setF((c) => ({ ...c, [k]: v }))
+  const [st, setSt] = useStore('settings'), period = (k) => run(k, async () => { const { error } = await supa.rpc('tg_admin_period', { kind: k }); if (error) throw new Error(/tg_admin_period/.test(error.message) ? 'Cần chạy migration 019 trên Supabase trước' : error.message); return `Đã gửi báo cáo ${k === 'week' ? 'tuần trước' : 'tháng trước'} về Telegram.` })
   const apply = (c) => { setCfg(c); setF((x) => ({ ...x, token: '', chat: c.chat || '', orders: c.orders ?? true, contact: c.contact ?? true, daily: c.daily ?? true, hour: c.hour ?? 21, low: c.low ?? true, lowsup: c.lowsup ?? true })) }
   useEffect(() => { if (supa) getConfig().then(apply).catch((e) => setLoadErr(e.message)) }, [])
 
@@ -67,6 +68,8 @@ export default function TelegramBox() {
           <select value={f.hour} onChange={(e) => set('hour', +e.target.value)} disabled={!f.daily} aria-label="Giờ gửi báo cáo" className={`${inp} !w-24`}>{HOURS.map((h) => <option key={h} value={h}>{h}:00</option>)}</select><span className="text-xs text-zinc-500">(giờ Việt Nam)</span></div>
         <label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={f.low} onChange={(e) => set('low', e.target.checked)} className="accent-orange-500" />Báo ngay khi nhựa sắp hết <span className="text-xs text-zinc-500">(tổng 1 loại + màu vừa xuống dưới mức tối thiểu ở Tổng quan kho, và khi hết hẳn)</span></label>
         <label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={f.lowsup} onChange={(e) => set('lowsup', e.target.checked)} className="accent-orange-500" />Báo ngay khi vật tư sắp hết <span className="text-xs text-zinc-500">(món có ô "Cảnh báo khi còn ≤")</span></label>
+        <label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={st.tgWeekly !== false} onChange={(e) => setSt({ ...st, tgWeekly: e.target.checked })} className="accent-orange-500" />Báo cáo tuần <span className="text-xs text-zinc-500">(8:00 sáng thứ Hai – doanh thu, đơn, món bán chạy, khách mới / quay lại, lượt truy cập so với tuần trước; lưu ngay)</span></label>
+        <label className="flex items-center gap-2 text-zinc-200"><input type="checkbox" checked={st.tgMonthly !== false} onChange={(e) => setSt({ ...st, tgMonthly: e.target.checked })} className="accent-orange-500" />Báo cáo tháng <span className="text-xs text-zinc-500">(8:00 sáng ngày 1 – tổng kết tháng trước; lưu ngay)</span></label>
         <p className="text-xs text-zinc-500">Đơn do admin tự tạo (thủ công / ngoài web) không báo. Link trong tin mở về: {window.location.origin}</p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -74,6 +77,8 @@ export default function TelegramBox() {
         <button type="button" disabled={!!busy || !ready} onClick={() => run('msg', () => sendTest('msg'))} className={btn2}>{busy === 'msg' ? 'Đang gửi…' : 'Gửi tin thử'}</button>
         <button type="button" disabled={!!busy || !ready} onClick={() => run('order', () => sendTest('order'))} className={btn2}>{busy === 'order' ? 'Đang gửi…' : 'Gửi thử đơn mới nhất'}</button>
         <button type="button" disabled={!!busy || !ready} onClick={() => run('report', () => sendTest('report'))} className={btn2}>{busy === 'report' ? 'Đang gửi…' : 'Gửi thử báo cáo hôm nay'}</button>
+        <button type="button" disabled={!!busy || !ready} onClick={() => period('week')} className={btn2}>{busy === 'week' ? 'Đang gửi…' : 'Gửi thử báo cáo tuần'}</button>
+        <button type="button" disabled={!!busy || !ready} onClick={() => period('month')} className={btn2}>{busy === 'month' ? 'Đang gửi…' : 'Gửi thử báo cáo tháng'}</button>
         <button type="button" disabled={!!busy || !ready} onClick={() => run('low', () => sendTest('low'))} className={btn2}>{busy === 'low' ? 'Đang gửi…' : 'Gửi thử nhựa sắp hết'}</button>
       </div>
       {note && <p className={`rounded-lg p-3 text-sm ${note.ok ? 'bg-emerald-500/10 text-emerald-200' : 'bg-red-500/10 text-red-200'}`}>{note.text}</p>}

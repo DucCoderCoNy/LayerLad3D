@@ -5,6 +5,7 @@ import Process from '../components/home/Process.jsx'
 import { useTitle } from '../lib/seo.js'
 import Reveal from '../components/Reveal.jsx'
 import PromoDeals from '../components/home/PromoDeals.jsx'
+import FlashSale from '../components/home/FlashSale.jsx'
 
 export default function Home() {
   useTitle()
@@ -12,6 +13,7 @@ export default function Home() {
     <>
       <Hero />
       <PromoDeals />
+      <FlashSale />
       <Process />
       <Reveal><Categories /></Reveal>
       <Reveal><FeaturedProducts /></Reveal>

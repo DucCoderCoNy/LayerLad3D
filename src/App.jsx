@@ -6,6 +6,7 @@ import Shop from './pages/Shop.jsx'
 import ProductDetail from './pages/ProductDetail.jsx'
 import Checkout, { OrderDone } from './pages/Checkout.jsx'
 import Track from './pages/Track.jsx'
+import Review from './pages/Review.jsx'
 import News, { Post } from './pages/News.jsx'
 import Gallery from './pages/Gallery.jsx'
 import { Contact, Faq, Policy } from './pages/Info.jsx'
@@ -30,6 +31,7 @@ const AdminUsers = L(() => import('./pages/admin/AdminUsers.jsx'))
 const AdminSettings = L(() => import('./pages/admin/AdminSettings.jsx'))
 const StorefrontHome = L(() => import('./pages/admin/StorefrontHome.jsx'))
 const RestockPanel = L(() => import('./pages/admin/RestockPanel.jsx'))
+const AdminReviews = L(() => import('./pages/admin/AdminReviews.jsx'))
 const WorkshopOrders = L(() => import('./pages/admin/WorkshopOrders.jsx'))
 const WorkshopQueue = L(() => import('./pages/admin/WorkshopQueue.jsx'))
 const WorkshopStock = L(() => import('./pages/admin/WorkshopStock.jsx'))
@@ -70,6 +72,7 @@ export default function App() {
           <Route path="checkout" element={<Checkout />} />
           <Route path="order/:id" element={<OrderDone />} />
           <Route path="tra-cuu" element={<Track />} />
+          <Route path="danh-gia/:id" element={<Review />} />
           <Route path="tin-tuc" element={<News />} />
           <Route path="tin-tuc/:id" element={<Post />} />
           <Route path="thu-vien" element={<Gallery />} />
@@ -121,6 +124,7 @@ export default function App() {
           <Route path="payship" element={<AdminSettings key="pay" only="pay" />} />
           <Route path="loyalty" element={<AdminSettings key="loyal" only="loyal" />} />
           <Route path="restock" element={<RestockPanel />} />
+          <Route path="reviews" element={<AdminReviews />} />
           <Route path="activity" element={<AdminActivity />} />
           <Route path="analytics" element={<AdminAnalytics />} />
           <Route path="restore" element={<AdminRestore />} />

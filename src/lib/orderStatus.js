@@ -5,12 +5,12 @@
 //  - Sang Đang giao (hoặc Hoàn thành): trừ đồ đóng gói theo quy tắc đóng gói (1 lần). Quay lại trước đó / bị hủy: hoàn lại.
 import { ORDER_STATUS, payStatusOf } from '../components/ui.jsx'
 import { getStore, write } from './store.js'
+import { qtyOf, withComboStock } from './product.js'
 import { deductForOrder, restoreForOrder, usageOf } from './filament.js'
 import { logMoves, prodMove } from './warehouse.js'
 import { autoFilOn } from './printJobs.js'
 import { PACKED_ST, deductPack, packFor, restorePack } from './supplies.js'
 
-const qtyOf = (o, id) => (o.items || []).filter((i) => i.id === id).reduce((n, i) => n + (Number(i.qty) || 0), 0)
 /** Thêm 1 dòng vào lịch sử đơn */
 export const histAdd = (o, text) => [...(o.history || []), { t: Date.now(), text }].slice(-50)
 
@@ -21,7 +21,7 @@ export function moveProducts(o, dir, reason, note) {
   const after = (p) => Math.max(0, p.stock + dir * qtyOf(o, p.id))
   logMoves(hit.map((p) => prodMove(p, dir * qtyOf(o, p.id), reason, after(p), { ref: o.id, note })))
   const vq = (p, v) => (o.items || []).filter((i) => i.id === p.id && i.variant === v.id).reduce((n, i) => n + (Number(i.qty) || 0), 0) // tồn kho của phân loại
-  write('products', products.map((p) => (qtyOf(o, p.id) ? { ...p, stock: after(p), ...(p.variants?.length && { variants: p.variants.map((v) => (vq(p, v) ? { ...v, stock: Math.max(0, (+v.stock || 0) + dir * vq(p, v)) } : v)) }) } : p)))
+  write('products', withComboStock(products.map((p) => (qtyOf(o, p.id) ? { ...p, stock: after(p), ...(p.variants?.length && { variants: p.variants.map((v) => (vq(p, v) ? { ...v, stock: Math.max(0, (+v.stock || 0) + dir * vq(p, v)) } : v)) }) } : p))))
 }
 
 /** Tính phần cần cập nhật vào đơn khi đổi trạng thái (và làm luôn việc kho). Trả về { d, msg } – msg là câu thông báo cho admin (có thể rỗng). */

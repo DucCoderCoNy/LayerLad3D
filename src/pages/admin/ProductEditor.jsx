@@ -5,7 +5,7 @@ import { uid, useStore } from '../../lib/store.js'
 import { uploadImage } from '../../lib/upload.js'
 import { productPath, slugify } from '../../lib/seo.js'
 import { logMoves, prodMove } from '../../lib/warehouse.js'
-import { MAX_NOTE_FIELDS, MAX_TIERS, needsChoice, tierPrice, tiersOf } from '../../lib/product.js'
+import { MAX_COMBO, MAX_NOTE_FIELDS, MAX_TIERS, comboOf, comboRetail, comboStock, needsChoice, saleOf, salePrice, tierPrice, tiersOf, variantsOf } from '../../lib/product.js'
 import { shownSold, soldMinOf } from '../../lib/sold.js'
 import StorageErrorHelp from '../../components/StorageErrorHelp.jsx'
 import ProductCard from '../../components/ProductCard.jsx'
@@ -14,7 +14,11 @@ import { Field, btn, btn2, inp } from '../../components/ui.jsx'
 export const EMPTY = { name: '', slug: '', category: '', price: 39000, stock: 20, hot: false, active: true, desc: '', details: '', specs: [], varLabel: '', variants: [], noteFields: [], noteHint: '', image: '', images: [], colorIds: [], noColor: false, grams: 0, material: 'PLA', hue: 'from-accent to-amber-400' }
 const MAX_IMAGES = 8
 const SPEC_HINT = ['Chất liệu', 'Kích thước', 'Trọng lượng', 'Bảo hành']
-const SECTIONS = [['co-ban', 'Thông tin cơ bản'], ['gia-kho', 'Giá & tồn kho'], ['anh', 'Ảnh sản phẩm'], ['mo-ta', 'Mô tả & thông số'], ['ghi-chu', 'Ghi chú của khách'], ['mau', 'Màu sắc'], ['ban-kem', 'Lượt bán & mua kèm'], ['san-xuat', 'Sản xuất']]
+// Giờ máy ↔ ô chọn ngày giờ (datetime-local)
+const toLocal = (ms) => (ms ? new Date(+ms - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
+const fromLocal = (s) => (s ? new Date(s).getTime() : 0)
+const saleForm = (s) => ({ pct: s?.pct || '', start: toLocal(s?.start), end: toLocal(s?.end), limit: s?.limit || '' })
+const SECTIONS = [['co-ban', 'Thông tin cơ bản'], ['gia-kho', 'Giá & tồn kho'], ['khuyen-mai', 'Combo & flash sale'], ['anh', 'Ảnh sản phẩm'], ['mo-ta', 'Mô tả & thông số'], ['ghi-chu', 'Ghi chú của khách'], ['mau', 'Màu sắc'], ['ban-kem', 'Lượt bán & mua kèm'], ['san-xuat', 'Sản xuất']]
 
 /** Công tắc bật/tắt dùng chung (Đang bán, Nổi bật…) */
 export const Switch = ({ on, onChange, label, small }) => (
@@ -33,13 +37,13 @@ const Card = ({ id, title, hint, children }) => (
 
 /** Form sửa / thêm sản phẩm toàn màn hình: chia mục, menu nhảy nhanh, xem trước thẻ sản phẩm, danh sách việc còn thiếu */
 export default function ProductEditor({ product, onClose }) {
-  const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors'), [st] = useStore('settings'), [addQ, setAddQ] = useState('')
-  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [], noteFields: product.noteFields || [], noteHint: product.noteHint || '', addons: product.addons || [], tiers: product.tiers || [] } : { ...EMPTY, tiers: [], category: cats[0]?.id || '' }), [product]) // eslint-disable-line
+  const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors'), [st] = useStore('settings'), [addQ, setAddQ] = useState(''), [cbQ, setCbQ] = useState('')
+  const init = useMemo(() => (product ? { ...EMPTY, ...product, images: product.images?.length ? product.images : product.image ? [product.image] : [], colorIds: product.colorIds || [], variants: product.variants || [], specs: product.specs || [], noteFields: product.noteFields || [], noteHint: product.noteHint || '', addons: product.addons || [], tiers: product.tiers || [], combo: product.combo || [], sale: saleForm(product.sale) } : { ...EMPTY, tiers: [], combo: [], sale: saleForm(), category: cats[0]?.id || '' }), [product]) // eslint-disable-line
   const [e, setE] = useState(init), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [drag, setDrag] = useState(false), [sec, setSec] = useState('co-ban')
   const body = useRef(null)
   const set = (k, v) => setE((c) => ({ ...c, [k]: v }))
   const imgs = e.images, dirty = JSON.stringify(e) !== JSON.stringify(init)
-  const hasVar = e.variants.length > 0
+  const hasVar = e.variants.length > 0, isCombo = e.combo.length > 0
   const vPrice = hasVar ? Math.min(...e.variants.map((v) => +v.price || 0)) : +e.price || 0, vStock = hasVar ? e.variants.reduce((t, v) => t + (+v.stock || 0), 0) : +e.stock || 0
 
   const close = () => (!dirty || confirm('Có thay đổi chưa lưu. Đóng mà không lưu?')) && onClose()
@@ -92,19 +96,26 @@ export default function ProductEditor({ product, onClose }) {
     if (!e.name.trim()) { go('co-ban'); return setErr('Chưa nhập tên sản phẩm') }
     if (hasVar && e.variants.some((v) => !v.name.trim())) { go('gia-kho'); return setErr('Có phân loại chưa đặt tên') }
     if (e.noteFields.some((x) => !x.label.trim())) { go('ghi-chu'); return setErr('Có ô ghi chú chưa đặt tên') }
+    if (isCombo && (e.combo.length < 2 || hasVar)) { go('khuyen-mai'); return setErr(hasVar ? 'Combo không chia phân loại được – xóa phân loại hoặc bỏ combo' : 'Combo cần ít nhất 2 món') }
+    const sp = Math.min(90, +e.sale.pct || 0), os = product?.sale, keep = (k) => { const v = fromLocal(e.sale[k]); return os && Math.floor(+os[k] / 60000) === Math.floor(v / 60000) ? +os[k] : v } // ô giờ bỏ giây → giữ đúng mốc cũ
+    const s0 = keep('start'), s1 = keep('end')
+    if (sp > 0 && (!s0 || !s1 || s1 <= s0)) { go('khuyen-mai'); return setErr('Flash sale: chọn giờ bắt đầu và giờ kết thúc (kết thúc sau bắt đầu)') }
+    const oldSale = product?.sale, sale = sp > 0 ? { pct: sp, start: s0, end: s1, limit: Math.max(0, Math.floor(+e.sale.limit || 0)), sold: oldSale && +oldSale.start === s0 ? +oldSale.sold || 0 : 0 } : null
+    const combo = isCombo ? comboOf(e) : []
     const base = slugify(e.slug || e.name) || 'san-pham'
     let slug = base, n = 2
     while (products.some((x) => x.id !== e.id && x.slug === slug)) slug = `${base}-${n++}` // slug không trùng
     const variants = e.variants.map((v) => ({ ...v, name: v.name.trim(), price: Math.max(0, +v.price || 0), stock: Math.max(0, Math.floor(+v.stock || 0)), image: imgs.includes(v.image) ? v.image : '' }))
     const specs = e.specs.filter((x) => x.k.trim() && x.v.trim()).map((x) => ({ k: x.k.trim(), v: x.v.trim() }))
     const noteFields = e.noteFields.slice(0, MAX_NOTE_FIELDS).map((x) => ({ id: x.id || uid('nf'), label: x.label.trim().slice(0, 40), ph: (x.ph || '').trim().slice(0, 60), max: Math.min(200, Math.max(1, Math.floor(+x.max || 30))), req: !!x.req }))
-    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, soldExtra: Math.max(0, Math.floor(+e.soldExtra || 0)), addons: (e.addons || []).filter((x) => x !== e.id).slice(0, 4), images: imgs, image: imgs[0] || '', variants, specs, noteFields, tiers: tiersOf(e), noteHint: noteFields.length ? (e.noteHint || '').trim().slice(0, 200) : '',
+    const p = { ...e, name: e.name.trim(), slug, price: Math.max(0, +e.price || 0), stock: Math.max(0, Math.floor(+e.stock || 0)), grams: +e.grams || 0, soldExtra: Math.max(0, Math.floor(+e.soldExtra || 0)), addons: (e.addons || []).filter((x) => x !== e.id).slice(0, 4), images: imgs, image: imgs[0] || '', variants, specs, noteFields, tiers: tiersOf(e), combo, sale, noteHint: noteFields.length ? (e.noteHint || '').trim().slice(0, 200) : '',
       ...(variants.length && { price: Math.min(...variants.map((v) => v.price)), stock: variants.reduce((t, v) => t + v.stock, 0) }) }
+    if (combo.length) p.stock = comboStock(p, products) // tồn kho combo = món bên trong ít nhất
     const old = p.id && products.find((x) => x.id === p.id)
-    if (old && old.stock !== p.stock) logMoves([prodMove(p, p.stock - old.stock, 'Điều chỉnh', p.stock, { note: 'Sửa tồn kho trong trang Sản phẩm' })])
+    if (old && old.stock !== p.stock && !combo.length) logMoves([prodMove(p, p.stock - old.stock, 'Điều chỉnh', p.stock, { note: 'Sửa tồn kho trong trang Sản phẩm' })])
     const nid = uid('sp')
-    if (!p.id && p.stock > 0) logMoves([prodMove({ ...p, id: nid }, p.stock, 'Nhập kho', p.stock, { note: 'Tồn kho khi tạo sản phẩm' })])
-    setProducts((c) => (p.id ? c.map((x) => (x.id === p.id ? { ...p, sold: x.sold } : x)) : [{ ...p, id: nid, createdAt: Date.now() }, ...c])); onClose()
+    if (!p.id && p.stock > 0 && !combo.length) logMoves([prodMove({ ...p, id: nid }, p.stock, 'Nhập kho', p.stock, { note: 'Tồn kho khi tạo sản phẩm' })])
+    setProducts((c) => (p.id ? c.map((x) => (x.id === p.id ? { ...p, sold: x.sold, reviews: x.reviews, rating: x.rating, rcount: x.rcount, ...(sale && x.sale && +x.sale.start === sale.start && { sale: { ...sale, sold: +x.sale.sold || 0 } }) } : x)) : [{ ...p, id: nid, createdAt: Date.now() }, ...c])); onClose()
   }
   const preview = { ...e, id: e.id || 'preview', images: imgs, image: imgs[0] || '', price: vPrice, stock: vStock }
 
@@ -156,7 +167,8 @@ export default function ProductEditor({ product, onClose }) {
               {!hasVar ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Giá bán (₫)"><input type="number" min="0" step="1000" value={e.price} onChange={(x) => set('price', x.target.value)} className={`${inp} !text-base`} /></Field>
-                  <Field label="Tồn kho (cái)"><input type="number" min="0" value={e.stock} onChange={(x) => set('stock', x.target.value)} className={`${inp} !text-base`} /></Field>
+                  {isCombo ? <Field label="Tồn kho (cái)"><p className="py-2 text-sm text-zinc-400">Combo: tự tính theo món bên trong ({comboStock(e, products)} bộ)</p></Field>
+                    : <Field label="Tồn kho (cái)"><input type="number" min="0" value={e.stock} onChange={(x) => set('stock', x.target.value)} className={`${inp} !text-base`} /></Field>}
                 </div>
               ) : (
                 <>
@@ -191,6 +203,35 @@ export default function ProductEditor({ product, onClose }) {
               </div>
             </Card>
 
+            <Card id="khuyen-mai" title="Combo & flash sale" hint="Combo: gộp 2–5 món (không chia phân loại) bán với giá riêng; tồn kho combo tự tính theo món bên trong ít nhất, bán combo thì trừ kho từng món. Flash sale: giảm % trong khung giờ, có thể giới hạn số suất – hết giờ hoặc hết suất tự về giá thường. Món đang flash sale không cộng thêm giảm khi mua nhiều.">
+              <div>
+                <p className="mb-2 text-sm text-white">Combo / set quà {isCombo && <span className="text-zinc-500">({e.combo.length}/{MAX_COMBO} món)</span>}</p>
+                {e.combo.map((c, i) => { const x = products.find((y) => y.id === c.id); return (
+                  <div key={c.id} className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 text-zinc-200">{x?.name || 'Sản phẩm đã xóa'} <span className="text-zinc-500">· {formatVND(x?.price || 0)} · còn {x?.stock ?? 0}</span></span>
+                    <input type="number" min="1" max="99" value={c.n} onChange={(v) => set('combo', e.combo.map((y, j) => (j === i ? { ...y, n: v.target.value } : y)))} aria-label="Số lượng trong combo" className={`${inp} w-20`} />cái
+                    <button type="button" onClick={() => set('combo', e.combo.filter((_, j) => j !== i))} aria-label="Bỏ khỏi combo" className="p-1.5 text-zinc-400 hover:text-red-400"><Trash2 size={15} /></button>
+                  </div>) })}
+                {e.combo.length < MAX_COMBO && <>
+                  <input value={cbQ} onChange={(x) => setCbQ(x.target.value)} placeholder={isCombo ? 'Thêm món vào combo…' : 'Gõ tên món để biến sản phẩm này thành combo…'} className={inp} />
+                  {cbQ.trim() && <div className="mt-1 max-h-48 overflow-y-auto rounded-xl border border-white/10">{products.filter((x) => x.id !== e.id && !variantsOf(x).length && !comboOf(x).length && !e.combo.some((c) => c.id === x.id) && x.name.toLowerCase().includes(cbQ.trim().toLowerCase())).slice(0, 8).map((x) => (
+                    <button type="button" key={x.id} onClick={() => { set('combo', [...e.combo, { id: x.id, n: 1 }]); setCbQ('') }} className="flex w-full items-center justify-between gap-2 border-b border-white/5 px-3 py-2 text-left text-sm text-zinc-200 last:border-0 hover:bg-white/5">
+                      <span>{x.name}</span><span className="text-zinc-500">{formatVND(x.price)}</span></button>))}</div>}
+                </>}
+                {isCombo && (() => { const retail = comboRetail(e, products), stock = comboStock(e, products); return <p className="mt-2 text-sm text-zinc-400">Mua lẻ: <b className="text-white">{formatVND(retail)}</b> · giá combo (ô Giá bán): <b className="text-accent">{formatVND(+e.price || 0)}</b>{retail > +e.price && <span className="text-emerald-400"> · khách tiết kiệm {formatVND(retail - (+e.price || 0))}</span>} · tồn kho combo: <b className="text-white">{stock}</b></p> })()}
+              </div>
+              <div className="border-t border-white/10 pt-4">
+                <p className="mb-2 text-sm text-white">⚡ Flash sale {saleOf(product || {}) && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs text-red-300">Đang chạy · đã bán {product.sale.sold || 0}{+product.sale.limit > 0 && `/${product.sale.limit}`} suất</span>}</p>
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <Field label="Giảm (%)"><input type="number" min="0" max="90" value={e.sale.pct} onChange={(x) => set('sale', { ...e.sale, pct: x.target.value })} placeholder="0 = tắt" className={inp} /></Field>
+                  <Field label="Bắt đầu"><input type="datetime-local" value={e.sale.start} onChange={(x) => set('sale', { ...e.sale, start: x.target.value })} className={inp} /></Field>
+                  <Field label="Kết thúc"><input type="datetime-local" value={e.sale.end} onChange={(x) => set('sale', { ...e.sale, end: x.target.value })} className={inp} /></Field>
+                  <Field label="Số suất (0 = không giới hạn)"><input type="number" min="0" value={e.sale.limit} onChange={(x) => set('sale', { ...e.sale, limit: x.target.value })} placeholder="0" className={inp} /></Field>
+                </div>
+                {+e.sale.pct > 0 && <p className="mt-2 text-sm text-zinc-400">Giá sale: <b className="text-accent">{formatVND(salePrice(vPrice, Math.min(90, +e.sale.pct)))}</b>{hasVar && ' (loại rẻ nhất; các loại khác cũng giảm cùng %)'}. Đổi giờ bắt đầu thì số suất đã bán được tính lại từ 0.</p>}
+                {+e.sale.pct > 0 && <button type="button" onClick={() => set('sale', saleForm())} className="mt-1 text-sm text-red-400 hover:underline">Tắt flash sale</button>}
+              </div>
+            </Card>
             <Card id="anh" title={`Ảnh sản phẩm (${imgs.length}/${MAX_IMAGES})`} hint="Ảnh đầu tiên là ảnh bìa. Kéo thả ảnh vào khung hoặc bấm để chọn; dùng mũi tên để đổi thứ tự.">
               <div onDragOver={(x) => { x.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={(x) => { x.preventDefault(); setDrag(false); addFiles([...x.dataTransfer.files]) }}
                 className={`grid grid-cols-2 gap-3 rounded-xl border-2 border-dashed p-3 transition sm:grid-cols-3 md:grid-cols-4 ${drag ? 'border-accent bg-accent/5' : 'border-transparent'}`}>

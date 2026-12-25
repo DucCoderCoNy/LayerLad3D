@@ -65,12 +65,12 @@ export default function AdminOrders() {
     patch(o.id, { ...addPayment(o, { amount: -amt, method: 'bank', note: 'Hoàn cọc (khách hủy đơn)' }), payStatus: 'refunded', refund: { ...o.refund, state: 'done', doneAt: Date.now() }, history: hist(o, `Đã hoàn cọc ${formatVND(amt)}`) })
   }
   const pay = (o, p) => { const amt = Math.round(+p.amount || 0); if (!amt) return; patch(o.id, { ...addPayment(o, p), history: hist(o, `${amt > 0 ? 'Thu' : 'Hoàn'} ${formatVND(Math.abs(amt))} (${methodLabel(p.method)})${p.note ? ` – ${p.note}` : ''}`) }) }
-  const discount = (o, v, note) => { const d = Math.max(0, Math.round(+v || 0)), total = Math.max(0, (o.subtotal || 0) + (o.ship || 0) - d); patch(o.id, { discount: d, discountNote: note.trim().slice(0, 120), total, ...resync(o, total), history: hist(o, `Giảm giá ${formatVND(d)}${note ? ` (${note})` : ''} → tổng ${formatVND(total)}`) }) }
+  const discount = (o, v, note) => { const d = Math.max(0, Math.round(+v || 0)), total = Math.max(0, (o.subtotal || 0) + (o.ship || 0) + (o.giftFee || 0) - d); patch(o.id, { discount: d, discountNote: note.trim().slice(0, 120), total, ...resync(o, total), history: hist(o, `Giảm giá ${formatVND(d)}${note ? ` (${note})` : ''} → tổng ${formatVND(total)}`) }) }
   /** Xác nhận giá chốt cho món in theo yêu cầu sau khi đã kiểm tra file; tính lại tổng đơn (giữ nguyên phí ship) */
   const confirmPrice = (o, idx, price) => {
     const v = Math.max(0, Math.round(+price || 0)); if (!v) return
     const items = o.items.map((i, k) => (k === idx ? { ...i, price: v, cfg: { ...i.cfg, estimate: false } } : i)), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0)
-    const total = Math.max(0, subtotal + (o.ship || 0) - (o.discount || 0))
+    const total = Math.max(0, subtotal + (o.ship || 0) + (o.giftFee || 0) - (o.discount || 0))
     patch(o.id, { items, subtotal, total, ...resync(o, total), history: hist(o, `Chốt giá "${o.items[idx].name}": ${formatVND(o.items[idx].price)} → ${formatVND(v)} / sp`) })
   }
   /** Sửa / xóa 1 khoản thu đã ghi (amount = null là xóa). Số đã thu, trạng thái thanh toán, Thu chi và Tài chính tự tính lại. */
@@ -89,10 +89,10 @@ export default function AdminOrders() {
     const items = e.items.map((i) => ({ ...i, name: String(i.name).trim() || i.name, qty: Math.max(0, Math.round(+i.qty || 0)), price: Math.max(0, Math.round(+i.price || 0)) })).filter((i) => i.qty > 0)
       .map((i) => { const was = o.items.find((x) => (x.key || x.id) === (i.key || i.id)); return was && i.cfg?.estimate && was.price !== i.price ? { ...i, cfg: { ...i.cfg, estimate: false } } : i })
     if (!items.length) return alert('Đơn phải còn ít nhất 1 món. Muốn bỏ cả đơn thì dùng "Xóa đơn" hoặc chuyển sang Đã hủy.')
-    const ship = Math.max(0, Math.round(+e.ship || 0)), disc = Math.max(0, Math.round(+e.discount || 0)), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0), total = Math.max(0, subtotal + ship - disc)
+    const ship = Math.max(0, Math.round(+e.ship || 0)), disc = Math.max(0, Math.round(+e.discount || 0)), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0), total = Math.max(0, subtotal + ship + (o.giftFee || 0) - disc)
     if (o.status !== 'cancelled' && !o.restocked) { // chênh lệch số lượng sản phẩm có trong cửa hàng → trừ / cộng tồn kho
       const q = (list, id) => list.filter((i) => i.id === id).reduce((t, i) => t + i.qty, 0), ids = [...new Set([...o.items, ...items].map((i) => i.id))]
-      const diff = ids.map((id) => ({ id, qty: q(items, id) - q(o.items, id) }))
+      const diff = ids.map((id) => ({ id, qty: q(items, id) - q(o.items, id), combo: [...items, ...o.items].find((i) => i.id === id)?.combo })) // combo → trừ / cộng món bên trong
       moveProducts({ id: o.id, items: diff.filter((x) => x.qty > 0) }, -1, 'Xuất cho đơn web', `Sửa đơn ${o.id}`)
       moveProducts({ id: o.id, items: diff.filter((x) => x.qty < 0).map((x) => ({ ...x, qty: -x.qty })) }, 1, 'Hoàn lại', `Sửa đơn ${o.id}`)
     }
@@ -197,6 +197,8 @@ export default function AdminOrders() {
             <ul className="space-y-3">{o.items.map((i, k) => { const t = tk(o), key = t.lines[k].key, on = t.done.includes(key); return (
               <li key={i.key || k}>
                 <div className="flex justify-between gap-3"><label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={on} onChange={() => toggleLine(t, key)} aria-label={`Đã làm xong ${i.name}`} className="h-4 w-4 accent-emerald-500" /><span className={on ? 'text-zinc-500 line-through' : ''}>{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}</span></label><span>{formatVND(i.price * i.qty)}</span></div>
+                {Array.isArray(i.combo) && <p className="mt-1 text-xs text-violet-300">Combo gồm: {i.combo.map((c) => `${c.name || c.id} × ${(c.n || 1) * i.qty}`).join(' · ')}</p>}
+                {i.salePct > 0 && <p className="mt-1 text-xs text-red-300">⚡ Flash sale −{i.salePct}% (giá gốc {formatVND(i.base)})</p>}
                 {i.notes?.some((n) => n.value) && (
                   <div className="mt-1.5 space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5">
                     {i.notes.filter((n) => n.value).map((n, j) => <p key={j} className="flex flex-wrap items-center gap-2 text-amber-100"><span className="text-xs text-zinc-400">{n.label}:</span><b className="select-all text-base text-white">{n.value}</b>
@@ -210,7 +212,8 @@ export default function AdminOrders() {
                     {i.cfg.filePath && <button onClick={() => dl(i.cfg.filePath)} className="mt-2 flex items-center gap-1 text-neon"><Download size={14} />Tải {i.cfg.fileName || 'file'} ({(i.cfg.fileSize / 1048576).toFixed(1)} MB)</button>}
                   </div>)}
               </li>) })}</ul>
-            <div className="flex justify-between border-t border-white/10 pt-2 font-bold text-white"><span>Tổng (gồm ship {formatVND(o.ship)}{o.discount > 0 && `, giảm ${formatVND(o.discount)}`})</span><span className="text-accent">{formatVND(o.total)}</span></div>
+            {o.gift?.on && <div className="rounded-lg border border-pink-500/40 bg-pink-500/10 p-2.5 text-pink-100">🎁 <b>Gói quà + thiệp</b> ({formatVND(o.giftFee || 0)}){o.gift.noPrice && <b className="ml-2 text-amber-300">· KHÔNG in giá trên phiếu</b>}{o.gift.msg && <p className="mt-1 whitespace-pre-line text-white">Lời nhắn: “{o.gift.msg}”</p>}</div>}
+            <div className="flex justify-between border-t border-white/10 pt-2 font-bold text-white"><span>Tổng (gồm ship {formatVND(o.ship)}{o.giftFee > 0 && `, gói quà ${formatVND(o.giftFee)}`}{o.discount > 0 && `, giảm ${formatVND(o.discount)}`})</span><span className="text-accent">{formatVND(o.total)}</span></div>
             {o.promos?.length > 0 && <p className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">Mã khuyến mãi:{o.promos.map((x) => <span key={x.code} className="rounded-full border border-dashed border-emerald-500/50 bg-emerald-500/10 px-2 py-0.5 font-semibold tracking-wider text-emerald-300">{x.code} −{formatVND(x.off)}{x.auto ? ' · tự động' : ''}</span>)}</p>}
             <button onClick={() => setEdit(true)} className={btn2}>Sửa đơn (số lượng, giá, ship, giảm giá, ngày đơn)</button>
             {edit && <EditOrder key={o.id + o.total} o={o} onCancel={() => setEdit(false)} onSave={(e) => saveEdit(o, e)} />}

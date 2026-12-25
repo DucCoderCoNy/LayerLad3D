@@ -47,9 +47,9 @@ export const TEMPLATE_DEFS = [
   ['quote', 'Báo giá in theo yêu cầu', 'Chào {ten}, {cua_hang} đã kiểm tra file của đơn {ma}.\n{mon}\nGiá chốt: {tong} (gồm ship {ship}). Bạn đồng ý để bên mình tiến hành in nhé?'],
   ['remind', 'Nhắc chuyển khoản', 'Chào {ten}, đơn {ma} của bạn còn thiếu {con_lai}{da_nhan_text}. Bạn chuyển khoản giúp: {stk}. Nếu đã chuyển rồi, bạn gửi giúp mình ảnh biên lai nhé. Cảm ơn bạn!'],
   ['shipped', 'Đã gửi hàng', 'Chào {ten}, đơn {ma} đã được gửi{dvvc_text}{mvd_text}{link_text}\nBạn để ý điện thoại để nhận hàng nhé!{cod_text}'],
-  ['thanks', 'Cảm ơn & xin đánh giá', 'Cảm ơn {ten} đã ủng hộ {cua_hang}! Nếu hài lòng, bạn gửi giúp mình vài tấm ảnh sản phẩm hoặc đánh giá để bên mình hoàn thiện hơn nhé. Cần in thêm cứ nhắn mình ạ.'],
+  ['thanks', 'Cảm ơn & xin đánh giá', 'Cảm ơn {ten} đã ủng hộ {cua_hang}! Nếu hài lòng, bạn gửi giúp mình vài tấm ảnh sản phẩm hoặc đánh giá để bên mình hoàn thiện hơn nhé: {link_danh_gia}\nCần in thêm cứ nhắn mình ạ.'],
 ]
-export const TEMPLATE_VARS = [['ten', 'Tên khách'], ['ma', 'Mã đơn'], ['cua_hang', 'Tên cửa hàng'], ['mon', 'Danh sách món'], ['tong', 'Tổng tiền'], ['ship', 'Phí ship'], ['da_thu', 'Đã thu'], ['con_lai', 'Còn lại'], ['stk', 'Thông tin chuyển khoản'], ['chi_tiet_tien', 'Dòng tổng tiền (tự có giảm giá/đã thu)'], ['huong_dan_tt', 'Hướng dẫn thanh toán'], ['ma_van_don', 'Mã vận đơn'], ['don_vi_vc', 'Đơn vị vận chuyển'], ['link_theo_doi', 'Link theo dõi hành trình']]
+export const TEMPLATE_VARS = [['ten', 'Tên khách'], ['ma', 'Mã đơn'], ['cua_hang', 'Tên cửa hàng'], ['mon', 'Danh sách món'], ['tong', 'Tổng tiền'], ['ship', 'Phí ship'], ['da_thu', 'Đã thu'], ['con_lai', 'Còn lại'], ['stk', 'Thông tin chuyển khoản'], ['chi_tiet_tien', 'Dòng tổng tiền (tự có giảm giá/đã thu)'], ['huong_dan_tt', 'Hướng dẫn thanh toán'], ['ma_van_don', 'Mã vận đơn'], ['don_vi_vc', 'Đơn vị vận chuyển'], ['link_theo_doi', 'Link theo dõi hành trình'], ['link_danh_gia', 'Link đánh giá sản phẩm (đơn đã xong)']]
 /** Thay {biến} bằng giá trị; biến lạ giữ nguyên để người dùng thấy lỗi gõ */
 export const fillTemplate = (tpl, vars) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
 
@@ -64,6 +64,7 @@ export function templateVars(o, st) {
     da_nhan_text: paid > 0 ? ` (đã nhận ${formatVND(paid)})` : '',
     ma_van_don: o.trackingCode || '', don_vi_vc: o.shipProvider || '', link_theo_doi: trackUrlOf(o),
     dvvc_text: o.shipProvider ? ` qua ${o.shipProvider}` : '', mvd_text: o.trackingCode ? `, mã vận đơn: ${o.trackingCode}` : '', link_text: trackUrlOf(o) ? `\nTheo dõi hành trình: ${trackUrlOf(o)}` : '',
+    link_danh_gia: `${typeof location !== 'undefined' ? location.origin : ''}/danh-gia/${o.id}`,
     cod_text: c.payment === 'cod' && due > 0 ? ` Bạn thanh toán ${formatVND(due)} khi nhận hàng.` : '',
   }
 }

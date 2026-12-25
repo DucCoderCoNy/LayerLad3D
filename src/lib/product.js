@@ -12,13 +12,31 @@ export const colorsOf = (p, all) => {
 /** Phân loại hàng (giá + tồn kho riêng). Rỗng = sản phẩm không có phân loại */
 export const variantsOf = (p) => (Array.isArray(p.variants) ? p.variants.filter((v) => v?.name) : [])
 /** Khoảng giá: "39.000₫" hoặc "39.000₫ – 59.000₫" khi các phân loại khác giá */
-export function priceRange(p) {
-  const vs = variantsOf(p); if (!vs.length) return formatVND(p.price)
-  const a = Math.min(...vs.map((v) => +v.price || 0)), b = Math.max(...vs.map((v) => +v.price || 0))
+export function priceRange(p, sale = true) {
+  const f = (x) => (sale ? salePriceOf(p, x) : x), vs = variantsOf(p); if (!vs.length) return formatVND(f(p.price))
+  const a = f(Math.min(...vs.map((v) => +v.price || 0))), b = f(Math.max(...vs.map((v) => +v.price || 0)))
   return a === b ? formatVND(a) : `${formatVND(a)} – ${formatVND(b)}`
 }
 /** Giá thấp nhất (thẻ sản phẩm hiện "Từ …" nếu có nhiều mức giá) */
-export const minPrice = (p) => { const vs = variantsOf(p); return vs.length ? Math.min(...vs.map((v) => +v.price || 0)) : p.price }
+export const minPrice = (p, sale = true) => { const vs = variantsOf(p), x = vs.length ? Math.min(...vs.map((v) => +v.price || 0)) : p.price; return sale ? salePriceOf(p, x) : x }
+/** Flash sale: p.sale = { pct, start, end (ms), limit (0 = không giới hạn), sold } – giống place_order (019). Trả { pct, end, left } khi đang chạy */
+export function saleOf(p, now = Date.now()) {
+  const s = p?.sale, pct = Math.min(90, +s?.pct || 0)
+  if (!s || pct <= 0 || now < +s.start || now >= +s.end) return null
+  const left = +s.limit > 0 ? Math.max(0, +s.limit - (+s.sold || 0)) : null
+  return left === 0 ? null : { pct, end: +s.end, left }
+}
+export const salePrice = (base, pct) => Math.round((base * (100 - pct)) / 100)
+export const salePriceOf = (p, base) => { const s = saleOf(p); return s ? salePrice(base, s.pct) : base }
+/** Combo: p.combo = [{ id, n }] (2–5 món không chia phân loại) – tồn kho = món bên trong ít nhất (giống combo_stock 019) */
+export const MAX_COMBO = 5
+export const comboOf = (p) => (Array.isArray(p?.combo) ? p.combo.filter((c) => c?.id).slice(0, MAX_COMBO).map((c) => ({ id: c.id, n: Math.max(1, Math.min(99, Math.floor(+c.n || 1))) })) : [])
+export const comboStock = (p, products) => { const c = comboOf(p); return c.length ? Math.min(...c.map((x) => { const q = products.find((y) => y.id === x.id); return q && q.active !== false ? Math.floor((+q.stock || 0) / x.n) : 0 })) : +p.stock || 0 }
+export const withComboStock = (products) => products.map((p) => (comboOf(p).length ? { ...p, stock: comboStock(p, products) } : p))
+// Số cái của sản phẩm trong đơn – món combo (i.combo) tính vào các món bên trong, không tính vào chính combo
+export const qtyOf = (o, id) => (o.items || []).reduce((n, i) => n + (Array.isArray(i.combo) ? i.combo.filter((c) => c.id === id).reduce((t, c) => t + (+c.n || 1) * (Number(i.qty) || 0), 0) : i.id === id ? Number(i.qty) || 0 : 0), 0)
+/** Giá mua lẻ các món trong combo (để hiện "Tiết kiệm …") */
+export const comboRetail = (p, products) => comboOf(p).reduce((t, x) => t + (+products.find((y) => y.id === x.id)?.price || 0) * x.n, 0)
 export const hasManyPrices = (p) => new Set(variantsOf(p).map((v) => +v.price || 0)).size > 1
 /** Ô ghi chú khách phải điền khi đặt (in tên, lời chúc…): [{ id, label, ph, max, req }] – tối đa 3 ô */
 export const MAX_NOTE_FIELDS = 3
@@ -57,13 +75,18 @@ export function withTiers(items, products, on = true) {
   const tot = {}
   items.forEach((i) => { tot[i.id] = (tot[i.id] || 0) + i.qty })
   return items.map((i) => {
-    const { base, tierPct: _t, ...raw } = i, pct = on ? tierPct(products.find((p) => p.id === i.id), tot[i.id]) : 0 // eslint-disable-line no-unused-vars
+    const { base, tierPct: _t, salePct: _s, ...raw } = i, pct = on ? tierPct(products.find((p) => p.id === i.id), tot[i.id]) : 0 // eslint-disable-line no-unused-vars
     if (base > 0) raw.price = base // món đã tính giảm rồi → tính lại từ giá gốc, không giảm chồng
+    const sl = saleOf(products.find((p) => p.id === i.id))
+    if (sl && (sl.left == null || sl.left >= tot[i.id])) return { ...raw, price: salePrice(raw.price, sl.pct), base: raw.price, salePct: sl.pct } // flash sale: không cộng giảm mua nhiều
     return pct > 0 ? { ...raw, price: tierPrice(raw.price, pct), base: raw.price, tierPct: pct } : raw
   })
 }
 if (import.meta.env?.DEV) {
   const ps = [{ id: 'a', tiers: [{ min: 3, pct: 10 }, { min: 5, pct: 15 }, { min: 1, pct: 50 }] }]
   const r = withTiers([{ id: 'a', qty: 2, price: 10000 }, { id: 'a', qty: 1, price: 20000 }, { id: 'b', qty: 9, price: 5 }], ps)
+  const sp = [{ id: 's', price: 100, sale: { pct: 20, start: 0, end: 9e15, limit: 3, sold: 1 } }, { id: 'c', combo: [{ id: 's', n: 2 }, { id: 'a', n: 1 }] }, { id: 's2', stock: 5 }]
+  console.assert(withTiers([{ id: 's', qty: 2, price: 100 }], sp)[0].price === 80 && withTiers([{ id: 's', qty: 3, price: 100 }], sp)[0].price === 100 && saleOf(sp[0]).left === 2, 'flash sale sai')
+  console.assert(comboStock(sp[1], [{ id: 's', stock: 7 }, { id: 'a', stock: 2 }]) === 2 && comboStock(sp[1], [{ id: 's', stock: 7 }]) === 0, 'comboStock sai')
   console.assert(withTiers(r, ps)[1].price === 18000 && r[0].price === 9000 && r[1].price === 18000 && r[1].base === 20000 && r[2].price === 5 && !r[2].base && tierPct(ps[0], 6) === 15 && tierPct(ps[0], 2) === 0, 'withTiers sai')
 }

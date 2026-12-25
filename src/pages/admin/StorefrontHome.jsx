@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Bell, ExternalLink, Eye, Gift, Images, Megaphone, Newspaper, Palette, ShoppingBag, TicketPercent, Wallet } from 'lucide-react'
+import { Bell, ExternalLink, Eye, Gift, Images, Megaphone, Newspaper, Palette, ShoppingBag, Star, TicketPercent, Wallet } from 'lucide-react'
 import { useStore } from '../../lib/store.js'
 import { vnDay } from '../../lib/stats.js'
 import { promoState } from '../../lib/promo.js'
@@ -9,7 +9,7 @@ import { Kpi } from './wui.jsx'
 
 /** Tổng quan trang bán hàng: tình trạng + số nhanh + lối tắt tới mọi phần cài đặt của trang khách */
 export default function StorefrontHome() {
-  const [st] = useStore('settings'), [stats] = useStore('stats'), [orders] = useStore('orders'), [promos] = useStore('promos'), [rs] = useStore('restock')
+  const [st] = useStore('settings'), [stats] = useStore('stats'), [orders] = useStore('orders'), [promos] = useStore('promos'), [rs] = useStore('restock'), [rv] = useStore('reviews')
   const day = (k) => vnDay(new Date(Date.now() - k * 864e5)), byId = new Map(stats.map((r) => [r.id, r])), n = (v) => +v || 0
   const uv = (ks) => ks.reduce((t, k) => t + n(byId.get('d-' + k)?.uv), 0), week = [0, 1, 2, 3, 4, 5, 6].map(day)
   const web = orders.filter((o) => !o.manual && !o.external && o.createdAt && vnDay(new Date(o.createdAt)) === day(0))
@@ -23,6 +23,7 @@ export default function StorefrontHome() {
     ['/admin/promos', TicketPercent, 'Khuyến mãi', `${livePromos} mã đang chạy`],
     ['/admin/loyalty', Gift, 'Khách thân thiết & mua nhiều', loyal.length ? `Đang bật: ${loyal.join(', ')}` : 'Đang tắt hết'],
     ['/admin/restock', Bell, 'Khách chờ hàng', wait ? `${wait} khách đang chờ báo có hàng` : 'Chưa có khách chờ'],
+    ['/admin/reviews', Star, 'Đánh giá sản phẩm', (() => { const w = rv.filter((r) => r.state === 'wait').length; return w ? `${w} đánh giá chờ duyệt` : 'Duyệt, ẩn, trả lời đánh giá của khách' })()],
     ['/admin/analytics', Eye, 'Lượt truy cập', 'Khách đến từ đâu, thiết bị, phễu mua hàng'],
     ['/admin/posts', Newspaper, 'Bài viết', 'Tin tức, hướng dẫn'],
     ['/admin/showcase', Images, 'Thư viện & đánh giá', 'Ảnh sản phẩm thực tế, đánh giá của khách'],

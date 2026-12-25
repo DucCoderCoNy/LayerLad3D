@@ -4,9 +4,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Expand, Gift, Info, MessageCircle, Minus, Plus, Share2, ShieldCheck, Truck, Wallet } from 'lucide-react'
 import { formatVND } from '../data/products.js'
 import { useLoaded, useStore } from '../lib/store.js'
-import { findBySlug, useTitle } from '../lib/seo.js'
-import { colorsOf, imagesOf, needsChoice, noteFieldsOf, priceRange, printNotesOf, tierNext, tierOnOf, tierPct, tierPrice, tiersOf, variantsOf } from '../lib/product.js'
+import { findBySlug, productPath, useTitle } from '../lib/seo.js'
+import { colorsOf, comboOf, comboRetail, imagesOf, needsChoice, noteFieldsOf, priceRange, saleOf, salePriceOf, printNotesOf, tierNext, tierOnOf, tierPct, tierPrice, tiersOf, variantsOf } from '../lib/product.js'
 import RestockBox from '../components/RestockBox.jsx'
+import SaleTimer from '../components/SaleTimer.jsx'
+import ProductReviews from '../components/ProductReviews.jsx'
 import { shownSold, soldText } from '../lib/sold.js'
 import { copyText } from '../lib/clipboard.js'
 import { SITE } from '../data/site.js'
@@ -72,14 +74,15 @@ export default function ProductDetail() {
     for (const x of addons) if (adds.includes(x.id)) addItem(x, colorsOf(x, allColors)[0]?.name || '', 1)
     if (buy) { setOpen(false); nav('/checkout') }
   }
-  const price = v ? +v.price : vs.length ? Math.min(...vs.map((x) => +x.price || 0)) : p.price
+  const sale = saleOf(p), combo = comboOf(p).map((c) => ({ ...c, p: products.find((y) => y.id === c.id) })).filter((c) => c.p), retail = combo.length ? comboRetail(p, products) : 0
+  const base = v ? +v.price : vs.length ? Math.min(...vs.map((x) => +x.price || 0)) : p.price, price = salePriceOf(p, base)
   // Giảm giá mua nhiều: tính cả số đã có trong giỏ (cùng sản phẩm, mọi màu / phân loại)
-  const tiers = tierOnOf(st) ? tiersOf(p) : [], inCart = cartItems.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0), tp = tiers.length ? tierPct(p, qty + inCart) : 0, tn = tiers.length ? tierNext(p, qty + inCart) : null
+  const tiers = tierOnOf(st) && !sale ? tiersOf(p) : [], inCart = cartItems.filter((i) => i.id === p.id).reduce((t, i) => t + i.qty, 0), tp = tiers.length ? tierPct(p, qty + inCart) : 0, tn = tiers.length ? tierNext(p, qty + inCart) : null
   const sub = tierPrice(price, tp) * qty + addons.filter((x) => adds.includes(x.id)).reduce((t, x) => t + x.price, 0), left = st.freeShipOver ? st.freeShipOver - cartTotal - sub : 0
   const zones = (st.shipZones || []).filter((z) => +z.fee >= 0), shipFrom = zones.length ? Math.min(...zones.map((z) => +z.fee)) : +st.shipFee || 0
   const sold = shownSold(p, st), zalo = st.zalo || SITE.zalo
   const ask = () => { copyText(`Mình muốn hỏi về sản phẩm: ${p.name}\n${location.href}`); setAsked(true); setTimeout(() => setAsked(false), 4000) }
-  const secs = [p.details && ['sec-desc', 'Mô tả'], p.specs?.length > 0 && ['sec-specs', 'Thông số'], printNotesOf(st).length > 0 && ['sec-notes', 'Lưu ý'], related.length > 0 && ['sec-related', 'Gợi ý']].filter(Boolean)
+  const secs = [p.details && ['sec-desc', 'Mô tả'], p.specs?.length > 0 && ['sec-specs', 'Thông số'], printNotesOf(st).length > 0 && ['sec-notes', 'Lưu ý'], p.rcount > 0 && ['sec-reviews', 'Đánh giá'], related.length > 0 && ['sec-related', 'Gợi ý']].filter(Boolean)
   const deals = promos.filter((x) => eligibleOf(x, [{ id: p.id, price, qty: 1 }], products) > 0).slice(0, 3)
   const copy = async (c) => { await copyCode(c); setCopied(c); setTimeout(() => setCopied(''), 2000) }
   const notes3d = printNotesOf(st)
@@ -128,7 +131,7 @@ export default function ProductDetail() {
           {cat && <p className="text-sm text-accent">{cat.label}</p>}
           <h1 className="mt-1 font-display text-3xl font-bold leading-tight text-white md:text-4xl">{p.name}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <p className="font-display text-3xl font-bold text-accent">{v ? formatVND(v.price) : priceRange(p)}</p>
+            <p className="font-display text-3xl font-bold text-accent">{v ? formatVND(price) : priceRange(p)}{sale && <span className="ml-2 font-sans text-base font-normal text-zinc-500 line-through">{v ? formatVND(base) : priceRange(p, false)}</span>}</p>
             <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${out ? 'bg-red-500/15 text-red-300' : stock <= 5 ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{out ? 'Tạm hết hàng' : stock <= 5 ? `Chỉ còn ${stock}` : 'Còn hàng'}</span>
             {sold > 0 && <span className="text-sm text-zinc-400">Đã bán <b className="text-white">{soldText(sold)}</b></span>}
             <span className="text-sm"><HeartBtn id={p.id} name={p.name} label /></span>
@@ -141,6 +144,15 @@ export default function ProductDetail() {
                 {x.auto ? <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">Tự động áp dụng</span>
                   : <button type="button" onClick={() => copy(c)} title="Sao chép mã – tự điền khi thanh toán" className="shrink-0 rounded-md border border-accent px-2 py-0.5 text-xs font-bold tracking-wider text-accent hover:bg-accent/10">{copied === c ? 'Đã sao chép ✓' : `Mã ${c}`}</button>}
               </li>) })}</ul>)}
+          {sale && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 px-4 py-2.5 text-sm text-paper">
+              <b className="text-base">⚡ Flash sale −{sale.pct}%</b><span>Kết thúc sau <SaleTimer end={sale.end} className="font-bold" /></span>{sale.left != null && <span className="ml-auto rounded-full bg-black/20 px-2 py-0.5 text-xs">Còn {sale.left} suất</span>}
+            </div>)}
+          {combo.length > 0 && (
+            <div className="mt-4 rounded-xl border border-violet-500/30 bg-violet-500/5 p-3">
+              <p className="mb-2 text-sm font-medium text-white">Combo gồm {combo.length} món{retail > p.price && <b className="ml-2 text-emerald-400">Tiết kiệm {formatVND(retail - p.price)} so với mua lẻ</b>}</p>
+              <ul className="space-y-1.5 text-sm">{combo.map((c) => <li key={c.id} className="flex items-center gap-2"><Thumb p={{ ...c.p, image: imagesOf(c.p)[0] }} className="h-9 w-9 shrink-0 rounded-md" /><Link to={productPath(c.p)} className="min-w-0 flex-1 truncate text-zinc-200 hover:text-accent">{c.p.name}</Link><span className="text-zinc-400">× {c.n}</span><span className="text-xs text-zinc-500 line-through">{formatVND(c.p.price * c.n)}</span></li>)}</ul>
+            </div>)}
           {tiers.length > 0 && (
             <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
               <p className="mb-2 text-sm font-medium text-white">Mua nhiều giảm thêm <span className="font-normal text-zinc-500">(tính chung mọi màu / phân loại)</span></p>
@@ -253,13 +265,14 @@ export default function ProductDetail() {
       {createPortal(<div className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900/95 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-transform duration-300 md:py-3 ${bar ? 'translate-y-0' : 'translate-y-full'}`} aria-hidden={!bar}>
         <div className="mx-auto flex max-w-site items-center gap-3 md:px-1">
           {imgs[0] && <img src={v?.image || imgs[0]} alt="" className="hidden h-12 w-12 shrink-0 rounded-lg object-cover md:block" />}
-          <div className="min-w-0 flex-1"><p className="truncate text-xs text-zinc-400 md:text-sm md:text-white">{p.name}{v && <span className="md:text-zinc-400"> – {v.name}</span>}</p><p className="font-display text-lg font-bold text-accent">{v ? formatVND(v.price) : priceRange(p)}{sold > 0 && <span className="ml-2 hidden font-sans text-xs font-normal text-zinc-500 md:inline">Đã bán {soldText(sold)}</span>}</p></div>
+          <div className="min-w-0 flex-1"><p className="truncate text-xs text-zinc-400 md:text-sm md:text-white">{p.name}{v && <span className="md:text-zinc-400"> – {v.name}</span>}</p><p className="font-display text-lg font-bold text-accent">{v ? formatVND(price) : priceRange(p)}{sold > 0 && <span className="ml-2 hidden font-sans text-xs font-normal text-zinc-500 md:inline">Đã bán {soldText(sold)}</span>}</p></div>
           <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(false)} aria-label="Thêm vào giỏ hàng" className="rounded-xl border border-accent px-3 py-2.5 text-sm font-semibold text-accent disabled:opacity-40 md:px-5">Thêm vào giỏ</button>
           <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(true)} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-onaccent disabled:opacity-40 md:px-8">Mua ngay</button>
         </div>
       </div>, document.body)}
 
       {viewer && <ImageViewer imgs={imgs} start={pic} alt={p.name} onClose={() => setViewer(false)} />}
+      <ProductReviews p={p} />
       {related.length > 0 && (
         <section id="sec-related" className="mt-16 scroll-mt-36">
           <div className="mb-6 flex items-end justify-between"><h2 className="font-display text-2xl font-bold text-white">Có thể bạn cũng thích</h2>{cat && <Link to={`/shop?cat=${cat.id}`} className="text-sm text-accent hover:underline">Xem thêm</Link>}</div>

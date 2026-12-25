@@ -182,6 +182,7 @@ function Orders({ mine, myReqs, products }) {
                   <ShipBox o={o} />
                   <ul className="divide-y divide-white/5 rounded-xl border border-white/10">{o.items.map((i, k) => <li key={k} className="flex justify-between gap-3 px-3 py-2"><span className="text-zinc-300">{i.name}{i.color ? ` (${i.color})` : ''} × {i.qty}{noteText(i) && <span className="mt-0.5 block text-xs text-accent">✎ {noteText(i)}</span>}</span><span>{formatVND(i.price * i.qty)}</span></li>)}
                     <li className="flex justify-between gap-3 px-3 py-2 text-zinc-500"><span>Phí giao hàng</span><span>{o.ship ? formatVND(o.ship) : 'Miễn phí'}</span></li>
+                    {o.giftFee > 0 && <li className="flex justify-between gap-3 px-3 py-2 text-zinc-500"><span>Gói quà + thiệp{o.gift?.msg && <span className="block text-xs text-zinc-400">“{o.gift.msg}”</span>}</span><span>{formatVND(o.giftFee)}</span></li>}
                     {o.discount > 0 && <li className="flex justify-between gap-3 px-3 py-2 text-emerald-400"><span>Giảm giá{o.promos?.length ? ` (${o.promos.map((x) => x.code).join(', ')})` : ''}</span><span>−{formatVND(o.discount)}</span></li>}
                     <li className="flex justify-between gap-3 px-3 py-2 font-semibold text-white"><span>Tổng</span><span className="text-accent">{formatVND(o.total)}</span></li></ul>
                   <p className="flex flex-wrap items-center gap-2 text-zinc-500">Thanh toán: <Badge map={PAY_STATUS} v={payStatusOf(o)} />{paidOf(o) > 0 && dueOf(o) > 0 && <span className="text-zinc-300">đã trả {formatVND(paidOf(o))}, còn {formatVND(dueOf(o))}</span>}</p>
@@ -189,6 +190,7 @@ function Orders({ mine, myReqs, products }) {
                   {note?.id === o.id && <p role="status" className="rounded-lg bg-accent/10 px-3 py-2 text-accent">{note.text}</p>}
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => rebuy(o)} className={`${btn} inline-flex items-center gap-2`}><RotateCcw size={16} />Mua lại</button>
+                    {o.status === 'done' && <Link to={`/danh-gia/${o.id}`} className={`${btn2} inline-flex items-center gap-2`}><Star size={16} />{o.reviewed?.length ? 'Đánh giá thêm' : 'Đánh giá sản phẩm'}</Link>}
                     <Link to={`/order/${o.id}`} className={btn2}>Trang đơn hàng / mã QR</Link>
                     {canEditNotes(o, products) && <button onClick={() => setNe(o)} className={`${btn2} inline-flex items-center gap-2`}><Pencil size={16} />Sửa ghi chú in</button>}
                     {canCancel(o) && <button onClick={() => setCx(o)} className="ml-auto inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-red-300 hover:bg-red-500/10"><Ban size={16} />Hủy đơn</button>}

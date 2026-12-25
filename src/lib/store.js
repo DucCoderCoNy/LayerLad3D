@@ -8,7 +8,8 @@ import { DEFSET } from './workshop.js'
 import { slugify } from './slug.js'
 import { DEFAULT_COLORS } from '../data/colors.js'
 import { evalPromo, withPromo } from './promo.js'
-import { tierOnOf, withTiers } from './product.js'
+import { comboOf, qtyOf, tierOnOf, withComboStock, withTiers } from './product.js'
+import { applyGift } from './gift.js'
 import { applyLoyal, loyalCfg } from './loyalty.js'
 import { areaOf, canWriteCol, FIN_KEYS, lv } from './perms.js'
 
@@ -34,6 +35,7 @@ const SEED = {
   promos: [],               // chương trình / mã khuyến mãi (Admin: Bán hàng → Khuyến mãi); khách chỉ thấy mã công khai qua promo_list()
   customers: [],            // ghi chú nội bộ theo khách (id = số điện thoại chuẩn hóa); lịch sử mua tính từ đơn hàng
   orders: [],
+  reviews: [],              // đánh giá của khách { pid, order, name, stars, text, imgs, t, state: wait|ok|hide, reply } – ghi qua RPC review_submit (019), admin duyệt → chép sang sản phẩm
   restock: [],              // khách chờ báo có hàng lại { pid, pname, name, phone, t, state: wait|done } – ghi qua RPC restock_request (017), chỉ admin xem
   stats: [],                // lượt truy cập: 1 bản ghi / ngày 'd-YYYY-MM-DD' chỉ chứa bộ đếm (src/lib/stats.js, migration 016) – Admin: Bán hàng → Lượt truy cập
   requests: [],
@@ -168,23 +170,26 @@ export async function placeOrder(o) {
   if (!supa) {
     // Giảm mua nhiều → mã khuyến mãi → mã giới thiệu + điểm: tính lại như các trigger 017 / 014 – không tin số giảm gửi lên
     if (!o.manual && !o.external && !['admin', 'staff'].includes(role)) {
-      const items = withTiers(o.items, read('products'), tierOnOf(read('settings'))), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0)
+      const ps = read('products'), items = withTiers(o.items, ps, tierOnOf(read('settings'))), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0)
       o = { ...o, items, subtotal, total: subtotal + (+o.ship || 0) }
       o = withPromo(o, evalPromo({ items: o.items, ship: o.ship, phone: o.customer?.phone, codes: o.promoCodes, strict: true }))
       o = applyLoyal(o, loyalCfg(read('settings')))
-    }
+    } else if (!o.manual && !o.external) { const items = withTiers(o.items, read('products'), false), subtotal = items.reduce((t, i) => t + i.price * i.qty, 0); o = { ...o, items, subtotal, total: subtotal + (+o.ship || 0) } } // tài khoản shop: chỉ flash sale (place_order áp cho mọi người)
+    if (!o.manual && !o.external) o = applyGift(o, read('settings')) // gói quà: giống orders_2gift (019)
+    { const ps = read('products'); o = { ...o, items: o.items.map((i) => { const c = comboOf(ps.find((p) => p.id === i.id)); return c.length ? { ...i, combo: c.map((x) => ({ ...x, name: ps.find((p) => p.id === x.id)?.name || '' })) } : i }) } } // combo: ghi món bên trong để trừ / hoàn kho
     const st = read('settings'), pct = st.depositPct == null || st.depositPct === '' ? 20 : Math.max(0, Math.min(100, +st.depositPct || 0)) // giống trigger orders_deposit (012)
     if (o.status === 'new' && (o.customer?.payment || 'cod') === 'cod' && !o.manual && !o.external && pct > 0 && !['admin', 'staff'].includes(role)) {
       const due = Math.min(o.total, Math.ceil((o.total * pct) / 100 / 1000) * 1000), until = o.createdAt + (+st.depositHours > 0 ? +st.depositHours : 24) * 3600000
       if (due > 0) o = { ...o, status: 'deposit', depositDue: due, depositUntil: until, history: [{ t: o.createdAt, text: `Chờ khách chuyển cọc ${due.toLocaleString('vi-VN')}₫` }] }
     }
     write('orders', [o, ...read('orders')])
-    write('products', read('products').map((p) => { // trừ tồn kho (cả tồn kho của phân loại nếu có) – giống hàm place_order trên server
-      const mine = o.items.filter((i) => i.id === p.id), q = mine.reduce((s, i) => s + i.qty, 0)
+    write('products', withComboStock(read('products').map((p) => { // trừ tồn kho (cả phân loại, món trong combo, suất flash sale) – giống place_order trên server
+      const mine = o.items.filter((i) => i.id === p.id), q = qtyOf(o, p.id), sq = mine.filter((i) => i.salePct).reduce((s, i) => s + i.qty, 0)
+      if (sq) p = { ...p, sale: { ...p.sale, sold: (+p.sale?.sold || 0) + sq } }
       if (!q) return p
       const variants = p.variants?.length ? p.variants.map((v) => { const n = mine.filter((i) => i.variant === v.id).reduce((s, i) => s + i.qty, 0); return n ? { ...v, stock: Math.max(0, (+v.stock || 0) - n) } : v }) : p.variants
       return { ...p, stock: Math.max(0, p.stock - q), ...(variants && { variants }) }
-    }))
+    })))
     return o
   }
   // place_order_v2 (migration 012) trả về đơn đã lưu, có trạng thái "Chờ đặt cọc" + tiền cọc; máy chủ chưa chạy 012 thì dùng bản cũ

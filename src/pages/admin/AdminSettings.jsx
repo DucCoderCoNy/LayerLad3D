@@ -146,6 +146,11 @@ export default function AdminSettings({ only }) {
             {input('depositPct', 'Tiền cọc (% tổng đơn, 0 = không cần cọc)', { num: true, def: 20 })}{input('depositHours', 'Hạn chuyển cọc (giờ)', { num: true, def: 24 })}
             <p className="text-xs text-zinc-500">Khách chọn COD sẽ thấy mã QR chuyển cọc (làm tròn lên nghìn đồng). Đơn ở trạng thái "Chờ đặt cọc" cho tới khi bạn bấm "Đã nhận cọc" trong chi tiết đơn (hoặc SePay tự xác nhận khi tiền về – khung bên dưới); quá hạn chưa cọc thì đơn tự hủy và hoàn tồn kho. Đơn tạo thủ công không cần cọc.</p>
           </Group>
+          <Group title="Gói quà + thiệp">
+            <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={f.giftOn !== false} onChange={(e) => set('giftOn', e.target.checked)} className="accent-orange-500" />Cho khách chọn "Gói quà" khi thanh toán</label>
+            {input('giftFee', 'Phí gói quà (₫, 0 = miễn phí)', { num: true, def: 15000 })}
+            <p className="text-xs text-zinc-500">Khách viết lời nhắn trên thiệp (tối đa 200 chữ, thiệp miễn phí) và có thể chọn "Không in giá trên phiếu giao" khi gửi tặng. Thông tin hiện trong chi tiết đơn và trên phiếu giao hàng.</p>
+          </Group>
           <Group title="Tự xác nhận chuyển khoản (SePay · MB Bank)" wide hint="Khách chuyển khoản đúng nội dung (mã đơn) → SePay báo về web → đơn tự ghi tiền: đơn chờ cọc đủ tiền tự chuyển sang “Mới”, đơn chuyển khoản đủ tiền thành “Đã thanh toán”. Khoản nào không tìm thấy đơn hiện ở Đơn hàng → Tiền vào chưa khớp đơn.">
             <SepayBox on={f.autoBank} setOn={(v) => set('autoBank', v)} account={f.bankAccount} />
           </Group>

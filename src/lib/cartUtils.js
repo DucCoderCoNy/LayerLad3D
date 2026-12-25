@@ -1,3 +1,4 @@
+import { comboOf, comboStock } from './product.js'
 /** Món làm riêng theo yêu cầu (in theo file; các loại cũ keychain/timetable vẫn được nhận diện cho giỏ hàng đã lưu): cần chuyển khoản 100% trước khi in */
 export const isCustomItem = (i) => String(i.id || '').startsWith('cfg-') || ['keychain', 'timetable', 'custom_print'].includes(i.kind)
 
@@ -17,7 +18,7 @@ export function liveOf(i, products) {
   if (!p || !p.active) return { gone: true }
   const v = i.variant ? (p.variants || []).find((x) => x.id === i.variant) : null
   if (i.variant && !v) return { gone: true }
-  return { p, stock: Math.max(0, Math.floor(v ? +v.stock || 0 : +p.stock || 0)), price: v ? +v.price : +p.price }
+  return { p, stock: Math.max(0, Math.floor(v ? +v.stock || 0 : comboOf(p).length ? comboStock(p, products) : +p.stock || 0)), price: v ? +v.price : +p.price } // price = giá niêm yết (flash sale / mua nhiều tính ở CartContext)
 }
 
 /** Ngày nhận hàng dự kiến từ settings.shipEta ("2–4 ngày", "3 ngày"…): "28/12 – 30/12"; không đọc được số thì trả '' */

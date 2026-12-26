@@ -3,7 +3,7 @@ import { payStatusOf } from '../components/ui.jsx'
 import { orderCost } from './orderTools.js'
 import { paidOf } from './receivables.js'
 import { isChannelOrder, legacyWo } from './channelOrders.js'
-import { mktCostOf } from './marketplace.js'
+import { feeOf, mktCostOf, soldOf } from './marketplace.js'
 import { ADJ_CAT, EQUIPMENT_CATS, EQUITY_CAT, LOAN_CAT, REPAY_CAT, debtOf } from './loans.js'
 
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -35,7 +35,7 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [],
   const woById = new Map(wo.map((w) => [w.id, w]))
   const out = wc.filter((c) => c.type === 'out' && c.cat !== ADJ_CAT && inRange(c.date || '', from, to)) // điều chỉnh đối soát không phải chi phí
   const cat = (re) => sum(out.filter((c) => re.test(c.cat || '')), (c) => c.amount)
-  const mktNet = sum(sale, (x) => n(x.net)), mktFee = sum(sale, (x) => n(x.gross) - n(x.net))
+  const mktNet = sum(sale, (x) => n(x.net)), mktFee = sum(sale, feeOf)
   const revenue = sum(web, (o) => o.total) + sum(shop, (o) => o.price) + mktNet
   const filament = cat(/nhựa/i), power = cat(/điện/i), expense = sum(out, (c) => c.amount)
   const fixed = sum(out.filter((c) => FIXED_CATS.includes(c.cat)), (c) => c.amount)
@@ -57,7 +57,7 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [],
   web.forEach((o, i) => { const r = g(isChannelOrder(o) ? 'manual' : 'web'); r.n++; r.rev += n(o.total); r.cogs += webCosts[i]?.cost || 0; r.fee += n(o.shipCost) + n(o.platformFee)
     if (r.key === 'manual') { const s = (r.subs[o.source || 'Khác'] ||= { n: 0, rev: 0 }); s.n++; s.rev += n(o.total) } })
   shop.forEach((o) => { const r = g('wo'); r.n++; r.rev += n(o.price); r.cogs += n(o.cost) })
-  sale.forEach((x) => { const r = g(x.ch); r.n++; r.rev += n(x.net); r.cogs += mktCostOf(x, wset); r.kept += n(x.gross) - n(x.net); r.gross += n(x.gross) })
+  sale.forEach((x) => { const r = g(x.ch); r.n++; r.rev += n(x.net); r.cogs += mktCostOf(x, wset); r.kept += feeOf(x); r.gross += soldOf(x) })
   for (const o of orders) { const p = legacyWo(o) ? 0 : orderPaidIn(o, from, to); if (p) g(isChannelOrder(o) ? 'manual' : 'web').paid += p }
   const woIds = new Set(wo.map((w) => w.id)); inn.forEach((c) => { if (c.orderId && woIds.has(c.orderId)) g('wo').paid += n(c.amount) }) // tiền thu đơn xưởng ghi ở Thu chi
   const channels = Object.values(chs).map((r) => ({ ...r, profit: r.rev - r.cogs - r.fee }))
@@ -109,6 +109,7 @@ export function presetRange(p) {
   const now = new Date(), d = (y, m, day) => dayKey(new Date(y, m, day))
   if (p === 'today') return [dayKey(now), dayKey(now)]
   if (p === '7d') return [dayKey(new Date(now.getTime() - 6 * 864e5)), dayKey(now)]
+  if (p === 'week' || p === 'lastweek') { const m = now.getDate() - ((now.getDay() + 6) % 7) - (p === 'lastweek' ? 7 : 0); return [d(now.getFullYear(), now.getMonth(), m), d(now.getFullYear(), now.getMonth(), m + 6)] } // tuần thứ Hai → Chủ nhật
   if (p === 'month') return [d(now.getFullYear(), now.getMonth(), 1), d(now.getFullYear(), now.getMonth() + 1, 0)]
   if (p === 'lastmonth') return [d(now.getFullYear(), now.getMonth() - 1, 1), d(now.getFullYear(), now.getMonth(), 0)]
   if (p === 'year') return [d(now.getFullYear(), 0, 1), d(now.getFullYear(), 11, 31)]

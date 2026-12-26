@@ -1,10 +1,10 @@
 import { presetRange } from '../lib/finance.js'
 import { inp } from './ui.jsx'
 
-const PRESETS = [['today', 'Hôm nay'], ['7d', '7 ngày'], ['month', 'Tháng này'], ['lastmonth', 'Tháng trước'], ['year', 'Năm nay'], ['all', 'Tất cả']]
+const DEF = [['today', 'Hôm nay'], ['7d', '7 ngày'], ['month', 'Tháng này'], ['lastmonth', 'Tháng trước'], ['year', 'Năm nay'], ['all', 'Tất cả']]
 
 /** Bộ lọc khoảng ngày: value = [from, to] ('YYYY-MM-DD', rỗng = không giới hạn) */
-export default function DateRange({ value, onChange }) {
+export default function DateRange({ value, onChange, presets: PRESETS = DEF }) {
   const [from, to] = value
   return (
     <div className="flex flex-wrap items-center gap-2">

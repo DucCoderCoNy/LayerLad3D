@@ -29,7 +29,7 @@ export default function ChannelBreak({ k, S, P, cin, wset, onClose }) {
           <ul className="space-y-1 rounded-xl bg-accent/10 p-3 text-zinc-200">
             {top && val(top) > 0 && <li>• {label} nhiều nhất: <b>{CH[top.key]?.[0] || top.key}</b> – {fmt(val(top))}{total ? ` (${pc(val(top), total)}%)` : ''}</li>}
             {best && best.rev > 0 && rows.length > 1 && <li>• Lãi trên mỗi đồng doanh thu cao nhất: <b>{CH[best.key]?.[0] || best.key}</b> – biên lãi {pc(best.profit, best.rev)}%</li>}
-            {kept > 0 && <li>• Shopee / TikTok đã giữ lại <b className="text-amber-300">{$(kept)}</b> ({pc(kept, keptG)}% giá bán) tiền phí, ship, thuế.</li>}
+            {kept > 0 && <li>• Shopee / TikTok đã giữ lại <b className="text-amber-300">{$(kept)}</b> ({pc(kept, keptG)}% doanh thu sàn) tiền phí, ship, thuế.</li>}
           </ul>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] [&_td+td]:pl-3 [&_th+th]:pl-3">
@@ -48,7 +48,7 @@ export default function ChannelBreak({ k, S, P, cin, wset, onClose }) {
                     <td className={`text-right ${hi('paid')}`}>{r.kept > 0 ? <small className="text-zinc-500">qua sàn</small> : $(r.paid)}</td>
                     <td className="text-right text-zinc-400">{pr ? fmt(val(pr)) : '—'}{d != null && <small className={`block ${d >= 0 === (k !== 'cost') ? 'text-emerald-400' : 'text-red-400'}`}>{d > 0 ? '▲' : d < 0 ? '▼' : '='} {Math.abs(d)}%</small>}</td>
                   </tr>,
-                  r.kept > 0 && <tr key={r.key + 'k'}><td colSpan={7} className="pb-2 text-xs text-zinc-500">↳ giá bán {$(r.gross)} · sàn giữ lại {$(r.kept)} ({pc(r.kept, r.gross)}%) · thực nhận {$(r.rev)}</td></tr>,
+                  r.kept > 0 && <tr key={r.key + 'k'}><td colSpan={7} className="pb-2 text-xs text-zinc-500">↳ doanh thu sàn (sau giảm giá, hoàn tiền) {$(r.gross)} · sàn giữ lại {$(r.kept)} ({pc(r.kept, r.gross)}%) · thực nhận {$(r.rev)}</td></tr>,
                   Object.keys(r.subs).length > 0 && <tr key={r.key + 's'}><td colSpan={7} className="pb-2"><details className="text-xs text-zinc-400"><summary className="cursor-pointer">Xem theo nguồn ({Object.keys(r.subs).length})</summary>
                     <ul className="mt-1 space-y-0.5 pl-4">{Object.entries(r.subs).sort((a, b) => b[1].rev - a[1].rev).map(([s, x]) => <li key={s}>{s}: {x.n} đơn · {$(x.rev)}</li>)}</ul></details></td></tr>,
                 ]

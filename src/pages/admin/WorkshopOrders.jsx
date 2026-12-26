@@ -14,11 +14,14 @@ import { DataTable, Field, Modal, btn, btn2, inp, td } from '../../components/ui
 import { Kpi, Tag, useWset } from './wui.jsx'
 import { FinishModal, WasteModal } from './workshopModals.jsx'
 import { payLinked } from '../../lib/bridge.js'
+import { safeUrl } from '../../components/OrderTracking.jsx'
+import { autoTrackUrl } from '../../lib/payments.js'
 import { printSummary, printTickets, progressOf, ticketOfWo, toggleLine } from '../../lib/jobTicket.js'
 
 const DUE = { late: ['Quá hạn', 'bg-red-500/20 text-red-300'], today: ['Hạn hôm nay', 'bg-amber-500/20 text-amber-300'], soon: ['Sắp đến hạn', 'bg-yellow-500/15 text-yellow-300'] }
 const SORTS = [['new', 'Mới nhất'], ['due', 'Hạn giao gần nhất'], ['prio', 'Đơn gấp trước'], ['owed', 'Còn nợ nhiều nhất'], ['profit', 'Lãi gộp cao nhất']]
 const monthKey = () => today().slice(0, 7)
+const trackOf = (o) => safeUrl(o.trackingUrl) || autoTrackUrl('SPX Express', o.trackingCode) // đơn xưởng mặc định gửi SPX
 
 /** Đơn xưởng: tổng quan nhanh, lọc & sắp xếp, đổi trạng thái ngay trên dòng, thu tiền nhanh, chi tiết đơn, nhân bản, in phiếu xưởng, soạn báo giá, thao tác nhiều đơn. */
 export default function WorkshopOrders() {
@@ -50,7 +53,7 @@ export default function WorkshopOrders() {
     const ql = q.trim().toLowerCase()
     const l = orders.filter((o) => (!fil || o.status === fil) && (!pf || printerOf(o, printers) === pf) && (!sf || o.src === sf)
       && (!flags.rush || o.prio == 1) && (!flags.owed || owed(o) > 0) && (!flags.late || dueState(o) === 'late')
-      && (!ql || `${o.cust} ${o.name} ${o.phone || ''} ${o.colors || ''} ${o.file || ''}`.toLowerCase().includes(ql)))
+      && (!ql || `${o.cust} ${o.name} ${o.phone || ''} ${o.colors || ''} ${o.file || ''} ${o.trackingCode || ''}`.toLowerCase().includes(ql)))
     const by = { new: (a, b) => (b.date || '').localeCompare(a.date || '') || (b.q || 0) - (a.q || 0), due: (a, b) => (a.due || '9999').localeCompare(b.due || '9999'), prio: (a, b) => (b.prio == 1) - (a.prio == 1) || (a.due || '9999').localeCompare(b.due || '9999'), owed: (a, b) => owed(b) - owed(a), profit: (a, b) => (b.price - b.cost) - (a.price - a.cost) }
     return [...l].sort(by[sort])
   }, [orders, fil, pf, sf, flags, q, sort, printers])
@@ -77,15 +80,18 @@ export default function WorkshopOrders() {
     cash(o, amt); patch(o.id, { paid: num(o.paid) + amt, status: next, history: hist(o, line) })
     setMsg(`Đã ghi nhận ${$(Math.abs(amt))} và ghi vào Thu chi.`); setPay(null)
   }
-  const clone = (o) => { const n = { ...o, id: uid('wo'), date: today(), status: 'Báo giá', paid: 0, deducted: false, startedAt: 0, q: Date.now(), history: [{ t: Date.now(), text: `Nhân bản từ đơn ngày ${o.date}` }], chk: {}, note: o.note }; ['webId', 'gReal', 'hReal', 'finishedAt', 'wasteG', 'wasteN'].forEach((k) => delete n[k]); setWo((x) => [n, ...x]); setDetail(null); setMsg(`Đã nhân bản đơn "${o.name}" thành đơn Báo giá mới ở đầu danh sách.`) }
+  const clone = (o) => { const n = { ...o, id: uid('wo'), date: today(), status: 'Báo giá', paid: 0, deducted: false, startedAt: 0, q: Date.now(), history: [{ t: Date.now(), text: `Nhân bản từ đơn ngày ${o.date}` }], chk: {}, note: o.note }; ['webId', 'trackingCode', 'trackingUrl', 'gReal', 'hReal', 'finishedAt', 'wasteG', 'wasteN'].forEach((k) => delete n[k]); setWo((x) => [n, ...x]); setDetail(null); setMsg(`Đã nhân bản đơn "${o.name}" thành đơn Báo giá mới ở đầu danh sách.`) }
   const del = (o) => confirm(o.webId ? `Xoá đơn xưởng này?\nĐơn bán hàng ${o.webId} vẫn giữ nguyên (tiền, doanh thu vẫn tính ở đơn bán hàng) và được tách khỏi xưởng.` : 'Xoá đơn này? Các khoản thu chi đã ghi vẫn được giữ lại.') && (setWo((x) => x.filter((y) => y.id !== o.id)), setDetail(null), setPick((p) => p.filter((i) => i !== o.id)))
   const copy = (t, ok) => copyText(t).then((done) => setMsg(done ? ok : 'Không copy được. Hãy bôi đen nội dung và copy thủ công.'))
 
-  const open = (o) => { setDetail(null); setTouched(!!o); setF(o ? { ...o } : { ...BLANK, id: '' }) }
+  const open = (o) => { setDetail(null); setTouched(!!o); setF(o ? { ...o, price: num(o.price) - (o.webId ? 0 : num(o.ship)) } : { ...BLANK, id: '' }) } // ô Giá chốt = tiền hàng, ship cộng lại khi lưu
   const save = () => {
     const prev = ex?.paid || 0, link = ex?.webId ? { price: ex.price, paid: ex.paid, cust: ex.cust, phone: ex.phone } : null // đơn nối Bán hàng: giá, tiền thu, khách lấy từ đơn bán hàng
+    const ship = link ? 0 : Math.max(0, num(f.ship)), shipCost = link ? 0 : Math.max(0, num(f.shipCost)), tu = (f.trackingUrl || '').trim()
+    if (tu && !safeUrl(tu)) return alert('Link theo dõi phải bắt đầu bằng http:// hoặc https://')
     const o = { ...(ex || { deducted: false, q: Date.now() }), ...f, id: ex?.id || uid('wo'), cust: f.cust.trim() || 'Khách lẻ', name: f.name.trim() || '(chưa đặt tên)',
-      g: num(f.g), h: num(f.h), min: num(f.min), col: num(f.col), rush: num(f.rush), paint: num(f.paint), other: num(f.other), infill: num(f.infill), price, paid: num(f.paid), cost: c.cost, ...link }
+      g: num(f.g), h: num(f.h), min: num(f.min), col: num(f.col), rush: num(f.rush), paint: num(f.paint), other: num(f.other), infill: num(f.infill), price: price + ship, paid: num(f.paid), cost: c.cost + shipCost,
+      ship, shipCost, trackingCode: (f.trackingCode || '').trim(), trackingUrl: tu ? safeUrl(tu) : '', ...link } // khách trả = tiền hàng + ship; ship trả SPX tính vào giá vốn
     if (!ex) o.history = [{ t: Date.now(), text: 'Tạo đơn' }]
     else if (ex.status !== o.status) o.history = hist(ex, `Trạng thái: ${ex.status} → ${o.status}`)
     if (o.status === 'Đang in') { if (!o.startedAt) o.startedAt = Date.now() } else if (!isDone(o)) o.startedAt = 0
@@ -177,6 +183,7 @@ export default function WorkshopOrders() {
               <span>Nhựa: <b className="text-white">{d.g}g</b>{d.gReal ? ` (thực ${d.gReal}g)` : ''} · {d.h}h{d.hReal ? ` (thực ${d.hReal}h)` : ''}</span><span>Máy: <b className="text-white">{pName(d) || '—'}</b>{dsch && <small className={dsch.late ? ' text-red-300' : ' text-zinc-500'}> · {dsch.run ? 'đang in, xong' : 'dự kiến xong'} {fmtDT(dsch.e)}</small>}</span>
               {profLine(d) && <span className="rounded-lg bg-sky-500/10 p-2 text-sky-200 sm:col-span-2">🌡 Thông số in gợi ý: {profLine(d)}</span>}
               {d.webId && <span className="text-violet-200 sm:col-span-2">Nối với đơn bán hàng <Link to={`/admin/orders?open=${d.webId}`} className="underline">{d.webId}</Link> · giá, tiền thu và trạng thái đồng bộ 2 chiều</span>}
+              {(d.ship > 0 || d.shipCost > 0 || d.trackingCode) && <span className="sm:col-span-2">🚚 Ship thu khách <b className="text-white">{$(d.ship || 0)}</b> · trả SPX {$(d.shipCost || 0)} · lời ship <b className={d.ship - d.shipCost < 0 ? 'text-red-400' : 'text-emerald-400'}>{$((d.ship || 0) - (d.shipCost || 0))}</b>{d.trackingCode && <> · Mã vận đơn: {trackOf(d) ? <a href={trackOf(d)} target="_blank" rel="noopener noreferrer" className="text-accent underline">{d.trackingCode}</a> : <b className="text-white">{d.trackingCode}</b>}</>}{!d.trackingCode && trackOf(d) && <> · <a href={trackOf(d)} target="_blank" rel="noopener noreferrer" className="text-accent underline">Link theo dõi đơn</a></>}</span>}
               {d.file && <span className="sm:col-span-2">File: {d.file}</span>}{d.note && <span className="italic text-zinc-400 sm:col-span-2">{d.note}</span>}
               {d.wasteN > 0 && <span className="text-red-300 sm:col-span-2">Đã in lỗi {d.wasteN} lần (hao {d.wasteG}g)</span>}
             </div>
@@ -194,7 +201,7 @@ export default function WorkshopOrders() {
               {owed(d) > 0 && <button onClick={() => { setPay({ o: d, amount: owed(d), note: '' }); setDetail(null) }} className={btn2}>Thu tiền</button>}
               <button onClick={() => printTickets([tk(d)], shop)} className={btn2}>In phiếu việc</button>
               <button onClick={() => printJobSheet(d, pName(d), profLine(d))} className={btn2}>In phiếu xưởng (A4)</button>
-              <button onClick={() => copy(quoteText(d, d.price, S), 'Đã copy tin báo giá – dán vào Zalo/Messenger.')} className={`${btn2} flex items-center gap-1`}><Copy size={14} />Copy báo giá</button>
+              <button onClick={() => copy(quoteText(d, d.price - num(d.ship), S), 'Đã copy tin báo giá – dán vào Zalo/Messenger.')} className={`${btn2} flex items-center gap-1`}><Copy size={14} />Copy báo giá</button>
               <button onClick={() => clone(d)} className={btn2}>Nhân bản</button>
               <button onClick={() => { setWaste({ order: d.id, printer: printerOf(d, printers) }); setDetail(null) }} className={btn2}>Báo in lỗi</button>
               <button onClick={() => del(d)} className={`${btn2} ml-auto flex items-center gap-1 text-red-400`}><Trash2 size={14} />Xoá</button>
@@ -228,11 +235,17 @@ export default function WorkshopOrders() {
             {I('g', 'Gram (cả support)', 'number')}{I('h', 'Giờ in', 'number')}{I('min', 'Phút làm tay', 'number')}
             {Sel('col', 'Phụ phí đa màu', [[0, '1 màu'], [15000, '2 màu +15k'], [30000, '3 màu +30k'], [45000, '4+ màu +45k']])}
             {Sel('rush', 'Hàng gấp', [[0, 'Không'], [40000, 'Gấp +40k']])}{I('paint', 'Sơn / hoàn thiện (đ)', 'number')}{I('other', 'Phụ phí khác (đ)', 'number')}
+            {!ex?.webId && <>
+              <datalist id="wo-ship"><option value="20000" /></datalist><datalist id="wo-shipc"><option value="11000" /><option value="15000" /></datalist>
+              {I('ship', 'Phí ship thu khách (đ)', 'number', { min: 0, step: 1000, list: 'wo-ship', placeholder: '0 = khách tự lấy' })}{I('shipCost', 'Ship thực trả SPX (đ)', 'number', { min: 0, step: 1000, list: 'wo-shipc' })}
+              {I('trackingCode', 'Mã vận đơn')}{I('trackingUrl', 'Link theo dõi đơn (để trống = tự tạo link SPX)', 'url', { placeholder: autoTrackUrl('SPX Express', f.trackingCode) || 'https://…' })}
+            </>}
           </div>
           <div className="my-4 rounded-xl bg-accent/10 p-3 text-sm text-zinc-200">
             Theo gram: {$(c.byG)} · Theo công thức: {$(c.byF)} · Tối thiểu: {$(S.min)} → lấy cao nhất {$(c.base)}<br />
             Phụ phí: {$(c.extra)} · <b>Giá gợi ý: {$(c.sug)}</b> · Giá vốn: {$(c.cost)} · Lãi gộp: <b className={price < c.cost ? 'text-red-400' : 'text-emerald-400'}>{$(price - c.cost)}</b>
             {price < c.cost && <span className="text-red-400"> (giá thấp hơn giá vốn!)</span>}
+            {!ex?.webId && (num(f.ship) > 0 || num(f.shipCost) > 0) && <><br />🚚 Khách trả tổng: <b>{$(price + num(f.ship))}</b> (gồm ship {$(num(f.ship))}) · trả SPX {$(num(f.shipCost))} · lời ship <b className={num(f.ship) < num(f.shipCost) ? 'text-red-400' : 'text-emerald-400'}>{$(num(f.ship) - num(f.shipCost))}</b> · lãi cả đơn <b>{$(price + num(f.ship) - c.cost - num(f.shipCost))}</b></>}
             {num(f.g) > 0 && num(f.h) > 0 && num(f.g) / num(f.h) < 12 && <><br /><span className="text-amber-400">g/giờ dưới 12: mẫu nhẹ nhưng in lâu, nên dùng giá công thức.</span></>}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">

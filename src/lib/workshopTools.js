@@ -93,7 +93,7 @@ export function printJobSheet(o, printerName = '', profileLine = '') {
 /** Soạn tin báo giá gửi khách (copy dán vào Zalo/Messenger) */
 export function quoteText(o, price, S = {}) {
   const fmt = (n) => Math.round(n).toLocaleString('vi-VN') + '₫', dep = Math.round((price * 0.5) / 1000) * 1000
-  return `Chào ${o.cust || 'bạn'}, LayerLab 3D báo giá mẫu "${o.name}":\n• Vật liệu/màu: ${o.colors || 'theo yêu cầu'} · layer ${o.layer}mm · infill ${o.infill}%\n• Khối lượng ~${o.g}g · thời gian in ~${o.h} giờ\n• Giá: ${fmt(price)}\n• Đặt cọc 50% (${fmt(dep)}) để bên mình vào lịch in${o.due ? ` · hạn giao bạn cần: ${o.due.split('-').reverse().join('/')}` : ''}.\nBạn xác nhận giúp mình nhé!`
+  return `Chào ${o.cust || 'bạn'}, LayerLab 3D báo giá mẫu "${o.name}":\n• Vật liệu/màu: ${o.colors || 'theo yêu cầu'} · layer ${o.layer}mm · infill ${o.infill}%\n• Khối lượng ~${o.g}g · thời gian in ~${o.h} giờ\n• Giá: ${fmt(price)}\n${+o.ship > 0 ? `• Phí ship: ${fmt(+o.ship)} · tổng ${fmt(price + +o.ship)}\n` : ''}• Đặt cọc 50% (${fmt(dep)}) để bên mình vào lịch in${o.due ? ` · hạn giao bạn cần: ${o.due.split('-').reverse().join('/')}` : ''}.\nBạn xác nhận giúp mình nhé!`
 }
 
 /** Trạng thái hạn giao: 'late' (quá hạn) | 'today' | 'soon' (≤2 ngày) | '' */

@@ -19,6 +19,8 @@ import { noteText } from '../lib/product.js'
 import { canEditNotes, notableItems, saveMyNotes } from '../lib/orderNotes.js'
 import { pointsLog, useLoyalty } from '../lib/loyalty.js'
 import CopyBtn from '../components/CopyBtn.jsx'
+import AddressInput from '../components/AddressInput.jsx'
+import { addrErr, parseAddr, zoneFor } from '../lib/addr.js'
 import { copyText } from '../lib/clipboard.js'
 
 const TABS = [['overview', 'Tổng quan', LayoutDashboard], ['orders', 'Đơn hàng', Package], ['address', 'Sổ địa chỉ', MapPin], ['profile', 'Hồ sơ', UserRound], ['wish', 'Yêu thích', Heart], ['points', 'Điểm thưởng', Coins], ['security', 'Bảo mật', Shield]]
@@ -309,7 +311,7 @@ function AddrForm({ a, zones, busy, onClose, onSave }) {
     e.preventDefault()
     if (!f.name.trim()) return setErr('Vui lòng nhập tên người nhận')
     if (!okPhone(f.phone)) return setErr('Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0)')
-    if (f.address.trim().length < 8) return setErr('Vui lòng nhập địa chỉ đầy đủ: số nhà, đường, phường/xã, quận/huyện, tỉnh/thành')
+    if (addrErr(f.address)) return setErr(addrErr(f.address))
     onSave({ ...f, name: f.name.trim(), phone: f.phone.trim(), address: f.address.trim() })
   }
   return (
@@ -320,7 +322,7 @@ function AddrForm({ a, zones, busy, onClose, onSave }) {
           <Field label="Tên người nhận"><input autoFocus value={f.name} onChange={set('name')} className={inp} /></Field>
           <Field label="Số điện thoại"><input value={f.phone} onChange={set('phone')} inputMode="tel" className={inp} /></Field>
         </div>
-        <Field label="Địa chỉ (số nhà, đường, phường/xã, quận/huyện, tỉnh/thành)"><textarea rows={3} value={f.address} onChange={set('address')} className={inp} /></Field>
+        <Field label="Địa chỉ"><AddressInput value={f.address} onChange={(v) => setF((c) => { const p = parseAddr(v).prov, z = p !== parseAddr(c.address).prov && zoneFor(zones, p); return { ...c, address: v, ...(z && { zone: z }) } })} /></Field>
         {zones.length > 0 && <Field label="Khu vực giao hàng"><select value={f.zone || ''} onChange={set('zone')} className={inp}>{zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}</select></Field>}
         <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={!!f.def} onChange={set('def')} className="accent-orange-500" />Đặt làm địa chỉ mặc định</label>
         {err && <p className="text-sm text-red-400">{err}</p>}

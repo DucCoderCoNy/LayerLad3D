@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { small } from '../lib/product.js'
 
 export const inp = 'ui-inp rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-sm text-white outline-none focus:border-accent'
 export const btn = 'rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-onaccent transition hover:bg-accent-soft disabled:opacity-50'
@@ -32,7 +33,7 @@ export const Field = ({ label, children }) => (
 
 /** Ảnh sản phẩm: ảnh thật nếu có, không thì ô gradient + vạch lớp in */
 export const Thumb = ({ p, className = '' }) =>
-  p.image ? <img src={p.image} alt={p.name} loading="lazy" decoding="async" className={`object-cover ${className}`} />
+  p.image ? <img src={small(p.image)} alt={p.name} loading="lazy" decoding="async" className={`object-cover ${className}`} />
           : <div className={`relative bg-gradient-to-br ${p.hue || 'from-accent to-amber-400'} ${className}`}><i className="layers-dark absolute inset-0" /></div>
 
 export function Modal({ title, onClose, children, wide }) {

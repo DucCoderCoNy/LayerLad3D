@@ -5,7 +5,8 @@ import { uid, useStore } from '../../lib/store.js'
 import { productPath, slugify } from '../../lib/seo.js'
 import { RULE_DEFAULTS } from '../../lib/rules.js'
 import { shownSold, soldMinOf } from '../../lib/sold.js'
-import { tierOnOf, tiersOf } from '../../lib/product.js'
+import { imagesOf, tierOnOf, tiersOf, variantsOf } from '../../lib/product.js'
+import { needsThumb, optimizeImages } from '../../lib/upload.js'
 import ProductImport, { HEADERS } from './ProductImport.jsx'
 import ProductEditor, { Switch } from './ProductEditor.jsx'
 import RestockPanel, { useRestockWaiting } from './RestockPanel.jsx'
@@ -21,6 +22,13 @@ const imgsOf = (p) => (p.images?.length ? p.images : p.image ? [p.image] : [])
 export default function AdminProducts() {
   const rsWait = useRestockWaiting(), [rsOpen, setRsOpen] = useState(false)
   const [products, setProducts] = useStore('products'), [cats] = useStore('categories'), [colors] = useStore('colors'), [st] = useStore('settings')
+  const oldImgs = useMemo(() => [...new Set(products.flatMap((p) => [...imagesOf(p), ...variantsOf(p).map((v) => v.image)]).filter(needsThumb))], [products]), [opt, setOpt] = useState('')
+  const optimize = async () => {
+    if (!confirm(`Tạo thêm ảnh nhỏ cho ${oldImgs.length} ảnh sản phẩm cũ? Mất khoảng ${Math.ceil(oldImgs.length / 20)} phút, giữ trang này mở tới khi xong.`)) return
+    const map = await optimizeImages(oldImgs, (n) => setOpt(`${n}/${oldImgs.length}`)), m = (u) => map[u] || u
+    setProducts((cur) => cur.map((p) => ({ ...p, ...(p.image && { image: m(p.image) }), ...(p.images && { images: p.images.map(m) }), ...(p.variants && { variants: p.variants.map((v) => (v.image ? { ...v, image: m(v.image) } : v)) }) })))
+    setOpt(''); alert(`Xong: ${Object.keys(map).length}/${oldImgs.length} ảnh đã có bản nhỏ.`)
+  }
   const low = +st.rules?.lowStock || RULE_DEFAULTS.lowStock
   const [imp, setImp] = useState(false), [edit, setEdit] = useState(undefined), [q, setQ] = useState(''), [page, setPage] = useState(1)
   const [chip, setChip] = useState('all'), [cat, setCat] = useState(''), [sort, setSort] = useState('new'), [view, setView] = useState(() => localStorage.getItem('ll3d:prodView') || 'table')
@@ -103,6 +111,7 @@ export default function AdminProducts() {
           <button onClick={() => setRsOpen(true)} className={`${btn2} relative`}>Khách chờ hàng{rsWait > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-bold text-onaccent">{rsWait}</span>}</button>
           <button onClick={() => setImp(true)} className={btn2}>Nhập CSV</button>
           <button onClick={exportCSV} className={btn2}>Xuất CSV</button>
+          {oldImgs.length > 0 && <button disabled={!!opt} onClick={optimize} title="Ảnh tải lên trước đây chỉ có 1 cỡ lớn → tạo thêm ảnh nhỏ để cửa hàng tải nhanh trên điện thoại" className={btn2}>{opt ? `Đang tối ưu ${opt}…` : `Tối ưu ${oldImgs.length} ảnh cũ`}</button>}
           <button onClick={() => setEdit(null)} className={`${btn} flex items-center gap-1.5`}><Plus size={16} />Thêm sản phẩm</button>
         </div>
       </div>

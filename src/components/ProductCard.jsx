@@ -4,7 +4,7 @@ import { useStore } from '../lib/store.js'
 import { formatVND } from '../data/products.js'
 import { useCart } from '../context/CartContext.jsx'
 import { productPath } from '../lib/seo.js'
-import { colorsOf, comboOf, hasManyPrices, imagesOf, minPrice, needsChoice, saleOf } from '../lib/product.js'
+import { small, colorsOf, comboOf, hasManyPrices, imagesOf, minPrice, needsChoice, saleOf } from '../lib/product.js'
 import SaleTimer from './SaleTimer.jsx'
 import { Thumb } from './ui.jsx'
 import { useSeason } from '../lib/season.js'
@@ -47,7 +47,7 @@ export default function ProductCard({ p, row }) {
     <div className="pcard group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:-translate-y-0.5 hover:border-white/20 hover:shadow-xl hover:shadow-black/20">
       <Link to={productPath(p)} className="relative block aspect-square overflow-hidden bg-ink-900">
         <Thumb p={{ ...p, image: imgs[0] }} className={`h-full w-full transition duration-500 group-hover:scale-[1.03] ${out ? 'opacity-50 grayscale' : ''}`} />
-        {imgs[1] && <img src={imgs[1]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100" />}
+        {imgs[1] && <img src={small(imgs[1])} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100" />}
         <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
           {sale && !out && <span className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-paper shadow-md">⚡ -{sale.pct}% · <SaleTimer end={sale.end} /></span>}
           {combo && <span className="rounded-full bg-violet-600 px-2.5 py-1 text-[11px] font-semibold text-paper">Combo</span>}

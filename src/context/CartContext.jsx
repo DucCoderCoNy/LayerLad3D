@@ -2,6 +2,9 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { track } from '../lib/stats.js'
 import { useStore } from '../lib/store.js'
 import { tierOnOf, withTiers } from '../lib/product.js'
+import { useAuth } from './AuthContext.jsx'
+import { infoOf } from '../lib/profile.js'
+import { cartFromAcc, cartToAcc, mergeCart } from '../lib/cartSync.js'
 
 const CartContext = createContext(null)
 export const useCart = () => useContext(CartContext)
@@ -11,6 +14,22 @@ export function CartProvider({ children }) {
   const [items, setItems] = useState(() => { try { return JSON.parse(localStorage.getItem('ll3d:cart')) || [] } catch { return [] } })
   const [open, setOpen] = useState(false)
   useEffect(() => localStorage.setItem('ll3d:cart', JSON.stringify(items)), [items])
+  // Đã đăng nhập: giỏ lưu kèm hồ sơ (info.cart, chỉ mã món + số lượng) → mở máy khác vẫn thấy. Vừa đăng nhập thì gộp giỏ tài khoản vào máy này.
+  const { user, saveProfile } = useAuth(), merged = useRef(null), [products0] = useStore('products')
+  useEffect(() => {
+    if (!user || merged.current === user.id || (!products0.length && infoOf(user).cart?.length)) return // chờ tải sản phẩm để dựng lại tên / giá / ảnh
+    merged.current = user.id
+    const acc = cartFromAcc(infoOf(user).cart, products0)
+    if (acc.length) setItems((c) => mergeCart(c, acc))
+  }, [user?.id, products0.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!user || merged.current !== user.id || !saveProfile || ['admin', 'staff'].includes(user.role)) return
+    const next = cartToAcc(items)
+    if (JSON.stringify(infoOf(user).cart || []) === JSON.stringify(next)) return
+    // shortcut: lưu cả info (kèm yêu thích) – giỏ và yêu thích đổi cùng lúc trong 1,5 giây có thể ghi đè nhau, hiếm; tách cột riêng nếu gặp
+    const t = setTimeout(() => saveProfile({ info: { ...infoOf(user), cart: next } }).catch(() => { /* lỗi mạng: giỏ vẫn còn trên máy */ }), 1500)
+    return () => clearTimeout(t)
+  }, [items, user]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** v = phân loại khách chọn ({ id, name, price, image }) – sản phẩm có phân loại thì giá theo phân loại; server tính lại giá khi đặt */
   /** notes = ghi chú khách điền cho sản phẩm in theo yêu cầu [{ label, value }] – khác ghi chú thì tách dòng */

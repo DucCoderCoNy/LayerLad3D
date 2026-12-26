@@ -21,10 +21,22 @@ export async function uploadImage(file, folder = 'misc') {
   if (file.size > 15 * 1024 * 1024) throw new Error('Ảnh quá lớn (tối đa 15 MB trước khi nén)')
   const blob = await resize(file, supa ? 1280 : 640)
   if (!supa) return toDataUrl(blob)
-  const path = `${folder}/${uid('img')}.jpg`
-  const { error } = await supa.storage.from('public-images').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
-  if (error) throw new Error(explainStorageError(error))
-  return supa.storage.from('public-images').getPublicUrl(path).data.publicUrl
+  const put = async (path, b) => { const { error } = await supa.storage.from('public-images').upload(path, b, { contentType: 'image/jpeg', cacheControl: '31536000' }); if (error) throw new Error(explainStorageError(error)); return supa.storage.from('public-images').getPublicUrl(path).data.publicUrl }
+  const id = `${folder}/${uid('img')}`
+  if (folder !== 'products') return put(`${id}.jpg`, blob)
+  await put(`${id}.t.jpg`, await resize(file, 600)) // ảnh nhỏ cho thẻ sản phẩm – tải trước để có ảnh lớn là chắc có ảnh nhỏ (xem small() trong product.js)
+  return put(`${id}.w.jpg`, blob)
+}
+
+/** Ảnh sản phẩm cũ (chỉ 1 cỡ) → tải lại thành 2 cỡ. Trả về { urlCũ: urlMới }. File cũ giữ nguyên vì đơn hàng cũ vẫn trỏ tới. */
+export const needsThumb = (u) => typeof u === 'string' && u.includes('/public-images/') && !/\.w\.jpg$/.test(u)
+export async function optimizeImages(urls, onStep) {
+  const map = {}
+  for (const [i, u] of urls.entries()) {
+    try { const b = await (await fetch(u)).blob(); map[u] = await uploadImage(new File([b], 'anh.jpg', { type: /^image\/(jpeg|png|webp)$/.test(b.type) ? b.type : 'image/jpeg' }), 'products') } catch { /* ảnh lỗi: giữ nguyên */ }
+    onStep?.(i + 1)
+  }
+  return map
 }
 
 /** Dịch lỗi Supabase Storage sang hướng dẫn tiếng Việt (kèm lỗi gốc trong ngoặc để tra cứu) */

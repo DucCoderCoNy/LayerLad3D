@@ -2,6 +2,8 @@
 import { formatVND } from '../data/products.js'
 
 /** Danh sách ảnh của sản phẩm (hỗ trợ cả dữ liệu cũ chỉ có 1 ảnh `image`) */
+// Ảnh sản phẩm tải lên từ bản này có 2 cỡ: x.w.jpg (1280px, xem chi tiết) và x.t.jpg (600px, thẻ sản phẩm / ảnh nhỏ)
+export const small = (u) => (typeof u === 'string' && /\/public-images\/.+\.w\.jpg$/.test(u) ? u.slice(0, -6) + '.t.jpg' : u)
 export const imagesOf = (p) => (p.images?.length ? p.images : p.image ? [p.image] : [])
 /** Màu khách được chọn: các màu admin gán cho sản phẩm; chưa gán thì dùng mọi màu đang bật. noColor = sản phẩm không cho chọn màu (màu theo mẫu / như hình) */
 export const colorsOf = (p, all) => {

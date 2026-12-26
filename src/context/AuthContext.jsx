@@ -61,6 +61,8 @@ function SupaAuth({ children }) {
     if (!data.session) throw new Error('Đã gửi email xác nhận, hãy kiểm tra hộp thư rồi đăng nhập')
   }
   const logout = () => supa.auth.signOut()
+  // Google: chuyển sang trang Google rồi quay về /login (trang đó thấy đã đăng nhập sẽ tự chuyển tiếp); hồ sơ do trigger handle_new_user tạo, tên lấy từ Google
+  const loginGoogle = async () => { const { error } = await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/login' + location.search } }); if (error) throw new Error(error.message) }
   /** Lưu hồ sơ qua hàm update_my_profile (migration 011): chỉ sửa được hồ sơ của chính mình, không đổi được vai trò */
   const saveProfile = async (patch) => {
     if (!user) throw new Error('Bạn cần đăng nhập')
@@ -76,7 +78,7 @@ function SupaAuth({ children }) {
     if (error) throw new Error(/different|same/i.test(error.message) ? 'Mật khẩu mới phải khác mật khẩu cũ' : error.message)
   }
   const logoutAll = () => supa.auth.signOut({ scope: 'global' })
-  return <AuthContext.Provider value={{ user, ready, login, register, logout, saveProfile, changePassword, logoutAll }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, ready, login, loginGoogle, register, logout, saveProfile, changePassword, logoutAll }}>{children}</AuthContext.Provider>
 }
 
 export const AuthProvider = supa ? SupaAuth : LocalAuth

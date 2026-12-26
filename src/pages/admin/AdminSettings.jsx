@@ -18,6 +18,7 @@ import { formatVND } from '../../data/products.js'
 import { PRINT_NOTE_DEFAULT } from '../../lib/product.js'
 import SeasonSettings from './SeasonSettings.jsx'
 import LoyalStats from './LoyalStats.jsx'
+import { dvhc, loadDvhc } from '../../lib/addr.js'
 
 const TABS = [['shop', 'Cửa hàng'], ['price', 'Giá in'], ['rules', 'Quy tắc & cảnh báo'], ['msg', 'Tin nhắn mẫu'], ['account', 'Tài khoản & dữ liệu']]
 // Các phần của trang bán hàng: mở riêng từ menu "Quản lý trang bán hàng" (<AdminSettings only="look" />…)
@@ -78,6 +79,7 @@ export default function AdminSettings({ only }) {
   /* ---- Thanh toán: ngân hàng + QR thử ---- */
   const [qr, setQr] = useState(null), [qrAmt, setQrAmt] = useState(50000), [qrErr, setQrErr] = useState(false)
   const bankSel = BANKS.some(([b]) => b === f.bankId) ? f.bankId : 'other'
+  const [dv, setDv] = useState(dvhc); useEffect(() => { if (!dv && tab === 'pay') loadDvhc().then((x) => x && setDv(x)) }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---- Tin nhắn mẫu ---- */
   const [act, setAct] = useState('confirm')
@@ -160,12 +162,28 @@ export default function AdminSettings({ only }) {
             {(f.shipZones || []).map((z, i) => (
               <div key={z.id} className="flex gap-2"><input aria-label="Tên khu vực" value={z.name} onChange={(e) => set('shipZones', f.shipZones.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} className={inp} /><input aria-label="Phí" type="number" min="0" value={z.fee} onChange={(e) => set('shipZones', f.shipZones.map((x, k) => (k === i ? { ...x, fee: +e.target.value } : x)))} className={`${inp} w-32`} /><button type="button" onClick={() => set('shipZones', f.shipZones.filter((_, k) => k !== i))} className="px-2 text-zinc-500 hover:text-red-400">Xóa</button></div>))}
             <button type="button" onClick={() => set('shipZones', [...(f.shipZones || []), { id: 'z' + Date.now().toString(36), name: 'Khu vực mới', fee: 30000 }])} className={btn2}>+ Thêm khu vực</button>
+            {dv && (f.shipZones || []).length > 1 && <details className="rounded-xl bg-ink-900 p-3 text-sm"><summary className="cursor-pointer text-zinc-300">Tự chọn khu vực theo tỉnh khách chọn (không bắt buộc)</summary>
+              <p className="mt-2 text-xs text-zinc-500">Tick tỉnh / thành cho từng khu vực. Tỉnh không thuộc khu vực nào → dùng khu vực chưa tick tỉnh nào (vd "Tỉnh khác"). Khách vẫn đổi được khu vực.</p>
+              {(f.shipZones || []).map((z, i) => <div key={z.id} className="mt-3"><p className="mb-1 text-zinc-200">{z.name} <span className="text-xs text-zinc-500">({z.provs?.length || 0} tỉnh)</span></p>
+                <div className="flex flex-wrap gap-1.5">{dv.map(([p]) => { const on = z.provs?.includes(p), used = !on && f.shipZones.some((x) => x.provs?.includes(p)); return <button type="button" key={p} disabled={used} onClick={() => set('shipZones', f.shipZones.map((x, k) => (k === i ? { ...x, provs: on ? x.provs.filter((y) => y !== p) : [...(x.provs || []), p] } : x)))} className={`rounded-full border px-2 py-0.5 text-xs ${on ? 'border-accent bg-accent/15 text-accent' : 'border-white/10 text-zinc-400 disabled:opacity-30'}`}>{p.replace(/^(Thành phố|Tỉnh) /, '')}</button> })}</div></div>)}
+            </details>}
             <p className="text-xs text-zinc-500">Đơn đạt mức "Miễn phí ship từ" vẫn được miễn phí. Nếu xóa hết khu vực, hệ thống dùng phí chung.</p>
           </Group>
         </div>)}
 
       {tab === 'loyal' && (
         <div className="grid items-start gap-5 xl:grid-cols-2">
+          <Group title="Đăng nhập bằng Google" wide hint="Khách bấm 1 nút là có tài khoản (tích điểm, xem đơn, đánh giá) – không cần nhớ mật khẩu. Chỉ bật sau khi đã cài Google trong Supabase, nếu không khách bấm sẽ gặp trang lỗi.">
+            <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={!!f.googleOn} onChange={(e) => set('googleOn', e.target.checked)} className="accent-orange-500" />Hiện nút "Tiếp tục với Google" ở trang Đăng nhập / Đăng ký</label>
+            <details className="text-xs text-zinc-400"><summary className="cursor-pointer text-zinc-300">Cách cài (làm 1 lần, khoảng 10 phút)</summary>
+              <ol className="mt-2 list-decimal space-y-1 pl-5">
+                <li>Vào console.cloud.google.com → tạo dự án → <b>APIs & Services → OAuth consent screen</b>: chọn External, điền tên shop, email, bấm Publish.</li>
+                <li><b>Credentials → Create credentials → OAuth client ID</b>, loại <i>Web application</i>. Ở <i>Authorized redirect URIs</i> dán: <code className="select-all rounded bg-ink-900 px-1">{(import.meta.env.VITE_SUPABASE_URL || 'https://<dự-án>.supabase.co') + '/auth/v1/callback'}</code></li>
+                <li>Copy <b>Client ID</b> và <b>Client secret</b> → Supabase → <b>Authentication → Sign In / Providers → Google</b>: bật, dán 2 mã, Save.</li>
+                <li>Supabase → <b>Authentication → URL Configuration</b>: Site URL = <code className="select-all rounded bg-ink-900 px-1">{location.origin}</code>, thêm Redirect URL <code className="select-all rounded bg-ink-900 px-1">{location.origin + '/**'}</code>.</li>
+                <li>Quay lại đây tick ô trên → Lưu cài đặt → mở tab ẩn danh thử đăng nhập.</li>
+              </ol></details>
+          </Group>
           <Group title="Khuyến mãi & khách thân thiết" hint="Máy chủ tự tính lại khi khách đặt đơn (migration 017, 018). Để trống ô số = dùng số mặc định.">
             <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={f.tierOn !== false} onChange={(e) => set('tierOn', e.target.checked)} className="accent-orange-500" />Bật giảm giá khi mua nhiều</label>
             <p className="-mt-1 text-xs text-zinc-500">Mức giảm đặt riêng từng món ở Sản phẩm → sửa → Giá & tồn kho. Tắt ở đây thì mọi món thôi giảm, các mức đã đặt vẫn giữ để bật lại.</p>

@@ -23,6 +23,8 @@ import { forgetCode } from '../lib/promo.js'
 import { normRef, savedRef, useLoyalty } from '../lib/loyalty.js'
 import { autoBankOn, useLivePay } from '../lib/sepay.js'
 import { GIFT_MSG_MAX, giftFeeOf, giftOnOf } from '../lib/gift.js'
+import { addrErr, parseAddr, zoneFor } from '../lib/addr.js'
+import AddressInput from '../components/AddressInput.jsx'
 
 /** Phí ship: miễn phí khi đơn đạt ngưỡng trong Cài đặt */
 export const shipOf = (st, subtotal, zone) => {
@@ -43,7 +45,7 @@ const PAY_INFO = { cod: [Banknote, 'Trả tiền mặt cho người giao hàng']
 const check = (f) => ({
   ...(f.name.trim().length < 2 && { name: 'Vui lòng nhập họ tên người nhận' }),
   ...(!/^(0|\+84)\d{9}$/.test(f.phone.replace(/[\s.]/g, '')) && { phone: 'Số điện thoại gồm 10 số, bắt đầu bằng 0 (vd 0912 345 678)' }),
-  ...(f.address.trim().length < 8 && { address: 'Nhập đủ số nhà, đường, phường/xã, tỉnh/thành' }),
+  ...(addrErr(f.address) && { address: addrErr(f.address) }),
 })
 
 export default function Checkout() {
@@ -87,6 +89,8 @@ export default function Checkout() {
   const set = (k) => (e) => { if (k === 'address') setPick(null); setF({ ...f, [k]: e.target.value }) }
   const errs = check(f), show = (k) => touched[k] && errs[k]
   const blur = (k) => () => setTouched((t) => ({ ...t, [k]: true }))
+  // Đổi tỉnh → tự chọn khu vực giao hàng đã gán tỉnh đó (Thanh toán & giao hàng → Phí theo khu vực)
+  const setAddr = (v) => { setPick(null); setF((c) => { const p = parseAddr(v).prov, z = p !== parseAddr(c.address).prov && zoneFor(st.shipZones, p); return { ...c, address: v, ...(z && { zone: z }) } }) }
   const fieldCls = (k) => `${inp} ${show(k) ? '!border-red-500/70' : ''}`
   const msg = (k) => show(k) && <p id={`err-${k}`} className="mt-1 text-xs text-red-400">{errs[k]}</p>
 
@@ -138,7 +142,7 @@ export default function Checkout() {
           {!user && <p className="text-xs text-zinc-500">Dùng số điện thoại này để <Link to="/tra-cuu" className="text-accent hover:underline">tra cứu đơn</Link> sau khi đặt.</p>}
         </Sec>
         <Sec n="2" title="Giao hàng">
-          <Field label="Địa chỉ nhận hàng"><textarea id="ck-address" required rows={2} autoComplete="street-address" value={f.address} onChange={set('address')} onBlur={blur('address')} aria-invalid={!!show('address')} aria-describedby={show('address') ? 'err-address' : undefined} placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố" className={fieldCls('address')} />{msg('address')}</Field>
+          <Field label="Địa chỉ nhận hàng"><AddressInput id="ck-address" value={f.address} onChange={setAddr} onBlur={blur('address')} invalid={!!show('address')} describedBy={show('address') ? 'err-address' : undefined} />{msg('address')}</Field>
           {isNew && <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="accent-orange-500" />Lưu địa chỉ này vào sổ địa chỉ cho lần sau</label>}
           {st.shipZones?.length > 0 && <Field label="Khu vực giao hàng"><select value={zone} onChange={set('zone')} className={inp}>{st.shipZones.map((z) => <option key={z.id} value={z.id}>{z.name} – {total >= st.freeShipOver && st.freeShipOver > 0 ? 'Miễn phí' : formatVND(z.fee)}</option>)}</select></Field>}
           {eta && <p className="flex items-center gap-2 text-sm text-zinc-300"><Truck size={16} className="text-accent" />Dự kiến nhận hàng: <b className="text-white">{eta}</b></p>}

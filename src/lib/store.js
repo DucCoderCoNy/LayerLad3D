@@ -31,6 +31,7 @@ const SEED = {
   suppliers: [],            // nhà cung cấp (Admin: Kho → Tổng quan kho)
   recurring: [],            // chi phí định kỳ hàng tháng (thuê chỗ, internet…) – Admin: Thu chi → Chi phí định kỳ
   wlog: [],                 // nhật ký in lỗi / phế phẩm của xưởng (Admin: Tổng quan xưởng)
+  mkt: [],                  // tiền sàn thực trả từ báo cáo Shopee / TikTok Shop { ch, oid, date, net, gross, kind, batch } – Admin: Tài chính → Tiền từ sàn (lib/marketplace.js), chỉ admin ghi
   banktx: [],               // tiền vào tài khoản do SePay báo (migration 015): đã tự khớp đơn / chưa khớp – Admin: Đơn hàng
   promos: [],               // chương trình / mã khuyến mãi (Admin: Bán hàng → Khuyến mãi); khách chỉ thấy mã công khai qua promo_list()
   customers: [],            // ghi chú nội bộ theo khách (id = số điện thoại chuẩn hóa); lịch sử mua tính từ đơn hàng

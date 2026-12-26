@@ -14,13 +14,13 @@ import WorkshopSummary from './WorkshopSummary.jsx'
 import { Badge, ORDER_STATUS, DataTable, PAY_STATUS, payStatusOf, td } from '../../components/ui.jsx'
 
 export default function Dashboard() {
-  const [orders] = useStore('orders'), [ws] = useStore('ws'), [printers] = useStore('printers'), wset = useWset(), [wo] = useStore('wo'), [wc] = useStore('wc'), [products] = useStore('products'), [st] = useStore('settings'), [reqs] = useStore('requests')
+  const [orders] = useStore('orders'), [ws] = useStore('ws'), [printers] = useStore('printers'), wset = useWset(), [wo] = useStore('wo'), [wc] = useStore('wc'), [products] = useStore('products'), [st] = useStore('settings'), [reqs] = useStore('requests'), [mkt] = useStore('mkt')
   const [range, setRange] = useState(() => presetRange('month'))
   const [from, to] = range
-  const S = useMemo(() => periodStats({ orders, wo, wc, products, wset, ws }, from, to), [orders, wo, wc, products, wset, ws, from, to])
+  const S = useMemo(() => periodStats({ orders, wo, wc, products, wset, ws, mkt }, from, to), [orders, wo, wc, products, wset, ws, mkt, from, to])
   // Kỳ trước để so sánh: cả tháng → tháng trước; khoảng khác → cùng số ngày ngay trước đó
   const prev = useMemo(() => prevRange(from, to), [from, to])
-  const P = useMemo(() => (prev ? periodStats({ orders, wo, wc, products, wset, ws }, prev[0], prev[1]) : null), [orders, wo, wc, products, wset, ws, prev])
+  const P = useMemo(() => (prev ? periodStats({ orders, wo, wc, products, wset, ws, mkt }, prev[0], prev[1]) : null), [orders, wo, wc, products, wset, ws, mkt, prev])
   const nav = useNavigate()
   // Bán chạy trong kỳ (theo số lượng, đơn không hủy)
   const top = useMemo(() => {

@@ -18,10 +18,10 @@ const methodFor = (o) => (o.customer?.payment === 'bank' ? 'bank' : o.customer?.
 
 /** Xem nhanh (dành cho điện thoại): tiền hôm nay, đơn mới cần xác nhận, khách còn nợ, máy in đang chạy, việc gấp. Bấm là xử lý luôn. */
 export default function QuickView() {
-  const [orders, setOrders] = useStore('orders'), [wo] = useStore('wo'), [wc] = useStore('wc'), [ws] = useStore('ws'), [products] = useStore('products'), [printers] = useStore('printers'), [st] = useStore('settings'), [reqs] = useStore('requests')
+  const [orders, setOrders] = useStore('orders'), [wo] = useStore('wo'), [wc] = useStore('wc'), [ws] = useStore('ws'), [products] = useStore('products'), [printers] = useStore('printers'), [st] = useStore('settings'), [reqs] = useStore('requests'), [mkt] = useStore('mkt')
   const S = useWset(), [msg, setMsg] = useState(''), [more, setMore] = useState(false)
   const today = dayKey(Date.now())
-  const T = useMemo(() => periodStats({ orders, wo, wc, products, wset: S, ws }, today, today), [orders, wo, wc, products, S, ws, today])
+  const T = useMemo(() => periodStats({ orders, wo, wc, products, wset: S, ws, mkt }, today, today), [orders, wo, wc, products, S, ws, mkt, today])
   const fresh = useMemo(() => orders.filter((o) => o.status === 'new').sort((a, b) => b.createdAt - a.createdAt), [orders])
   const debts = useMemo(() => { const rank = { delivered: 0, partial: 1, bank: 2, cod: 3 }; return orders.filter((o) => dueOf(o) > 0).sort((a, b) => rank[receivableKind(a)] - rank[receivableKind(b)] || a.createdAt - b.createdAt) }, [orders])
   const debtTotal = debts.reduce((t, o) => t + dueOf(o), 0)

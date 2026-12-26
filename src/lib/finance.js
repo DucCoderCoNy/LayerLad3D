@@ -27,13 +27,15 @@ export const FIXED_CATS = ['Thuê mặt bằng', 'Internet / phần mềm', 'Lư
  *   • Dòng tiền ròng = tiền đã thu − MỌI khoản đã chi (kể cả mua cuộn nhựa dự trữ chưa dùng hết).
  *  Mua nhựa dự trữ là tài sản (nằm trong kho), không phải chi phí của đơn đã bán; chỉ phần nhựa dùng cho đơn mới thành giá vốn.
  *  Phí ship thực trả (o.shipCost) nhập ở đơn web; đừng ghi trùng khoản này vào Thu chi. */
-export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] }, from, to) {
+export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [], mkt = [] }, from, to) {
+  const sale = mkt.filter((x) => inRange(x.date || '', from, to)) // tiền sàn thực trả (Shopee/TikTok), đã trừ phí sàn
   const web = orders.filter((o) => o.status !== 'cancelled' && !legacyWo(o) && inRev(o, from, to))
   const shop = wo.filter((o) => o.status !== 'Huỷ' && !o.webId && inRange(o.date || '', from, to))
   const woById = new Map(wo.map((w) => [w.id, w]))
   const out = wc.filter((c) => c.type === 'out' && c.cat !== ADJ_CAT && inRange(c.date || '', from, to)) // điều chỉnh đối soát không phải chi phí
   const cat = (re) => sum(out.filter((c) => re.test(c.cat || '')), (c) => c.amount)
-  const revenue = sum(web, (o) => o.total) + sum(shop, (o) => o.price)
+  const mktNet = sum(sale, (x) => n(x.net)), mktFee = sum(sale, (x) => n(x.gross) - n(x.net))
+  const revenue = sum(web, (o) => o.total) + sum(shop, (o) => o.price) + mktNet
   const filament = cat(/nhựa/i), power = cat(/điện/i), expense = sum(out, (c) => c.amount)
   const fixed = sum(out.filter((c) => FIXED_CATS.includes(c.cat)), (c) => c.amount)
   // Thống kê RIÊNG, không tính vào chi phí kinh doanh / lợi nhuận: mua máy móc thiết bị, trả nợ vay (tiền gốc); và tiền vào không phải doanh thu: vốn vay, vốn tự bổ sung
@@ -47,11 +49,11 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [] 
   const noCost = web.filter((_, i) => !webCosts[i]).length + shop.filter((o) => !(o.cost > 0)).length
   const collected = webCollected(orders, from, to) + sum(shop, (o) => o.paid || 0)
   const byCat = {}; out.forEach((c) => { byCat[c.cat || 'Khác'] = (byCat[c.cat || 'Khác'] || 0) + c.amount })
-  const bySource = {}; web.forEach((o) => { const k = o.source || 'Website'; bySource[k] = (bySource[k] || 0) + n(o.total) }); shop.forEach((o) => { const k = `Xưởng (${o.src || 'khác'})`; bySource[k] = (bySource[k] || 0) + n(o.price) })
+  const bySource = {}; web.forEach((o) => { const k = o.source || 'Website'; bySource[k] = (bySource[k] || 0) + n(o.total) }); shop.forEach((o) => { const k = `Xưởng (${o.src || 'khác'})`; bySource[k] = (bySource[k] || 0) + n(o.price) }); sale.forEach((x) => { const k = `${x.ch} (tiền về)`; bySource[k] = (bySource[k] || 0) + n(x.net) })
   const gross = revenue - cogs
   const businessCost = cogs + shipCost + platformFee + fixed + other // chi phí kinh doanh = giá vốn hàng bán + ship thực trả + phí sàn + chi phí cố định + chi phí vận hành khác
   return {
-    revenue, orders: web.length + shop.length, collected, filament, power, other, expense, cogs, noCost, gross, fixed, shipCost, platformFee, shipPaid, byCat, bySource,
+    revenue, mktNet, mktFee, mktOrders: sale.length, orders: web.length + shop.length + sale.length, collected, filament, power, other, expense, cogs, noCost, gross, fixed, shipCost, platformFee, shipPaid, byCat, bySource,
     businessCost, profit: revenue - businessCost, equipment, loanRepay, loanIn, equityIn, debt: debtOf(wc),
     cashflow: collected + loanIn + equityIn - expense,
     stockValue: sum(ws.filter((s) => s.kind === 'filament'), (s) => (s.qty * s.price) / 1000),

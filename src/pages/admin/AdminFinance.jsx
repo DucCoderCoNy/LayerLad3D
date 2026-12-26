@@ -33,12 +33,12 @@ function Delta({ cur, prev, goodUp = true }) {
 
 /** Tổng quan tài chính: lãi lỗ, dòng tiền, số dư, so sánh kỳ trước, hòa vốn và mục tiêu – một màn hình. */
 export default function AdminFinance() {
-  const [orders] = useStore('orders'), [wo] = useStore('wo'), [wc] = useStore('wc'), [products] = useStore('products'), [ws] = useStore('ws'), [recurring] = useStore('recurring'), [st, setSt] = useStore('settings')
+  const [orders] = useStore('orders'), [wo] = useStore('wo'), [wc] = useStore('wc'), [products] = useStore('products'), [ws] = useStore('ws'), [recurring] = useStore('recurring'), [mkt] = useStore('mkt'), [st, setSt] = useStore('settings')
   const wset = useWset(), [wsetRaw, setWset] = useStore('wset')
   const [sp, setSp] = useSearchParams(), tab = TABS.some(([k]) => k === sp.get('tab')) ? sp.get('tab') : 'overview'
   const [range, setRange] = useState(() => presetRange('month')), [compare, setCompare] = useState(true), [goal, setGoal] = useState(null), [saved, setSaved] = useState(false)
   const [from, to] = range
-  const data = useMemo(() => ({ orders, wo, wc, products, wset, ws }), [orders, wo, wc, products, wset, ws])
+  const data = useMemo(() => ({ orders, wo, wc, products, wset, ws, mkt }), [orders, wo, wc, products, wset, ws, mkt])
   const S = useMemo(() => periodStats(data, from, to), [data, from, to])
   const pr = compare ? prevRange(from, to) : null
   const P = useMemo(() => (pr ? periodStats(data, pr[0], pr[1]) : null), [data, pr?.[0], pr?.[1]])
@@ -73,7 +73,7 @@ export default function AdminFinance() {
 
   const memo = [['Mua máy móc, thiết bị', S.equipment], ['Vốn vay nhận trong kỳ', S.loanIn], ['Vốn tự bổ sung trong kỳ', S.equityIn], ['Trả nợ vay (tiền gốc) trong kỳ', S.loanRepay], ['Mua nhựa dự trữ (đã chi, nằm trong kho)', S.filament]]
   const pnl = [
-    ['Doanh thu', S.revenue, '', 'text-white'], ['Giá vốn hàng đã bán (nhựa + điện + máy, ước tính)', -S.cogs, '', 'text-zinc-300'], ['Lãi gộp', S.gross, `${margin}% doanh thu`, 'text-white font-semibold'],
+    ['Doanh thu', S.revenue, S.mktNet ? `gồm ${$(S.mktNet)} tiền Shopee/TikTok thực trả (sàn đã giữ ${$(S.mktFee)})` : '', 'text-white'], ['Giá vốn hàng đã bán (nhựa + điện + máy, ước tính)', -S.cogs, '', 'text-zinc-300'], ['Lãi gộp', S.gross, `${margin}% doanh thu`, 'text-white font-semibold'],
     ['Phí ship thực trả (nhập ở đơn)', -S.shipCost, '', 'text-zinc-300'], ['Phí sàn / hoa hồng kênh bán (nhập ở đơn ngoài web)', -S.platformFee, '', 'text-zinc-300'], ['Chi phí cố định (thuê chỗ, internet, lương…)', -S.fixed, '', 'text-zinc-300'], ['Chi phí vận hành khác', -S.other, '', 'text-zinc-300'],
     ['LỢI NHUẬN (doanh thu bán hàng − chi phí kinh doanh)', S.profit, S.revenue ? `${Math.round((S.profit / S.revenue) * 100)}% doanh thu` : '', S.profit < 0 ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'],
   ]

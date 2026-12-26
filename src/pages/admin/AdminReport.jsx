@@ -11,15 +11,15 @@ import { useWset } from './wui.jsx'
 /** Báo cáo theo tháng. Dùng CÙNG cách tính với Tổng quan tài chính:
  *  Lãi ròng = doanh thu − giá vốn − phí ship thực trả − chi phí cố định − chi phí vận hành khác. Tiền thu/chi lấy từ sổ tiền (gồm tiền thu từ đơn web). */
 export default function AdminReport() {
-  const [wo] = useStore('wo'), [wc] = useStore('wc'), [orders] = useStore('orders'), [products] = useStore('products'), [ws] = useStore('ws'), wset = useWset()
+  const [wo] = useStore('wo'), [wc] = useStore('wc'), [orders] = useStore('orders'), [products] = useStore('products'), [ws] = useStore('ws'), [mkt] = useStore('mkt'), wset = useWset()
   const [months, setMonths] = useState(12)
   const rows = useMemo(() => {
     const ledger = buildLedger({ orders, wc })
-    return monthlyStats({ orders, wo, wc, products, wset, ws }, months).map((r) => {
+    return monthlyStats({ orders, wo, wc, products, wset, ws, mkt }, months).map((r) => {
       const l = ledger.filter((x) => isFlow(x) && (x.date || '').startsWith(r.m)), inn = l.filter((x) => x.type === 'in').reduce((a, x) => a + x.amount, 0), out = l.filter((x) => x.type === 'out').reduce((a, x) => a + x.amount, 0)
       return { ...r, fin: r.loanIn + r.equityIn, inn, out, net: inn - out }
     })
-  }, [orders, wo, wc, products, wset, ws, months])
+  }, [orders, wo, wc, products, wset, ws, mkt, months])
   const tot = (k) => rows.reduce((s, r) => s + r[k], 0)
   const COLS = [['Tháng', null], ['Đơn', 'orders'], ['Doanh thu bán hàng', 'revenue'], ['Chi phí kinh doanh', 'businessCost'], ['Lợi nhuận', 'profit'], ['Mua thiết bị', 'equipment'], ['Vay & vốn nhận', 'fin'], ['Trả nợ vay', 'loanRepay'], ['Tiền thu', 'inn'], ['Tiền chi', 'out'], ['Dòng tiền', 'net']]
   const exportCsv = () => downloadCSV('bao-cao-thang.csv', [COLS.map(([l]) => l), ...rows.map((r) => [r.m, ...COLS.slice(1).map(([, k]) => r[k])])])

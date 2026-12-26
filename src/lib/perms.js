@@ -5,7 +5,7 @@ export const AREAS = [
   { key: 'products', label: 'Sản phẩm', hint: 'Sản phẩm, danh mục, màu nhựa', paths: ['/admin/products', '/admin/categories', '/admin/colors'] },
   { key: 'workshop', label: 'Xưởng in', hint: 'Đơn xưởng, bảng công việc, máy in, hàng đợi, lịch in', paths: ['/admin/workshop-home', '/admin/workshop-board', '/admin/workshop', '/admin/printers', '/admin/print-profiles', '/admin/queue', '/admin/calendar'] },
   { key: 'stock', label: 'Kho', hint: 'Kho nhựa & vật tư, kiểm kho, lịch sử xuất nhập, trang quét tem QR', paths: ['/admin/warehouse', '/admin/stock', '/admin/stocktake', '/admin/warehouse-log', '/admin/q/'] },
-  { key: 'finance', label: 'Tài chính', hint: 'Tổng quan, xem nhanh, thu chi, báo cáo, giá vốn', paths: ['/admin/finance', '/admin/cash', '/admin/report', '/admin/costing', '/admin/nhanh'] },
+  { key: 'finance', label: 'Tài chính', hint: 'Tổng quan, xem nhanh, thu chi, báo cáo, giá vốn', paths: ['/admin/finance', '/admin/cash', '/admin/report', '/admin/costing', '/admin/nhanh', '/admin/mkt'] },
   { key: 'content', label: 'Nội dung', hint: 'Bài viết, thư viện & đánh giá', paths: ['/admin/posts', '/admin/showcase'] },
 ]
 export const LEVELS = [[0, 'Không vào'], [1, 'Chỉ xem'], [2, 'Được sửa']]
@@ -26,7 +26,7 @@ export const COL_AREAS = {
   wset: ['workshop', 'stock', 'finance'], wc: ['finance'], recurring: ['finance'], posts: ['content'], showcase: ['content'],
 }
 const WC_INSERT = ['finance', 'workshop', 'sales', 'stock']
-export const FIN_KEYS = ['wc', 'recurring']
+export const FIN_KEYS = ['wc', 'recurring', 'mkt']
 
 export const lv = (perms, a) => Math.max(0, Math.min(2, Number(perms?.[a]) || 0))
 export const isAdminUser = (u) => u?.role === 'admin'
@@ -55,5 +55,5 @@ export const permSummary = (perms) => AREAS.filter((a) => lv(perms, a.key) > 0).
 export const COL_LABEL = {
   orders: 'Đơn hàng', requests: 'Yêu cầu báo giá', customers: 'Khách hàng', promos: 'Khuyến mãi', banktx: 'Tiền vào (SePay)', products: 'Sản phẩm', categories: 'Danh mục', colors: 'Màu nhựa',
   wo: 'Đơn xưởng', printers: 'Máy in', printprofiles: 'Thông số in', wlog: 'Nhật ký in lỗi', pjobs: 'Lần in máy thật', ws: 'Kho', wmove: 'Xuất nhập kho',
-  suppliers: 'Nhà cung cấp', wset: 'Cài đặt xưởng', wc: 'Thu chi', recurring: 'Chi phí định kỳ', posts: 'Bài viết', showcase: 'Thư viện', settings: 'Cài đặt web', profiles: 'Tài khoản & quyền', stats: 'Lượt truy cập', restock: 'Khách chờ hàng', reviews: 'Đánh giá', records: 'Khôi phục dữ liệu',
+  suppliers: 'Nhà cung cấp', wset: 'Cài đặt xưởng', wc: 'Thu chi', mkt: 'Tiền từ sàn', recurring: 'Chi phí định kỳ', posts: 'Bài viết', showcase: 'Thư viện', settings: 'Cài đặt web', profiles: 'Tài khoản & quyền', stats: 'Lượt truy cập', restock: 'Khách chờ hàng', reviews: 'Đánh giá', records: 'Khôi phục dữ liệu',
 }

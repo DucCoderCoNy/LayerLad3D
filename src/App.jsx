@@ -43,6 +43,7 @@ const WorkshopHome = L(() => import('./pages/admin/WorkshopHome.jsx'))
 const WorkshopBoard = L(() => import('./pages/admin/WorkshopBoard.jsx'))
 const AdminReceivables = L(() => import('./pages/admin/AdminReceivables.jsx'))
 const AdminFinance = L(() => import('./pages/admin/AdminFinance.jsx'))
+const AdminMarketplace = L(() => import('./pages/admin/AdminMarketplace.jsx'))
 const AdminWarehouse = L(() => import('./pages/admin/AdminWarehouse.jsx'))
 const AdminStocktake = L(() => import('./pages/admin/AdminStocktake.jsx'))
 const WarehouseLog = L(() => import('./pages/admin/WarehouseLog.jsx'))
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="workshop-board" element={<WorkshopBoard />} />
           <Route path="receivables" element={<AdminReceivables />} />
           <Route path="finance" element={<AdminFinance />} />
+          <Route path="mkt" element={<AdminMarketplace />} />
           <Route path="warehouse" element={<AdminWarehouse />} />
           <Route path="stocktake" element={<AdminStocktake />} />
           <Route path="warehouse-log" element={<WarehouseLog />} />

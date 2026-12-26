@@ -39,7 +39,7 @@ export const Thumb = ({ p, className = '' }) =>
 export function Modal({ title, onClose, children, wide }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/70 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} rounded-2xl border border-white/10 bg-ink-800 p-6`}>
+      <div className={`w-full ${wide === 'xl' ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-lg'} rounded-2xl border border-white/10 bg-ink-800 p-6`}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-display text-xl font-bold text-white">{title}</h3>
           <button onClick={onClose} className="rounded-lg p-1 hover:bg-white/10"><X size={20} /></button>

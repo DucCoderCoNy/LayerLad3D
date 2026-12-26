@@ -5,6 +5,7 @@ import { balances, dueRecurring, isFlow } from './ledger.js'
 import { EQUIPMENT_CATS, FINANCING_IN, REPAY_CAT, debtOf } from './loans.js'
 import { dueOf } from './receivables.js'
 import { legacyWo } from './channelOrders.js'
+import { mktCostOf } from './marketplace.js'
 import { itemCost } from './orderTools.js'
 import { DEFSET } from './workshop.js'
 
@@ -115,7 +116,7 @@ export function growthTargets({ data, recurring = [], wc = [], wset = {} }, now 
 const PRODUCT_LABEL = { 'cfg-keychain': 'Móc khóa tùy biến', 'cfg-timetable': 'Thời khóa biểu tùy biến' }
 /** Lãi theo kênh bán và theo món trong khoảng ngày (cùng cách tính doanh thu với periodStats).
  *  Doanh thu món đã trừ phần giảm giá của đơn (chia theo giá trị món). Ship thực trả trừ phí ship khách trả, cộng phí sàn, cũng chia theo giá trị món. */
-export function profitBy({ orders = [], wo = [], products = [], wset = {}, ws = [] }, from, to) {
+export function profitBy({ orders = [], wo = [], products = [], wset = {}, ws = [], mkt = [] }, from, to) {
   const S = { ...DEFSET, ...wset }, woById = new Map(wo.map((w) => [w.id, w])), byCh = {}, byItem = {}
   const add = (m, key, x) => { const r = (m[key] ||= { key, qty: 0, rev: 0, revKnown: 0, cost: 0, extra: 0, orders: 0 }); r.qty += x.qty || 0; r.rev += x.rev; r.orders += x.o || 0; if (x.cost != null) { r.revKnown += x.rev; r.cost += x.cost; r.extra += x.extra } }
   for (const o of orders) {
@@ -139,6 +140,10 @@ export function profitBy({ orders = [], wo = [], products = [], wset = {}, ws = 
     const c = n(o.cost) > 0 ? n(o.cost) : null
     add(byItem, 'In theo yêu cầu (đơn xưởng)', { qty: n(o.q) || 1, rev: n(o.price), cost: c, extra: 0 })
     add(byCh, `Xưởng (${o.src || 'khác'})`, { rev: n(o.price), cost: c, extra: 0, o: 1 })
+  }
+  for (const x of mkt) { // đơn sàn: doanh thu = tiền sàn thực trả, giá vốn ước tính theo % giá bán
+    if (!inRange(x.date || '', from, to)) continue
+    const c = mktCostOf(x, wset); add(byItem, `Đơn sàn ${x.ch} (giá vốn ước tính)`, { qty: 1, rev: n(x.net), cost: c, extra: 0 }); add(byCh, `${x.ch} (sàn)`, { rev: n(x.net), cost: c, extra: 0, o: 1 })
   }
   const fin = (m) => Object.values(m).map((r) => { const profit = r.revKnown - r.cost - r.extra; return { ...r, profit, margin: r.revKnown ? profit / r.revKnown : null, unknown: r.rev ? 1 - r.revKnown / r.rev : 0 } })
   return { channels: fin(byCh), items: fin(byItem) }

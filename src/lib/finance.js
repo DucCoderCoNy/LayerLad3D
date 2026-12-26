@@ -2,7 +2,8 @@
 import { payStatusOf } from '../components/ui.jsx'
 import { orderCost } from './orderTools.js'
 import { paidOf } from './receivables.js'
-import { legacyWo } from './channelOrders.js'
+import { isChannelOrder, legacyWo } from './channelOrders.js'
+import { mktCostOf } from './marketplace.js'
 import { ADJ_CAT, EQUIPMENT_CATS, EQUITY_CAT, LOAN_CAT, REPAY_CAT, debtOf } from './loans.js'
 
 export const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -45,15 +46,25 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [],
   const platformFee = sum(web, (o) => n(o.platformFee)), shipCost = sum(web, (o) => n(o.shipCost)), shipPaid = sum(web, (o) => n(o.ship))
   // Giá vốn đơn đã chuyển xưởng: lấy từ đơn xưởng (gram/giờ thực tế); còn lại ước tính theo món
   const webCosts = web.map((o) => { const w = o.woId && woById.get(o.woId); return w && n(w.cost) > 0 ? { cost: n(w.cost) } : orderCost(o, products, wset, ws) })
-  const cogs = sum(shop, (o) => o.cost || 0) + sum(webCosts, (c) => c?.cost || 0)
+  const mktCogs = sum(sale, (x) => mktCostOf(x, wset)) // giá vốn đơn sàn: ước tính theo % giá bán
+  const cogs = sum(shop, (o) => o.cost || 0) + sum(webCosts, (c) => c?.cost || 0) + mktCogs
   const noCost = web.filter((_, i) => !webCosts[i]).length + shop.filter((o) => !(o.cost > 0)).length
   const collected = webCollected(orders, from, to) + sum(shop, (o) => o.paid || 0)
   const byCat = {}; out.forEach((c) => { byCat[c.cat || 'Khác'] = (byCat[c.cat || 'Khác'] || 0) + c.amount })
   const bySource = {}; web.forEach((o) => { const k = o.source || 'Website'; bySource[k] = (bySource[k] || 0) + n(o.total) }); shop.forEach((o) => { const k = `Xưởng (${o.src || 'khác'})`; bySource[k] = (bySource[k] || 0) + n(o.price) }); sale.forEach((x) => { const k = `${x.ch} (tiền về)`; bySource[k] = (bySource[k] || 0) + n(x.net) })
+  // Chia theo kênh: web / ngoài web (gõ tay) / xưởng / Shopee / TikTok Shop. Tổng lãi các kênh − chi phí cố định − chi phí khác = profit
+  const chs = {}, g = (k) => (chs[k] ||= { key: k, n: 0, rev: 0, cogs: 0, fee: 0, kept: 0, gross: 0, paid: 0, subs: {} })
+  web.forEach((o, i) => { const r = g(isChannelOrder(o) ? 'manual' : 'web'); r.n++; r.rev += n(o.total); r.cogs += webCosts[i]?.cost || 0; r.fee += n(o.shipCost) + n(o.platformFee)
+    if (r.key === 'manual') { const s = (r.subs[o.source || 'Khác'] ||= { n: 0, rev: 0 }); s.n++; s.rev += n(o.total) } })
+  shop.forEach((o) => { const r = g('wo'); r.n++; r.rev += n(o.price); r.cogs += n(o.cost) })
+  sale.forEach((x) => { const r = g(x.ch); r.n++; r.rev += n(x.net); r.cogs += mktCostOf(x, wset); r.kept += n(x.gross) - n(x.net); r.gross += n(x.gross) })
+  for (const o of orders) { const p = legacyWo(o) ? 0 : orderPaidIn(o, from, to); if (p) g(isChannelOrder(o) ? 'manual' : 'web').paid += p }
+  const woIds = new Set(wo.map((w) => w.id)); inn.forEach((c) => { if (c.orderId && woIds.has(c.orderId)) g('wo').paid += n(c.amount) }) // tiền thu đơn xưởng ghi ở Thu chi
+  const channels = Object.values(chs).map((r) => ({ ...r, profit: r.rev - r.cogs - r.fee }))
   const gross = revenue - cogs
   const businessCost = cogs + shipCost + platformFee + fixed + other // chi phí kinh doanh = giá vốn hàng bán + ship thực trả + phí sàn + chi phí cố định + chi phí vận hành khác
   return {
-    revenue, mktNet, mktFee, mktOrders: sale.length, orders: web.length + shop.length + sale.length, collected, filament, power, other, expense, cogs, noCost, gross, fixed, shipCost, platformFee, shipPaid, byCat, bySource,
+    revenue, mktNet, mktFee, mktCogs, mktOrders: sale.length, channels, orders: web.length + shop.length + sale.length, collected, filament, power, other, expense, cogs, noCost, gross, fixed, shipCost, platformFee, shipPaid, byCat, bySource,
     businessCost, profit: revenue - businessCost, equipment, loanRepay, loanIn, equityIn, debt: debtOf(wc),
     cashflow: collected + loanIn + equityIn - expense,
     stockValue: sum(ws.filter((s) => s.kind === 'filament'), (s) => (s.qty * s.price) / 1000),
@@ -63,13 +74,12 @@ export function periodStats({ orders, wo, wc, products = [], wset = {}, ws = [],
 
 /** Tiền thực thu của đơn Bán hàng trong khoảng ngày, theo ngày thu từng khoản (trừ khoản hoàn lại). Đơn cũ chỉ có cờ "đã thanh toán" tính theo ngày đặt. */
 export function webCollected(orders, from, to) {
-  let t = 0
-  for (const o of orders) {
-    if (legacyWo(o)) continue
-    if (o.payments?.length) { for (const p of o.payments) if (inRange(dayKey(p.t), from, to)) t += n(p.amount) }
-    else if (o.paidAmount == null && o.paid && inRange(dayKey(o.createdAt), from, to)) t += n(o.total) // giống sổ Thu chi (ledger.js)
-  }
-  return t
+  return sum(orders, (o) => (legacyWo(o) ? 0 : orderPaidIn(o, from, to)))
+}
+/** Tiền thu của 1 đơn trong khoảng ngày (theo ngày từng khoản; đơn cũ chỉ có cờ "đã thanh toán" tính theo ngày đặt – giống sổ Thu chi ledger.js) */
+function orderPaidIn(o, from, to) {
+  if (o.payments?.length) return sum(o.payments.filter((p) => inRange(dayKey(p.t), from, to)), (p) => n(p.amount))
+  return o.paidAmount == null && o.paid && inRange(dayKey(o.createdAt), from, to) ? n(o.total) : 0
 }
 
 /** Kỳ liền trước để so sánh: tháng trọn vẹn → tháng trước; năm trọn vẹn → năm trước; còn lại → khoảng liền trước có cùng số ngày. null nếu chưa đủ hai đầu */

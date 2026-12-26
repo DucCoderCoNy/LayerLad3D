@@ -3,6 +3,10 @@
 import { readXlsx } from './xlsx.js'
 
 export const MKT_CH = ['Shopee', 'TikTok Shop']
+export const MKT_COST = 20 // % giá bán – giá vốn ước tính mặc định của đơn sàn (nhựa, điện, bao bì…)
+/** % giá vốn ước tính của 1 sàn (wset.mktCost[ch], chỉnh ở Tài chính → Tiền từ sàn) */
+export const mktPct = (wset, ch) => { const v = wset?.mktCost?.[ch]; return v !== '' && v != null && Number.isFinite(+v) && +v >= 0 && +v <= 100 ? +v : MKT_COST }
+export const mktCostOf = (x, wset) => Math.round(((Number(x.gross) || 0) * mktPct(wset, x.ch)) / 100)
 const money = (v) => Math.round(Number(String(v ?? '').replace(/[,\s₫]/g, '')) || 0)
 const ymd = (v) => { const m = String(v || '').match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '' }
 

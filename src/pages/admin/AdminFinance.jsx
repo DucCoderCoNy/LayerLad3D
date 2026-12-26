@@ -18,6 +18,7 @@ import Insights from './finance/Insights.jsx'
 import CashFlowTab from './finance/CashFlowTab.jsx'
 import ProfitTab from './finance/ProfitTab.jsx'
 import GrowthTab, { GrowthMini } from './finance/GrowthTab.jsx'
+import ChannelBreak from './finance/ChannelBreak.jsx'
 
 const TABS = [['overview', 'Tổng quan'], ['cash', 'Dòng tiền & dự báo'], ['profit', 'Lãi từng món'], ['grow', 'Mục tiêu phát triển']]
 
@@ -36,7 +37,7 @@ export default function AdminFinance() {
   const [orders] = useStore('orders'), [wo] = useStore('wo'), [wc] = useStore('wc'), [products] = useStore('products'), [ws] = useStore('ws'), [recurring] = useStore('recurring'), [mkt] = useStore('mkt'), [st, setSt] = useStore('settings')
   const wset = useWset(), [wsetRaw, setWset] = useStore('wset')
   const [sp, setSp] = useSearchParams(), tab = TABS.some(([k]) => k === sp.get('tab')) ? sp.get('tab') : 'overview'
-  const [range, setRange] = useState(() => presetRange('month')), [compare, setCompare] = useState(true), [goal, setGoal] = useState(null), [saved, setSaved] = useState(false)
+  const [range, setRange] = useState(() => presetRange('month')), [compare, setCompare] = useState(true), [goal, setGoal] = useState(null), [saved, setSaved] = useState(false), [brk, setBrk] = useState(null) // bấm ô số liệu → chia theo kênh
   const [from, to] = range
   const data = useMemo(() => ({ orders, wo, wc, products, wset, ws, mkt }), [orders, wo, wc, products, wset, ws, mkt])
   const S = useMemo(() => periodStats(data, from, to), [data, from, to])
@@ -78,7 +79,7 @@ export default function AdminFinance() {
     ['LỢI NHUẬN (doanh thu bán hàng − chi phí kinh doanh)', S.profit, S.revenue ? `${Math.round((S.profit / S.revenue) * 100)}% doanh thu` : '', S.profit < 0 ? 'text-red-400 font-bold' : 'text-emerald-400 font-bold'],
   ]
   const exportCsv = () => downloadCSV('bao-cao-tai-chinh.csv', [['Khoản mục', 'Số tiền (₫)', 'Ghi chú'], ...pnl.map(([l, v, n]) => [l, Math.round(v), n]), [], ['Chi tiêu theo danh mục (sổ Thu chi)', '', ''], ...top(S.byCat, 99).map((x) => [x.k, x.v, '']), [], ['Doanh thu theo nguồn', '', ''], ...top(S.bySource, 99).map((x) => [x.k, x.v, '']), [], [], ['Thống kê riêng (không tính vào lợi nhuận)', '', ''], ...memo.map(([l, v]) => [l, Math.round(v), '']), ['Nợ còn phải trả (tổng)', S.debt, ''], [], ['Tiền thu thực (sổ tiền)', cin, ''], ['Tiền chi thực (sổ tiền)', cout, ''], ['Dòng tiền ròng', cin - cout, '']])
-  const Kpi2 = ({ l, v, sub, cls = 'text-white', children }) => <div className="rounded-xl border border-white/10 bg-ink-800 p-4"><p className="text-sm text-zinc-400">{l}</p><p className={`mt-1 font-display text-2xl font-bold ${cls}`}>{v}</p>{sub && <p className="mt-0.5 text-[11px] text-zinc-500">{sub}</p>}{children}</div>
+  const Kpi2 = ({ l, v, sub, cls = 'text-white', children, by }) => <div {...(by ? { role: 'button', tabIndex: 0, title: 'Bấm để xem chia theo kênh bán', onClick: () => setBrk(by), onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setBrk(by)) } : {})} className={`rounded-xl border border-white/10 bg-ink-800 p-4 ${by ? 'cursor-pointer transition hover:border-accent/60' : ''}`}><p className="flex items-center justify-between gap-2 text-sm text-zinc-400">{l}{by && <span className="text-[11px] text-accent">theo kênh ›</span>}</p><p className={`mt-1 font-display text-2xl font-bold ${cls}`}>{v}</p>{sub && <p className="mt-0.5 text-[11px] text-zinc-500">{sub}</p>}{children}</div>
 
   return (
     <div className="space-y-6">
@@ -87,6 +88,7 @@ export default function AdminFinance() {
       <div className="flex flex-wrap gap-2">{TABS.map(([k, l]) => <button key={k} onClick={() => setSp(k === 'overview' ? {} : { tab: k })} className={`rounded-full px-4 py-1.5 text-sm ${tab === k ? 'bg-accent font-semibold text-onaccent' : 'bg-white/10 text-zinc-300 hover:bg-white/20'}`}>{l}</button>)}</div>
       {tab === 'cash' && <CashFlowTab ledger={ledger} st={st} recurring={recurring} wc={wc} orders={orders} wsetRaw={wsetRaw} setWset={setWset} />}
       {tab === 'profit' && <ProfitTab data={data} />}
+      {brk && <ChannelBreak k={brk} S={S} P={P} cin={cin} wset={wset} onClose={() => setBrk(null)} />}
       {tab === 'grow' && <GrowthTab G={G} wsetRaw={wsetRaw} setWset={setWset} />}
       {tab === 'overview' && <>
 
@@ -94,15 +96,15 @@ export default function AdminFinance() {
         <DateRange value={range} onChange={setRange} />
         <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={compare} disabled={!prevRange(from, to)} onChange={(e) => setCompare(e.target.checked)} className="accent-orange-500" />So sánh với kỳ trước{pr ? ` (${pr[0].split('-').reverse().join('/')} – ${pr[1].split('-').reverse().join('/')})` : ' (chọn khoảng ngày đủ hai đầu)'}</label>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi2 l="Doanh thu bán hàng" v={$(S.revenue)} sub="không gồm tiền vay, vốn tự bổ sung"><Delta cur={S.revenue} prev={P?.revenue} /></Kpi2>
-          <Kpi2 l="Chi phí kinh doanh" v={$(S.businessCost)} cls="text-red-300" sub={`giá vốn ${$(S.cogs)} · ship ${$(S.shipCost)} · phí sàn ${$(S.platformFee)} · cố định ${$(S.fixed)} · khác ${$(S.other)}`}><Delta cur={S.businessCost} prev={P?.businessCost} goodUp={false} /></Kpi2>
-          <Kpi2 l="Lợi nhuận" v={$(S.profit)} cls={S.profit < 0 ? 'text-red-400' : 'text-emerald-400'} sub="doanh thu bán hàng − chi phí kinh doanh"><Delta cur={S.profit} prev={P?.profit} /></Kpi2>
+          <Kpi2 l="Doanh thu bán hàng" by="rev" v={$(S.revenue)} sub="không gồm tiền vay, vốn tự bổ sung"><Delta cur={S.revenue} prev={P?.revenue} /></Kpi2>
+          <Kpi2 l="Chi phí kinh doanh" by="cost" v={$(S.businessCost)} cls="text-red-300" sub={`giá vốn ${$(S.cogs)} · ship ${$(S.shipCost)} · phí sàn ${$(S.platformFee)} · cố định ${$(S.fixed)} · khác ${$(S.other)}`}><Delta cur={S.businessCost} prev={P?.businessCost} goodUp={false} /></Kpi2>
+          <Kpi2 l="Lợi nhuận" by="profit" v={$(S.profit)} cls={S.profit < 0 ? 'text-red-400' : 'text-emerald-400'} sub="doanh thu bán hàng − chi phí kinh doanh"><Delta cur={S.profit} prev={P?.profit} /></Kpi2>
           <Kpi2 l="Nợ còn phải trả" v={$(S.debt)} cls={S.debt ? 'text-amber-300' : 'text-white'} sub={`vay trong kỳ ${$(S.loanIn)} · trả nợ trong kỳ ${$(S.loanRepay)}`}><Link to="/admin/cash?tab=loans" className="text-[11px] text-accent hover:underline">Xem khoản vay →</Link></Kpi2>
-          <Kpi2 l="Lãi gộp" v={$(S.gross)} sub={`biên lãi gộp ${margin}%`}><Delta cur={S.gross} prev={P?.gross} /></Kpi2>
+          <Kpi2 l="Lãi gộp" by="gross" v={$(S.gross)} sub={`biên lãi gộp ${margin}%`}><Delta cur={S.gross} prev={P?.gross} /></Kpi2>
           <Kpi2 l="Mua máy móc, thiết bị" v={$(S.equipment)} sub="thống kê riêng, không tính vào chi phí kinh doanh"><Delta cur={S.equipment} prev={P?.equipment} goodUp={false} /></Kpi2>
           <Kpi2 l="Vay & vốn tự bổ sung" v={$(S.loanIn + S.equityIn)} sub={`vay ${$(S.loanIn)} · vốn tự bổ sung ${$(S.equityIn)} – không phải doanh thu`} />
-          <Kpi2 l="Số đơn" v={S.orders} sub={S.orders ? `trung bình ${$(S.revenue / S.orders)} / đơn` : ''}><Delta cur={S.orders} prev={P?.orders} /></Kpi2>
-          <Kpi2 l="Tiền thu thực" v={$(cin)} cls="text-emerald-400" sub="theo ngày tiền vào (gồm đơn web, vay, vốn)"><Delta cur={cin} prev={P ? pin : undefined} /></Kpi2>
+          <Kpi2 l="Số đơn" by="n" v={S.orders} sub={S.orders ? `trung bình ${$(S.revenue / S.orders)} / đơn` : ''}><Delta cur={S.orders} prev={P?.orders} /></Kpi2>
+          <Kpi2 l="Tiền thu thực" by="paid" v={$(cin)} cls="text-emerald-400" sub="theo ngày tiền vào (gồm đơn web, vay, vốn)"><Delta cur={cin} prev={P ? pin : undefined} /></Kpi2>
           <Kpi2 l="Tiền chi thực" v={$(cout)} cls="text-red-300" sub="gồm mua nhựa dự trữ, thiết bị, trả nợ"><Delta cur={cout} prev={P ? pout : undefined} goodUp={false} /></Kpi2>
           <Kpi2 l="Dòng tiền ròng" v={$(cin - cout)} cls={cin - cout < 0 ? 'text-red-400' : 'text-white'}><Delta cur={cin - cout} prev={P ? pin - pout : undefined} /></Kpi2>
         </div>

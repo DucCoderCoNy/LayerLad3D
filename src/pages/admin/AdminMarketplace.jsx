@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FileUp, Trash2 } from 'lucide-react'
 import { formatVND as $ } from '../../data/products.js'
 import { useStore } from '../../lib/store.js'
-import { MKT_CH, readReport } from '../../lib/marketplace.js'
-import { btn, btn2 } from '../../components/ui.jsx'
+import { MKT_CH, MKT_COST, mktCostOf, mktPct, readReport } from '../../lib/marketplace.js'
+import { btn, btn2, inp } from '../../components/ui.jsx'
 import { Card, Kpi } from './wui.jsx'
 
 const dmy = (d) => d.split('-').reverse().join('/')
@@ -12,7 +12,11 @@ const tot = (l, k) => l.reduce((t, x) => t + (k === 'fee' ? x.gross - x.net : x[
 
 /** Tiền từ sàn: tải báo cáo thu nhập Shopee / TikTok Shop (.xlsx) → doanh thu = tiền sàn thực trả, theo ngày sàn trả tiền. */
 export default function AdminMarketplace() {
-  const [mkt, setMkt] = useStore('mkt'), [orders] = useStore('orders')
+  const [mkt, setMkt] = useStore('mkt'), [orders] = useStore('orders'), [wset, setWset] = useStore('wset')
+  const [pct, setPct] = useState(() => Object.fromEntries(MKT_CH.map((c) => [c, mktPct(wset, c)]))), [pctOk, setPctOk] = useState(false)
+  useEffect(() => setPct(Object.fromEntries(MKT_CH.map((c) => [c, mktPct(wset, c)]))), [wset.mktCost]) // máy chủ tải cài đặt xưởng xong sau
+  const cost = (l) => l.reduce((t, x) => t + mktCostOf(x, wset), 0)
+  const savePct = () => { setWset((w) => ({ ...w, mktCost: Object.fromEntries(MKT_CH.map((c) => [c, Math.min(100, Math.max(0, Math.round(+pct[c] || 0)))])) })); setPctOk(true); setTimeout(() => setPctOk(false), 2500) }
   const [pre, setPre] = useState(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
   const have = useMemo(() => new Set(mkt.map((x) => x.id)), [mkt])
   const manual = useMemo(() => orders.filter((o) => MKT_CH.includes(o.source) && o.status !== 'cancelled'), [orders]) // đơn sàn gõ tay ở Đơn ngoài web
@@ -71,10 +75,16 @@ export default function AdminMarketplace() {
         {manual.length > 0 && <p className="mt-3 text-xs text-amber-300/80">Lưu ý: đang có {manual.length} đơn Shopee / TikTok Shop gõ tay ở <Link to="/admin/channel-orders" className="underline">Đơn ngoài web</Link>. Đơn nào đã có trong báo cáo sàn thì doanh thu bị tính 2 lần – chỉ nên dùng một cách cho mỗi đơn.</p>}
       </Card>
 
+      <Card title="Giá vốn ước tính của đơn sàn">
+        <p className="mb-3 text-xs text-zinc-500">Web không biết đơn sàn làm từ bao nhiêu nhựa, nên tính giá vốn (nhựa, điện, bao bì…) bằng <b>% giá bán</b>. VD giá bán 40.000₫ × 20% = giá vốn 8.000₫. Số này trừ vào Lãi gộp / Lợi nhuận ở Tài chính. Mặc định {MKT_COST}%.</p>
+        <div className="flex flex-wrap items-end gap-3">{MKT_CH.map((c) => <label key={c} className="text-sm text-zinc-400">{c} (% giá bán)<input type="number" min="0" max="100" value={pct[c]} onChange={(e) => setPct({ ...pct, [c]: e.target.value })} className={`${inp} mt-1 w-32`} /></label>)}
+          <button onClick={savePct} className={btn}>Lưu</button>{pctOk && <span className="text-sm text-emerald-400">Đã lưu</span>}</div>
+      </Card>
+
       {months.length > 0 && (
         <Card title="Theo tháng">
-          <table className="w-full text-sm"><thead><tr className="text-left text-xs text-zinc-500"><th className="py-1">Tháng</th><th>Sàn</th><th className="text-right">Số đơn</th><th className="text-right">Giá bán</th><th className="text-right">Sàn giữ lại</th><th className="text-right">Thực nhận</th></tr></thead>
-            <tbody>{months.map((r) => <tr key={r.m + r.ch} className="border-t border-white/5 text-zinc-300"><td className="py-1.5">{r.m.slice(5)}/{r.m.slice(0, 4)}</td><td>{r.ch}</td><td className="text-right">{r.l.length}</td><td className="text-right">{$(tot(r.l, 'gross'))}</td><td className="text-right text-amber-300">{$(tot(r.l, 'fee'))}</td><td className="text-right font-semibold text-emerald-400">{$(tot(r.l, 'net'))}</td></tr>)}</tbody></table>
+          <table className="w-full text-sm"><thead><tr className="text-left text-xs text-zinc-500"><th className="py-1">Tháng</th><th>Sàn</th><th className="text-right">Số đơn</th><th className="text-right">Giá bán</th><th className="text-right">Sàn giữ lại</th><th className="text-right">Thực nhận</th><th className="text-right">Giá vốn ước tính</th><th className="text-right">Lãi ước tính</th></tr></thead>
+            <tbody>{months.map((r) => <tr key={r.m + r.ch} className="border-t border-white/5 text-zinc-300"><td className="py-1.5">{r.m.slice(5)}/{r.m.slice(0, 4)}</td><td>{r.ch}</td><td className="text-right">{r.l.length}</td><td className="text-right">{$(tot(r.l, 'gross'))}</td><td className="text-right text-amber-300">{$(tot(r.l, 'fee'))}</td><td className="text-right font-semibold text-emerald-400">{$(tot(r.l, 'net'))}</td><td className="text-right">{$(cost(r.l))}</td><td className="text-right text-white">{$(tot(r.l, 'net') - cost(r.l))}</td></tr>)}</tbody></table>
         </Card>)}
 
       {batches.length > 0 && (

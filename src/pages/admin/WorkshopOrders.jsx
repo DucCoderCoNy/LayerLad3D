@@ -4,6 +4,7 @@ import { Copy, MessageCircle, Plus, Trash2 } from 'lucide-react'
 import { formatVND as $ } from '../../data/products.js'
 import { copyText } from '../../lib/clipboard.js'
 import { useStore } from '../../lib/store.js'
+import { hasVid, vidCodes } from '../../lib/packvideo.js'
 import { downloadCSV } from '../../lib/export.js'
 import { zaloLink } from '../../lib/orderTools.js'
 import { BLANK, PKG, SRC, ST, calc, stStyle, fmtDT, isDone, num, owed, planAll, printerOf, today, uid } from '../../lib/workshop.js'
@@ -25,6 +26,7 @@ const trackOf = (o) => safeUrl(o.trackingUrl) || autoTrackUrl('SPX Express', o.t
 
 /** Đơn xưởng: tổng quan nhanh, lọc & sắp xếp, đổi trạng thái ngay trên dòng, thu tiền nhanh, chi tiết đơn, nhân bản, in phiếu xưởng, soạn báo giá, thao tác nhiều đơn. */
 export default function WorkshopOrders() {
+  const [pv] = useStore('packvid'), vids = useMemo(() => vidCodes(pv), [pv])
   const [orders, setWo] = useStore('wo'), [stock, setStock] = useStore('ws'), [, setCash] = useStore('wc'), [printers] = useStore('printers'), [profiles] = useStore('printprofiles')
   const S = useWset()
   const [fil, setFil] = useState(''), [q, setQ] = useState(''), [pf, setPf] = useState(''), [sf, setSf] = useState(''), [sort, setSort] = useState('new'), [flags, setFlags] = useState({ rush: false, owed: false, late: false })
@@ -160,7 +162,7 @@ export default function WorkshopOrders() {
         {list.map((o) => { const ds = dueState(o), sc = sched.get(o.id), debt = owed(o); return (
           <tr key={o.id} onClick={() => setDetail(o.id)} className={`cursor-pointer border-l-4 hover:bg-white/5 ${stStyle(o.status).bar} ${o.status === 'Huỷ' ? 'opacity-60' : ''}`}>
             <td className={td} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Chọn ${o.name}`} checked={pick.includes(o.id)} onChange={(e) => setPick((p) => (e.target.checked ? [...p, o.id] : p.filter((i) => i !== o.id)))} className="accent-orange-500" /></td>
-            <td className={td}><span className="font-medium text-white">{o.cust}</span>{o.prio == 1 && <span className="ml-1 rounded bg-red-500/20 px-1.5 text-xs text-red-300">Gấp</span>}{ds && <span className={`ml-1 rounded px-1.5 text-xs ${DUE[ds][1]}`}>{DUE[ds][0]}</span>}{(() => { const pr = progressOf(tk(o)); return pr.done > 0 && <span className={`ml-1 rounded px-1.5 text-xs ${pr.done >= pr.total ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-300'}`} title="Số dòng sản phẩm đã làm xong">✓ {pr.done}/{pr.total}</span> })()}
+            <td className={td}><span className="font-medium text-white">{o.cust}</span>{hasVid(vids, o) && <> <span title="Đã quay video đóng hàng – tra ở Bán hàng → Quay video đóng hàng">🎥</span></>}{o.prio == 1 && <span className="ml-1 rounded bg-red-500/20 px-1.5 text-xs text-red-300">Gấp</span>}{ds && <span className={`ml-1 rounded px-1.5 text-xs ${DUE[ds][1]}`}>{DUE[ds][0]}</span>}{(() => { const pr = progressOf(tk(o)); return pr.done > 0 && <span className={`ml-1 rounded px-1.5 text-xs ${pr.done >= pr.total ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-300'}`} title="Số dòng sản phẩm đã làm xong">✓ {pr.done}/{pr.total}</span> })()}
               <br /><small className="text-zinc-500">{o.name}{o.colors && ` · ${o.colors}`}{o.due && ` · hạn ${o.due.split('-').reverse().join('/')}`} · {o.src}</small></td>
             <td className={td}>{pName(o) || '—'}{sc && <small className={`block ${sc.late ? 'text-red-300' : 'text-zinc-500'}`}>{sc.run ? 'đang in, xong' : 'dự kiến xong'} {fmtDT(sc.e)}</small>}</td>
             <td className={td}>{o.g} / {o.h}</td>

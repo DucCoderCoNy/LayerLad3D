@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Download, RefreshCw, RotateCcw, Square, Trash2, Video, Volume2, VolumeX } from 'lucide-react'
-import { MAX_SEC, MIN_SEC, WARN_SEC, addLog, fileName, markSaved, mmss, okCode, pushHit, readLog, stableCode, stamp } from '../../lib/packvideo.js'
+import { Camera, CloudUpload, Download, RefreshCw, RotateCcw, Search, Square, Trash2, Video, Volume2, VolumeX } from 'lucide-react'
+import { MAX_SEC, MIN_SEC, PV_RATE, PV_STATE, WARN_SEC, fileName, mmss, okCode, pushHit, stableCode, stamp, uploadVideo } from '../../lib/packvideo.js'
+import { getStore, supa, useStore } from '../../lib/store.js'
+import { useAuth } from '../../context/AuthContext.jsx'
 import { btn, btn2, inp } from '../../components/ui.jsx'
 import { Card } from './wui.jsx'
 
 const MIMES = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
 const mb = (b) => (b / 1048576).toFixed(1).replace('.', ',') + ' MB'
 const today = () => new Date().toDateString()
-const VOICE = 'll3d:packvoice'
+const VOICE = 'll3d:packvoice', AUTO = 'll3d:packauto', WAITS = [3000, 10000, 30000]
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // Tiếng báo: bắt đầu 2 nốt đi lên, dừng 2 nốt đi xuống, sai mã / nhắc giờ tiếng trầm 3 lần
 const TONES = { start: [880, 1320], stop: [1320, 880], bad: [300, 300, 300], warn: [520, 520, 520] }
 const FLASH = { start: 'bg-emerald-500/40', stop: 'bg-red-500/40', bad: 'bg-amber-400/50', warn: 'bg-amber-400/50' }
@@ -19,7 +22,11 @@ export default function AdminPackVideo() {
   const R = useRef({ stream: null, hits: [], mode: 'off', code: '', start: 0, rec: null, chunks: [], mime: '', cool: { code: '', until: 0 }, otherAt: 0, warned: false, raf: 0, scan: 0, tick: 0, wake: null, ac: null, sc: null })
   const [mode, setMode] = useState('off'), [code, setCode] = useState(''), [sec, setSec] = useState(0)
   const [warn, setWarn] = useState(''), [err, setErr] = useState(''), [manual, setManual] = useState('')
-  const [clips, setClips] = useState([]), [log, setLog] = useState(readLog)
+  const [clips, setClips] = useState([]), [pvs, setPvs] = useStore('packvid'), [ptel] = useStore('ptel'), { user } = useAuth()
+  const [auto, setAuto] = useState(() => !!supa && localStorage.getItem(AUTO) !== '0'), [q, setQ] = useState('')
+  const autoRef = useRef(auto); autoRef.current = auto
+  const patchPv = (id, d) => setPvs((l) => l.map((x) => (x.id === id ? { ...x, ...d } : x)))
+  const patchClip = (id, d) => setClips((l) => l.map((x) => (x.id === id ? { ...x, ...d } : x)))
   const [voice, setVoice] = useState(() => localStorage.getItem(VOICE) !== '0'), [flash, setFlash] = useState('')
   const voiceRef = useRef(voice); voiceRef.current = voice
   const go = (m) => { R.current.mode = m; setMode(m) }
@@ -112,7 +119,7 @@ export default function AdminPackVideo() {
     if (r.mode !== 'wait' || !okCode(c)) return
     const mime = MIMES.find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || ''
     let rec
-    try { rec = new MediaRecorder(cv.current.captureStream(30), { ...(mime && { mimeType: mime }), videoBitsPerSecond: 2_000_000 }) } catch {
+    try { rec = new MediaRecorder(cv.current.captureStream(30), { ...(mime && { mimeType: mime }), videoBitsPerSecond: PV_RATE }) } catch {
       try { rec = new MediaRecorder(r.stream, mime ? { mimeType: mime } : undefined) } catch (e) { return setErr('Máy này không quay video được trên trình duyệt: ' + e.message) } // không quay được canvas → quay thẳng camera (không có chữ trên hình)
     }
     const chunks = [], type = rec.mimeType || mime || 'video/mp4', start = Date.now()
@@ -120,7 +127,7 @@ export default function AdminPackVideo() {
     rec.ondataavailable = (e) => e.data?.size && chunks.push(e.data)
     rec.onstop = () => finish(c, start, rec.cut, chunks, type, rec.end || Date.now())
     rec.start(1000)
-    const dup = readLog().find((e) => e.code === c)
+    const dup = getStore('packvid').find((e) => e.code === c)
     setWarn(dup ? `Mã ${c} đã quay 1 lần lúc ${new Date(dup.at).toLocaleString('vi-VN')}. Video mới vẫn được quay.` : '')
     setCode(c); setSec(0); notify('start', `Bắt đầu quay đơn ${tail(c)}`); go('rec')
   }
@@ -138,8 +145,10 @@ export default function AdminPackVideo() {
     const blob = new Blob(chunks, { type }), at = new Date(start), s = Math.round((end - start) / 1000)
     if (!blob.size) return setErr('Video trống – thử lại.')
     const id = 'pv-' + start, name = fileName(c, at, type.includes('mp4') ? 'mp4' : 'webm')
-    setClips((l) => [{ id, code: c, at: start, sec: s, blob, name, cut }, ...l])
-    setLog(addLog({ id, code: c, at: start, sec: s, size: blob.size, cut, saved: false }))
+    const clip = { id, code: c, at: start, sec: s, blob, name, cut }
+    setClips((l) => [clip, ...l])
+    setPvs((l) => [{ id, code: c, at: start, sec: s, size: blob.size, name, cut, by: user?.name || user?.email || '', state: 'phone' }, ...l])
+    if (autoRef.current) send(clip)
     if (cut) setWarn('Video bị ngắt giữa chừng (thoát app / có cuộc gọi) – phần đã quay vẫn được giữ, hãy lưu ngay.')
   }
   const tick = () => {
@@ -156,8 +165,21 @@ export default function AdminPackVideo() {
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: c.name })
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(c.blob); a.download = c.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000) }
     } catch (e) { if (e?.name === 'AbortError') return; return setErr('Không lưu được: ' + (e.message || e)) }
-    setLog(markSaved(c.id)); setClips((l) => l.filter((x) => x.id !== c.id))
+    patchPv(c.id, { state: 'saved' }); setClips((l) => l.filter((x) => x.id !== c.id))
   }
+  // Gửi video lên Cloudflare (cầu nối ở xưởng tải về máy tính). Lỗi thì thử lại 3 lần, vẫn lỗi thì giữ trên điện thoại với nút Gửi lại / Lưu video
+  const send = async (c) => {
+    if (!supa) return
+    for (let i = 0; ; i++) {
+      patchClip(c.id, { up: 0, upErr: '' })
+      const tok = (await supa.auth.getSession()).data.session?.access_token
+      const e = tok ? await uploadVideo(c.blob, { id: c.id, name: c.name }, tok, (pct) => patchClip(c.id, { up: pct })) : 'Phiên đăng nhập hết hạn – tải lại trang'
+      if (!e) { patchPv(c.id, { state: 'up' }); setClips((l) => l.filter((x) => x.id !== c.id)); return } // gửi xong → bỏ khỏi bộ nhớ điện thoại cho đỡ lag
+      if (i >= WAITS.length || /quyền|hợp lệ|100 MB/.test(e)) return patchClip(c.id, { up: null, upErr: e })
+      patchClip(c.id, { up: null, upErr: `${e} – thử lại sau ${WAITS[i] / 1000} giây…` }); await sleep(WAITS[i])
+    }
+  }
+  const toggleAuto = () => { const v = !auto; setAuto(v); localStorage.setItem(AUTO, v ? '1' : '0') }
   // Bị đơ / lag: tắt camera rồi bật lại, không tải lại trang nên video chưa lưu vẫn còn (đang quay thì dừng & giữ trước)
   const refreshCam = async () => { const was = R.current.mode === 'rec'; stopCam(true); setErr(''); await startCam(); setWarn(was ? 'Đã dừng & giữ video đang quay, camera đã được làm mới.' : 'Đã làm mới camera.') }
   const reloadPage = () => {
@@ -179,7 +201,9 @@ export default function AdminPackVideo() {
     return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('beforeunload', leave); stopCam(true); window.speechSynthesis?.cancel() }
   }, [])
 
-  const todays = log.filter((e) => new Date(e.at).toDateString() === today())
+  const todays = pvs.filter((e) => new Date(e.at).toDateString() === today())
+  const qq = q.trim().toUpperCase(), found = qq.length >= 3 ? pvs.filter((e) => String(e.code).includes(qq)).slice(0, 30) : []
+  const br = ptel.find((x) => x.id === '_bridge'), brOn = br && Date.now() - br.at < 3 * 60000
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -211,23 +235,35 @@ export default function AdminPackVideo() {
 
       <div className="flex flex-wrap gap-2 text-sm">
         <button onClick={toggleVoice} aria-pressed={voice} className={`${btn2} flex items-center gap-2`}>{voice ? <Volume2 size={16} /> : <VolumeX size={16} />}Giọng đọc: {voice ? 'Bật' : 'Tắt'}</button>
+        {supa && <button onClick={toggleAuto} aria-pressed={auto} className={`${btn2} flex items-center gap-2`}><CloudUpload size={16} />Tự gửi về máy tính: {auto ? 'Bật' : 'Tắt'}</button>}
         <button onClick={reloadPage} className={`${btn2} flex items-center gap-2`}><RotateCcw size={16} />Tải lại trang</button>
+        {supa && auto && <p className="w-full text-xs text-zinc-400">{!br?.pv ? '⚠ Cầu nối ở máy tính xưởng chưa cập nhật bản 1.6.0 – video gửi lên sẽ nằm chờ trên Cloudflare.' : !brOn ? '⚠ Máy tính xưởng đang tắt / cầu nối không chạy – video nằm chờ trên Cloudflare, bật máy lên là tự tải về.' : br.pv.err ? `⚠ Máy tính xưởng chưa tải được video: ${br.pv.err}` : `✓ Máy tính xưởng đang nhận video (${br.host || ''}) → ${br.pv.dir}`}</p>}
         <p className="w-full text-xs text-zinc-500">Bị đơ / lag: bấm <b>Làm mới camera</b> trước (giữ nguyên video chưa lưu). Vẫn đơ mới bấm <b>Tải lại trang</b>.</p>
       </div>
 
-      {clips.length > 0 && <Card title={`Video chưa lưu (${clips.length})`}>
+      {clips.length > 0 && <Card title={`Video trên điện thoại (${clips.length})`}>
         <ul className="space-y-2 text-sm" data-unsaved>{clips.map((c) => <li key={c.id} className="flex flex-wrap items-center gap-2 text-zinc-300">
-          <span className="min-w-0 flex-1 break-all">{c.name} · {mmss(c.sec)} · {mb(c.blob.size)}{c.cut && <span className="text-amber-300"> · bị ngắt</span>}</span>
+          <span className="min-w-0 flex-1 break-all">{c.name} · {mmss(c.sec)} · {mb(c.blob.size)}{c.cut && <span className="text-amber-300"> · bị ngắt</span>}
+            {c.up != null && <span className="mt-1 block h-1.5 overflow-hidden rounded bg-white/10" role="progressbar" aria-valuenow={c.up} aria-label="Đang gửi video"><span className="block h-full bg-accent transition-all" style={{ width: c.up + '%' }} /></span>}
+            {c.up != null && <span className="block text-xs text-sky-300">Đang gửi về máy tính… {c.up}%</span>}
+            {c.upErr && <span className="block text-xs text-red-300">Chưa gửi được: {c.upErr}</span>}</span>
+          {supa && c.up == null && <button onClick={() => send(c)} className={`${btn2} flex items-center gap-1`}><CloudUpload size={14} />Gửi lại</button>}
           <button onClick={() => save(c)} className={`${btn} flex items-center gap-1`}><Download size={14} />Lưu video</button>
           <button onClick={() => drop(c)} aria-label="Xoá video" className={`${btn2} text-red-400`}><Trash2 size={14} /></button></li>)}</ul>
-        <p className="mt-2 text-xs text-zinc-500">Bấm "Lưu video" → chọn <b>Lưu vào Tệp</b> (giữ đúng tên file) hoặc <b>Lưu video</b> (vào Ảnh – tên file mất nhưng mã đơn và giờ vẫn in trên hình). Video chưa lưu sẽ mất khi tải lại / đóng trang.</p>
+        <p className="mt-2 text-xs text-zinc-500">Bấm "Lưu video" → chọn <b>Lưu vào Tệp</b> (giữ đúng tên file) hoặc <b>Lưu video</b> (vào Ảnh – tên file mất nhưng mã đơn và giờ vẫn in trên hình). Video chưa lưu sẽ mất khi tải lại / đóng trang.{supa && auto && ' Đang bật tự gửi: gửi xong video tự biến khỏi danh sách này.'}</p>
         {clips.length >= 3 && <p className="mt-1 text-xs text-amber-300">Đang giữ {clips.length} video trong bộ nhớ – nên lưu bớt để máy không bị chậm.</p>}
       </Card>}
 
+      <Card title="Tra video theo mã đơn">
+        <label className="relative block"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Gõ mã vận đơn / mã đơn (ít nhất 3 ký tự)…" aria-label="Tra video theo mã đơn" className={`${inp} w-full pl-9`} /></label>
+        {qq.length >= 3 && (!found.length ? <p className="mt-2 text-sm text-zinc-500">Không có video nào của mã này.</p> :
+          <ul className="mt-2 space-y-1 text-sm">{found.map((e) => <li key={e.id} className="flex flex-wrap gap-x-3 text-zinc-300"><span className="text-zinc-500">{new Date(e.at).toLocaleString('vi-VN')}</span><b className="font-mono">{e.code}</b><span>{mmss(e.sec || 0)}</span>{e.by && <span className="text-zinc-500">{e.by}</span>}<span className={PV_STATE[e.state]?.[1]}>{PV_STATE[e.state]?.[0] || e.state}</span><span className="w-full break-all text-xs text-zinc-500">{e.file || e.name}</span></li>)}</ul>)}
+      </Card>
+
       <Card title={`Hôm nay đã quay (${todays.length})`}>
         {!todays.length ? <p className="text-sm text-zinc-500">Chưa có video nào hôm nay.</p> :
-          <ul className="space-y-1 text-sm">{todays.map((e) => <li key={e.id} className="flex flex-wrap gap-x-3 text-zinc-300"><span className="text-zinc-500">{new Date(e.at).toLocaleTimeString('vi-VN')}</span><b className="font-mono">{e.code}</b><span>{mmss(e.sec)}</span>{e.cut && <span className="text-amber-300">bị ngắt</span>}<span className={e.saved ? 'text-emerald-400' : 'text-amber-300'}>{e.saved ? '✓ đã lưu' : 'chưa lưu'}</span></li>)}</ul>}
-        <p className="mt-2 text-xs text-zinc-500">Danh sách chỉ lưu trên máy này (video cũng nằm trên máy này).</p>
+          <ul className="space-y-1 text-sm">{todays.map((e) => <li key={e.id} className="flex flex-wrap gap-x-3 text-zinc-300"><span className="text-zinc-500">{new Date(e.at).toLocaleTimeString('vi-VN')}</span><b className="font-mono">{e.code}</b><span>{mmss(e.sec || 0)}</span>{e.by && <span className="text-zinc-500">{e.by}</span>}{e.cut && <span className="text-amber-300">bị ngắt</span>}<span className={PV_STATE[e.state]?.[1]}>{PV_STATE[e.state]?.[0] || e.state}</span></li>)}</ul>}
+        <p className="mt-2 text-xs text-zinc-500">Danh sách lưu trên web (xem được từ máy tính); video nằm trên điện thoại / máy tính xưởng, không nằm trên web.</p>
       </Card>
     </div>
   )

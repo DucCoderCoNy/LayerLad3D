@@ -1,7 +1,9 @@
 {
   "name": "layerlad3d",
   "compatibility_date": "2025-06-01",
-  // worker/index.js chỉ xử lý /api/* (SePay báo tiền vào); các trang còn lại trả thẳng từ dist/
+  // worker/index.js chỉ xử lý /api/* (SePay báo tiền vào, đếm lượt xem, nhận video đóng hàng); các trang còn lại trả thẳng từ dist/
   "main": "worker/index.js",
+  // Kho video đóng hàng (tạo trên trang Cloudflare → R2, có quy tắc tự xoá sau 30 ngày)
+  "r2_buckets": [{ "binding": "PACK", "bucket_name": "video-dong-hang" }],
   "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] }
 }

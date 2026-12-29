@@ -31,6 +31,7 @@ const SEED = {
   suppliers: [],            // nhà cung cấp (Admin: Kho → Tổng quan kho)
   recurring: [],            // chi phí định kỳ hàng tháng (thuê chỗ, internet…) – Admin: Thu chi → Chi phí định kỳ
   wlog: [],                 // nhật ký in lỗi / phế phẩm của xưởng (Admin: Tổng quan xưởng)
+  packvid: [],              // danh sách video đóng hàng (mã đơn, giờ, đã về máy tính chưa) – video nằm trên điện thoại / máy tính xưởng, không trên web (lib/packvideo.js)
   mkt: [],                  // tiền sàn thực trả từ báo cáo Shopee / TikTok Shop { ch, oid, date, net, gross, kind, batch } – Admin: Tài chính → Tiền từ sàn (lib/marketplace.js), chỉ admin ghi
   banktx: [],               // tiền vào tài khoản do SePay báo (migration 015): đã tự khớp đơn / chưa khớp – Admin: Đơn hàng
   promos: [],               // chương trình / mã khuyến mãi (Admin: Bán hàng → Khuyến mãi); khách chỉ thấy mã công khai qua promo_list()
@@ -53,7 +54,7 @@ const SEED = {
   },
 }
 const OBJ = ['settings', 'wset']                 // bộ sưu tập dạng 1 object (lưu id 'main')
-const DESC = ['orders', 'requests', 'wo', 'wc', 'pjobs', 'alog', 'banktx']  // mới nhất lên đầu
+const DESC = ['orders', 'requests', 'wo', 'wc', 'pjobs', 'alog', 'banktx', 'packvid']  // mới nhất lên đầu
 export const KEYS = Object.keys(SEED).filter((k) => !(supa && k === 'users')) // users chỉ có ở chế độ local
 // Chế độ server: khách chỉ tải dữ liệu công khai; đơn/yêu cầu của chính mình khi đã đăng nhập; phần còn lại chỉ admin (tránh tải thừa + RLS vẫn chặn ở server)
 const PUBLIC_KEYS = ['products', 'categories', 'posts', 'showcase', 'colors', 'settings']

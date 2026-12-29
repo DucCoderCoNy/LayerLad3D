@@ -116,3 +116,11 @@ Xem nhanh trạng thái trên máy tính xưởng: mở trình duyệt vào **ht
 - **Số liệu hiện sai hoặc thiếu** (thường gặp ở dòng máy mới): gửi file trong thư mục `debug/` để chỉnh bộ đọc.
 
 Giao thức của Anycubic LAN và Creality là do cộng đồng tự tìm hiểu, không phải tài liệu chính thức của hãng. Cập nhật firmware máy in có thể làm thay đổi cách đọc.
+
+## Video đóng hàng (từ bản 1.6.0)
+
+Điện thoại quay video đóng hàng trên web (Bán hàng → Quay video đóng hàng) sẽ tự gửi video lên Cloudflare. Cầu nối kiểm tra mỗi 30 giây, tải video về máy tính rồi xoá bản trên Cloudflare.
+
+- Video được lưu vào thư mục `Videos\Video đóng hàng\<năm-tháng>\` của máy, tên file là `mã đơn_ngày_giờ.mp4`.
+- Muốn lưu chỗ khác, thêm vào `config.json` dòng `"videoDir": "D:\\Video dong hang"` (nhớ dấu phẩy ở dòng trước), rồi tắt và mở lại cầu nối.
+- Máy tính tắt thì video nằm chờ trên Cloudflare, bật cầu nối lên là tải bù. Video nằm trên Cloudflare quá 30 ngày sẽ tự xoá.

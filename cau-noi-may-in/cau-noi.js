@@ -14,9 +14,10 @@ import { CamHub, camInfo, findFfmpeg, findGo2rtc, g2cleanup } from './lib/camera
 import { JobTracker } from './lib/jobs.js'
 import { handleJob } from './lib/khonhua.js'
 import { Backup } from './lib/saoluu.js'
+import { PackVideo } from './lib/videodonghang.js'
 import { DIR, dumpRaw, log, sleep, viErr } from './lib/util.js'
 
-const VERSION = '1.5.1', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
+const VERSION = '1.6.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
 process.on('uncaughtException', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 process.on('unhandledRejection', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 
@@ -50,6 +51,7 @@ const cfg = JSON.parse(fs.readFileSync(CFG, 'utf8'))
 const supa = createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: true } })
 const entries = new Map() // id máy → { key, p, d, err, t, busy, sig, sent }
 const bk = new Backup(supa) // sao lưu tự động mỗi đêm (lib/saoluu.js)
+const pv = new PackVideo(supa, cfg) // video đóng hàng: tải từ Cloudflare về máy tính (lib/videodonghang.js)
 
 /* ---------- Sao lưu ngay 1 lần rồi thoát:  node cau-noi.js --sao-luu ---------- */
 if (process.argv.includes('--sao-luu')) {
@@ -130,7 +132,7 @@ async function publish() {
     e.sig = sig; e.sent = now
   }
   if (now - lastBeat > 30000) {
-    const { error } = await supa.from('records').upsert({ collection: 'ptel', id: BRIDGE_ID, data: { id: BRIDGE_ID, at: now, v: VERSION, host: os.hostname(), n: entries.size, cam: CAM_TOPIC, ff: !!FFMPEG, bk: bk.state }, owner: null })
+    const { error } = await supa.from('records').upsert({ collection: 'ptel', id: BRIDGE_ID, data: { id: BRIDGE_ID, at: now, v: VERSION, host: os.hostname(), n: entries.size, cam: CAM_TOPIC, ff: !!FFMPEG, bk: bk.state, pv: pv.state }, owner: null })
     if (!error) lastBeat = now; else log('Gửi tín hiệu sống lỗi:', error.message)
   }
 }
@@ -171,3 +173,4 @@ setInterval(() => publish().catch((e) => log('Lỗi gửi số liệu:', e)), 80
 setTimeout(scan, 15000); setInterval(scan, 180000)
 const bkTick = () => bk.due() && bk.run().then(() => { lastBeat = 0 }) // xong thì báo ngay lên web
 setTimeout(bkTick, 60000); setInterval(bkTick, 10 * 60000)
+setTimeout(() => pv.run(), 20000); setInterval(() => pv.run(), 30000)

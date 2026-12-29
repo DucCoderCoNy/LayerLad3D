@@ -25,11 +25,22 @@ export const mmss = (s) => `${two(Math.floor(s / 60))}:${two(Math.floor(s % 60))
 /** Tên file: <mã>_<YYYY-MM-DD>_<HH-mm>.<mp4|webm> */
 export const fileName = (code, d, ext) => `${String(code).replace(/[^A-Z0-9-]/gi, '')}_${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}.${ext}`
 
-// Nhật ký video đã quay – chỉ lưu trên máy đang quay (video cũng nằm trên máy đó)
-const KEY = 'll3d:packlog'
-export const readLog = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
-export const addLog = (e) => { const l = [e, ...readLog()].slice(0, 300); try { localStorage.setItem(KEY, JSON.stringify(l)) } catch { /* đầy bộ nhớ thì thôi */ } return l }
-export const markSaved = (id) => { const l = readLog().map((e) => (e.id === id ? { ...e, saved: true } : e)); try { localStorage.setItem(KEY, JSON.stringify(l)) } catch { /* bỏ qua */ } return l }
+// Danh sách video đã quay: bộ sưu tập packvid (chỉ thông tin, video không nằm trên web) – { id, code, at, sec, size, name, by, state, pcAt }
+// state: phone = còn trên điện thoại · saved = đã lưu vào điện thoại · up = đã gửi lên Cloudflare, chờ máy tính tải · pc = đã về máy tính xưởng
+export const PV_STATE = { phone: ['Chưa lưu', 'text-amber-300'], saved: ['Đã lưu trên điện thoại', 'text-emerald-400'], up: ['Đang chờ máy tính tải', 'text-sky-300'], pc: ['✓ Đã về máy tính', 'text-emerald-400'] }
+export const PV_RATE = 1_200_000 // bit/giây: video 10 phút ≈ 90 MB, dưới giới hạn 100 MB mỗi lần gửi của Cloudflare
+/** Tập mã đơn đã có video → đơn nào trùng mã vận đơn thì gắn 🎥 */
+export const vidCodes = (pv) => new Set((pv || []).map((v) => String(v.code || '').toUpperCase()))
+export const hasVid = (set, o) => !!o?.trackingCode && set.has(String(o.trackingCode).trim().toUpperCase())
+/** Gửi video lên /api/pack (Worker → R2), báo % qua onPct. Trả về lỗi dạng chữ hoặc '' khi xong */
+export const uploadVideo = (blob, meta, token, onPct) => new Promise((res) => {
+  const x = new XMLHttpRequest(), q = new URLSearchParams(meta)
+  x.open('PUT', '/api/pack?' + q); x.setRequestHeader('authorization', 'Bearer ' + token); x.setRequestHeader('content-type', blob.type || 'video/mp4')
+  x.upload.onprogress = (e) => e.lengthComputable && onPct?.(Math.round((e.loaded / e.total) * 100))
+  x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText) } catch { /* không phải JSON */ } res(x.status === 200 && j.ok ? '' : j.error || `Lỗi ${x.status}`) }
+  x.onerror = () => res('Mất mạng'); x.ontimeout = () => res('Quá lâu'); x.timeout = 15 * 60000
+  x.send(blob)
+})
 
 if (import.meta.env?.DEV) { // tự kiểm tra nhỏ
   console.assert(okCode('SPXVN06757729567C') && okCode('863041922962') && !okCode('https://m.tiktok.shop/s/ALjk') && !okCode('abc'), 'okCode')

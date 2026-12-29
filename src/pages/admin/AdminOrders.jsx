@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Copy, Download, FileBox, MessageCircle } from 'lucide-react'
 import { formatVND } from '../../data/products.js'
 import { supa, useStore } from '../../lib/store.js'
+import { hasVid, vidCodes } from '../../lib/packvideo.js'
 import { downloadCSV, printSlips } from '../../lib/export.js'
 import { printSummary, printTickets, progressOf, ticketOfWeb, toggleLine } from '../../lib/jobTicket.js'
 import { linkToWorkshop, linkedWoOf } from '../../lib/bridge.js'
@@ -26,6 +27,7 @@ const PAGE = 20
 const ACTIVE = ['new', 'confirmed', 'preparing', 'printing', 'finishing'] // đơn còn đang phải làm (cho phiếu tổng hợp)
 
 export default function AdminOrders() {
+  const [pv] = useStore('packvid'), vids = useMemo(() => vidCodes(pv), [pv])
   const [orders, setOrders] = useStore('orders'), [products, setProducts] = useStore('products'), [st] = useStore('settings')
   const [sp] = useSearchParams(), [wset] = useStore('wset'), [stock] = useStore('ws'), [wo] = useStore('wo'), [edit, setEdit] = useState(false)
   const [sel, setSel] = useState(sp.get('open') || null), [srcF, setSrcF] = useState(''), [filter, setFilter] = useState(sp.get('status') || ''), [payF, setPayF] = useState(sp.get('pay') || ''), [need, setNeed] = useState(sp.get('need') === 'price'), [pick, setPick] = useState([]), [manual, setManual] = useState(false), [bulk, setBulk] = useState(''), [q, setQ] = useState(''), [range, setRange] = useState(['', '']), [page, setPage] = useState(1), [msg, setMsg] = useState('')
@@ -168,7 +170,7 @@ export default function AdminOrders() {
         {shown.slice((cur - 1) * PAGE, cur * PAGE).map((x) => (
           <li key={x.id} onClick={() => open(x)} className="cursor-pointer rounded-xl border border-white/10 bg-ink-800 p-3.5 active:bg-white/5">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0"><p className="font-semibold text-white">{x.customer.name}</p><p className="text-xs text-zinc-500">{x.id} · {new Date(x.createdAt).toLocaleDateString('vi-VN')}</p></div>
+              <div className="min-w-0"><p className="font-semibold text-white">{x.customer.name}{hasVid(vids, x) && <> <span title="Đã quay video đóng hàng – tra ở Bán hàng → Quay video đóng hàng">🎥</span></>}</p><p className="text-xs text-zinc-500">{x.id} · {new Date(x.createdAt).toLocaleDateString('vi-VN')}</p></div>
               <Badge map={ORDER_STATUS} v={x.status} />
             </div>
             <p className="mt-1.5 truncate text-sm text-zinc-400">{x.items.map((i) => `${i.name} ×${i.qty}`).join(', ')}</p>
@@ -183,14 +185,14 @@ export default function AdminOrders() {
           <tr key={x.id} onClick={() => open(x)} className="cursor-pointer">
             <td className={td} onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Chọn ${x.id}`} checked={pick.includes(x.id)} onChange={(e) => setPick((c) => (e.target.checked ? [...c, x.id] : c.filter((y) => y !== x.id)))} className="accent-orange-500" /></td>
             <td className={`${td} font-medium text-white`}>{x.id}{needsPriceConfirm(x) && <span className="ml-1 rounded bg-amber-500/20 px-1.5 text-[10px] text-amber-300">cần chốt giá</span>}{x.items.some((i) => i.cfg?.filePath) && <FileBox size={14} className="ml-1 inline text-neon" aria-label="Có file STL/3MF" />}{x.done?.length > 0 && (() => { const pr = progressOf(tk(x)); return <span className={`ml-1 rounded px-1.5 text-[10px] ${pr.done >= pr.total ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-300'}`} title="Số dòng sản phẩm đã làm xong">✓ {pr.done}/{pr.total}</span> })()}</td>
-            <td className={td}>{new Date(x.createdAt).toLocaleDateString('vi-VN')}</td><td className={td}>{x.customer.name}</td>
+            <td className={td}>{new Date(x.createdAt).toLocaleDateString('vi-VN')}</td><td className={td}>{x.customer.name}{hasVid(vids, x) && <> <span title="Đã quay video đóng hàng – tra ở Bán hàng → Quay video đóng hàng">🎥</span></>}</td>
             <td className={td}>{x.customer.payment === 'bank' ? 'CK' : 'COD'} · <Badge map={PAY_STATUS} v={payStatusOf(x)} />{dueOf(x) > 0 && paidOf(x) > 0 && <small className="block text-amber-300">còn {formatVND(dueOf(x))}</small>}</td>
             <td className={td}>{formatVND(x.total)}</td><td className={td}><Badge map={ORDER_STATUS} v={x.status} /></td><td className={td}><NextBtn x={x} /></td></tr>))}
       </DataTable></div>
       {pages > 1 && <div className="flex items-center justify-center gap-3 text-sm"><button disabled={cur <= 1} onClick={() => setPage(cur - 1)} className={btn2}>‹</button>Trang {cur}/{pages} ({shown.length} đơn)<button disabled={cur >= pages} onClick={() => setPage(cur + 1)} className={btn2}>›</button></div>}
       {manual && <ManualOrder onClose={() => setManual(false)} onCreate={createManual} />}
       {o && (
-        <Modal title={`Đơn ${o.id}${o.manual ? ` · ${o.source || 'thủ công'}` : ''}`} onClose={() => { setSel(null); setEdit(false) }} wide>
+        <Modal title={`Đơn ${o.id}${o.manual ? ` · ${o.source || 'thủ công'}` : ''}${hasVid(vids, o) ? ' · 🎥 đã quay video' : ''}`} onClose={() => { setSel(null); setEdit(false) }} wide>
           <div className="space-y-4 text-sm">
             <div className="rounded-lg bg-ink-900 p-3 text-zinc-300">{o.customer.name} · {o.customer.phone || 'không có SĐT'}<br />{o.customer.address}{(o.manual || o.external) && <><br /><span className="text-sky-300">Đơn ngoài web · kênh {o.source || '—'}{o.platformId && ` · mã ${o.platformId}`}{o.platformFee > 0 && ` · phí sàn ${formatVND(o.platformFee)}`}</span></>}<br /><span className="text-xs text-zinc-500">{o.status === 'cancelled' ? 'Đơn đã hủy nên không tính doanh thu.' : `Doanh thu ghi nhận theo ngày tạo đơn: ${new Date(o.createdAt).toLocaleDateString('vi-VN')}`}</span>{o.customer.note && <><br /><i className="text-zinc-500">Ghi chú: {o.customer.note}</i></>}</div>
             {(() => { const t = tk(o), pr = progressOf(t); return <p className="flex items-center gap-2 text-xs text-zinc-400"><span>Tích ô bên trái khi làm xong từng sản phẩm:</span><b className={pr.done >= pr.total ? 'text-emerald-300' : 'text-white'}>đã xong {pr.done}/{pr.total}</b>{o.woId && <span className="text-zinc-600">· đơn xưởng cũng thấy dấu tích này</span>}</p> })()}

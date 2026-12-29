@@ -46,6 +46,7 @@ const AdminFinance = L(() => import('./pages/admin/AdminFinance.jsx'))
 const AdminMarketplace = L(() => import('./pages/admin/AdminMarketplace.jsx'))
 const AdminWarehouse = L(() => import('./pages/admin/AdminWarehouse.jsx'))
 const AdminStocktake = L(() => import('./pages/admin/AdminStocktake.jsx'))
+const AdminPackVideo = L(() => import('./pages/admin/AdminPackVideo.jsx'))
 const WarehouseLog = L(() => import('./pages/admin/WarehouseLog.jsx'))
 const AdminPrintProfiles = L(() => import('./pages/admin/AdminPrintProfiles.jsx'))
 const AdminChannelOrders = L(() => import('./pages/admin/AdminChannelOrders.jsx'))
@@ -105,6 +106,7 @@ export default function App() {
           <Route path="mkt" element={<AdminMarketplace />} />
           <Route path="warehouse" element={<AdminWarehouse />} />
           <Route path="stocktake" element={<AdminStocktake />} />
+          <Route path="pack" element={<AdminPackVideo />} />
           <Route path="warehouse-log" element={<WarehouseLog />} />
           <Route path="print-profiles" element={<AdminPrintProfiles />} />
           <Route path="channel-orders" element={<AdminChannelOrders />} />

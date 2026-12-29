@@ -1,7 +1,7 @@
 // Phân quyền thành viên xưởng (role 'staff'). perms = { sales: 2, workshop: 1, ... }: 0 = không vào, 1 = chỉ xem, 2 = được sửa.
 // Máy chủ chặn thật bằng supabase/migrations/008_staff_permissions.sql: COL_AREAS phải giống hàm rec_areas ở đó.
 export const AREAS = [
-  { key: 'sales', label: 'Bán hàng', hint: 'Đơn hàng, đơn ngoài web, công nợ, khách hàng, khuyến mãi, yêu cầu báo giá', paths: ['/admin/orders', '/admin/channel-orders', '/admin/receivables', '/admin/customers', '/admin/promos', '/admin/insights', '/admin/requests'] },
+  { key: 'sales', label: 'Bán hàng', hint: 'Đơn hàng, đơn ngoài web, công nợ, khách hàng, khuyến mãi, yêu cầu báo giá, quay video đóng hàng', paths: ['/admin/orders', '/admin/channel-orders', '/admin/receivables', '/admin/customers', '/admin/promos', '/admin/insights', '/admin/requests', '/admin/pack'] },
   { key: 'products', label: 'Sản phẩm', hint: 'Sản phẩm, danh mục, màu nhựa', paths: ['/admin/products', '/admin/categories', '/admin/colors'] },
   { key: 'workshop', label: 'Xưởng in', hint: 'Đơn xưởng, bảng công việc, máy in, hàng đợi, lịch in', paths: ['/admin/workshop-home', '/admin/workshop-board', '/admin/workshop', '/admin/printers', '/admin/print-profiles', '/admin/queue', '/admin/calendar'] },
   { key: 'stock', label: 'Kho', hint: 'Kho nhựa & vật tư, kiểm kho, lịch sử xuất nhập, trang quét tem QR', paths: ['/admin/warehouse', '/admin/stock', '/admin/stocktake', '/admin/warehouse-log', '/admin/q/'] },

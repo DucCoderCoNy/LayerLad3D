@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Bell, Star, Gift, Megaphone, Store, ChevronRight, Eye, Menu as MenuIcon, X, ClipboardCheck, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, TicketPercent, Users, Wallet } from 'lucide-react'
+import { Bell, Star, Gift, Megaphone, Store, ChevronRight, Eye, Menu as MenuIcon, X, ClipboardCheck, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, TicketPercent, Users, Video, Wallet } from 'lucide-react'
 import { supa, useLoaded, useStore } from '../../lib/store.js'
 import { syncSold } from '../../lib/sold.js'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -17,7 +17,7 @@ startOrderSync() // đồng bộ 2 chiều đơn Bán hàng ↔ đơn xưởng (
 const MENU = [
   { to: '/admin/nhanh', label: 'Xem nhanh', icon: Smartphone },
   { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
-  { label: 'Bán hàng', icon: ClipboardList, items: [['/admin/orders', 'Đơn hàng', ClipboardList], ['/admin/channel-orders', 'Đơn ngoài web', ClipboardList], ['/admin/receivables', 'Công nợ & thu tiền', Wallet], ['/admin/customers', 'Khách hàng', Contact], ['/admin/insights', 'Phân tích bán hàng', BarChart3], ['/admin/requests', 'Yêu cầu báo giá', FileUp]] },
+  { label: 'Bán hàng', icon: ClipboardList, items: [['/admin/orders', 'Đơn hàng', ClipboardList], ['/admin/channel-orders', 'Đơn ngoài web', ClipboardList], ['/admin/receivables', 'Công nợ & thu tiền', Wallet], ['/admin/customers', 'Khách hàng', Contact], ['/admin/insights', 'Phân tích bán hàng', BarChart3], ['/admin/requests', 'Yêu cầu báo giá', FileUp], ['/admin/pack', 'Quay video đóng hàng', Video]] },
   { label: 'Quản lý trang bán hàng', icon: Store, items: [['/admin/storefront', 'Tổng quan trang bán hàng', LayoutDashboard], ['/admin/look', 'Giao diện', Palette], ['/admin/notice', 'Thông báo & mở bán', Megaphone], ['/admin/payship', 'Thanh toán & giao hàng', Wallet], ['/admin/promos', 'Khuyến mãi', TicketPercent], ['/admin/loyalty', 'Khách thân thiết & mua nhiều', Gift], ['/admin/restock', 'Khách chờ hàng', Bell], ['/admin/reviews', 'Đánh giá sản phẩm', Star], ['/admin/analytics', 'Lượt truy cập', Eye], ['/admin/posts', 'Bài viết', Newspaper], ['/admin/showcase', 'Thư viện & đánh giá', Images]] },
   { label: 'Sản phẩm', icon: Boxes, items: [['/admin/products', 'Sản phẩm', Boxes], ['/admin/categories', 'Danh mục', Tags], ['/admin/colors', 'Màu nhựa', Palette]] },
   { label: 'Xưởng in', icon: Printer, items: [['/admin/workshop-home', 'Tổng quan xưởng', LayoutDashboard], ['/admin/workshop-board', 'Bảng công việc', ClipboardList], ['/admin/workshop', 'Đơn xưởng', Printer], ['/admin/printers', 'Máy in', Printer], ['/admin/print-profiles', 'Thông số in nhựa', Palette], ['/admin/queue', 'Hàng đợi in', CalendarClock], ['/admin/calendar', 'Lịch in', CalendarDays]] },

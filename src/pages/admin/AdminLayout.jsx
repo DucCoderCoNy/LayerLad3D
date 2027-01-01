@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Bell, Star, Gift, Megaphone, Store, ChevronRight, ChevronDown, Search, Eye, Menu as MenuIcon, X, ClipboardCheck, Smartphone, BarChart3, Boxes, CalendarClock, CalendarDays, Contact, Images, Palette, Newspaper, Tags, Calculator, ClipboardList, FileUp, History, LifeBuoy, LayoutDashboard, Package, Printer, Settings, TicketPercent, Users, Video, Wallet } from 'lucide-react'
 import { supa, useLoaded, useStore } from '../../lib/store.js'
@@ -31,7 +32,7 @@ const MENU = [
 function Group({ g, badges = {} }) {
   const [pos, setPos] = useState(null), timer = useRef(null), { pathname } = useLocation()
   const active = g.items.some(([to]) => pathname.startsWith(to))
-  const show = (el) => { clearTimeout(timer.current); const r = el.getBoundingClientRect(), wide = window.innerWidth >= 768; setPos(wide ? { top: Math.min(r.top, window.innerHeight - g.items.length * 44 - 24), left: r.right + 4 } : { top: r.bottom + 4, left: Math.max(8, r.left) }) }
+  const show = (el) => { clearTimeout(timer.current); const r = el.getBoundingClientRect(), wide = window.innerWidth >= 768; setPos(wide ? { top: Math.max(8, Math.min(r.top, window.innerHeight - g.items.length * 44 - 24)), left: r.right + 4 } : { top: r.bottom + 4, left: Math.max(8, r.left) }) }
   const hide = () => { timer.current = setTimeout(() => setPos(null), 150) }
   useEffect(() => setPos(null), [pathname])
   const Icon = g.icon
@@ -41,12 +42,12 @@ function Group({ g, badges = {} }) {
         className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm leading-tight ${active ? 'bg-white/10 font-semibold text-white' : 'text-zinc-300 hover:bg-white/10'}`}>
         <Icon size={18} className="shrink-0" /><span className="min-w-0">{g.label}</span>{g.items.some(([to]) => badges[to]) && <b className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1 text-[11px] text-onaccent">{g.items.reduce((n, [to]) => n + (badges[to] || 0), 0)}</b>}<ChevronRight size={14} className="ml-auto hidden shrink-0 md:block" />
       </button>
-      {pos && (
+      {pos && createPortal( // đưa ra <body>: cột menu trái là sticky nên nội dung trang (kệ máy in, thanh Lưu…) từng vẽ đè lên danh sách
         <div style={{ position: 'fixed', top: pos.top, left: pos.left }} onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={hide}
-          className="z-50 min-w-52 rounded-xl border border-white/10 bg-ink-800 p-1.5 shadow-2xl">
+          className="z-[70] max-h-[calc(100vh-16px)] min-w-52 overflow-y-auto rounded-xl border border-white/10 bg-ink-800 p-1.5 shadow-2xl">
           {g.items.map(([to, l, I]) => (
             <NavLink key={to} to={to} className={({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm ${isActive ? 'bg-accent font-semibold text-onaccent' : 'text-zinc-200 hover:bg-white/10'}`}><I size={16} />{l}{badges[to] > 0 && <b className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-onaccent">{badges[to]}</b>}</NavLink>))}
-        </div>)}
+        </div>, document.body)}
     </div>
   )
 }

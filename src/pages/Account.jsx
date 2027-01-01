@@ -57,7 +57,7 @@ export default function Account() {
           </div>
           <nav aria-label="Mục tài khoản" className="-mx-5 flex gap-1 overflow-x-auto px-5 pb-1 lg:mx-0 lg:block lg:space-y-1 lg:overflow-visible lg:rounded-2xl lg:border lg:border-white/10 lg:bg-ink-800 lg:p-2">
             {TABS.map(([id, label, Icon]) => {
-              const n = id === 'orders' ? mine.length : id === 'wish' ? wish.ids.length : id === 'address' ? addrsOf(user).length : 0
+              const n = id === 'orders' ? mine.length : id === 'wish' ? wish.count : id === 'address' ? addrsOf(user).length : 0
               return (
                 <button key={id} onClick={() => go(id)} aria-current={tab === id ? 'page' : undefined}
                   className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition lg:w-full ${tab === id ? 'bg-accent/15 text-accent' : 'text-zinc-300 hover:bg-white/5 hover:text-white'}`}>
@@ -99,7 +99,7 @@ function Overview({ user, mine, wish, go }) {
   const running = mine.filter((o) => ACTIVE.includes(o.status) || o.status === 'shipping'), cur = running[0]
   const { items, pct } = completeness(user), addr = addrsOf(user)[0]
   const hour = new Date().getHours(), hi = hour < 11 ? 'Chào buổi sáng' : hour < 14 ? 'Chào buổi trưa' : hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'
-  const stats = [['Tổng đơn hàng', mine.length, 'orders', Package], ['Đang xử lý / giao', running.length, 'orders', Truck], ['Đã mua', formatVND(spent), 'orders', Star], ['Yêu thích', wish.ids.length, 'wish', Heart]]
+  const stats = [['Tổng đơn hàng', mine.length, 'orders', Package], ['Đang xử lý / giao', running.length, 'orders', Truck], ['Đã mua', formatVND(spent), 'orders', Star], ['Yêu thích', wish.count, 'wish', Heart]]
   return (
     <div className="space-y-5">
       <Head title={`${hi}, ${(user.name || '').trim().split(/\s+/).pop() || 'bạn'}!`} sub="Theo dõi đơn hàng, quản lý địa chỉ nhận hàng và thông tin cá nhân của bạn." />

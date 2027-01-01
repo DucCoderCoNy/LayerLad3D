@@ -220,9 +220,12 @@ export default function ProductDetail() {
           </div>
 
           {warn && <p className="mt-4 text-sm text-red-400" role="alert">{warn}</p>}
-          <div ref={buyRef} className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div ref={buyRef} className="mt-6 flex gap-3">
+            <div className="grid flex-1 gap-3 sm:grid-cols-2">
             <button disabled={out} onClick={() => add(false)} className="rounded-xl border border-accent px-5 py-3.5 font-semibold text-accent transition hover:bg-accent/10 disabled:opacity-40">Thêm vào giỏ hàng</button>
             <button disabled={out} onClick={() => add(true)} className="rounded-xl bg-accent px-5 py-3.5 font-semibold text-onaccent transition hover:bg-accent-soft disabled:opacity-40">Mua ngay</button>
+            </div>
+            <HeartBtn id={p.id} name={p.name} round />
           </div>
 
           {out && <RestockBox p={p} />}
@@ -266,6 +269,7 @@ export default function ProductDetail() {
         <div className="mx-auto flex max-w-site items-center gap-3 md:px-1">
           {imgs[0] && <img src={v?.image || imgs[0]} alt="" className="hidden h-12 w-12 shrink-0 rounded-lg object-cover md:block" />}
           <div className="min-w-0 flex-1"><p className="truncate text-xs text-zinc-400 md:text-sm md:text-white">{p.name}{v && <span className="md:text-zinc-400"> – {v.name}</span>}</p><p className="font-display text-lg font-bold text-accent">{v ? formatVND(price) : priceRange(p)}{sold > 0 && <span className="ml-2 hidden font-sans text-xs font-normal text-zinc-500 md:inline">Đã bán {soldText(sold)}</span>}</p></div>
+          <HeartBtn id={p.id} name={p.name} round up size={42} tabIndex={bar ? 0 : -1} />
           <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(false)} aria-label="Thêm vào giỏ hàng" className="rounded-xl border border-accent px-3 py-2.5 text-sm font-semibold text-accent disabled:opacity-40 md:px-5">Thêm vào giỏ</button>
           <button tabIndex={bar ? 0 : -1} disabled={out} onClick={() => barAdd(true)} className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-onaccent disabled:opacity-40 md:px-8">Mua ngay</button>
         </div>

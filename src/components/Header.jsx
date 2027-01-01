@@ -58,9 +58,9 @@ export default function Header() {
           <button onClick={() => setFind(!find)} aria-label="Tìm sản phẩm" aria-expanded={find} title="Tìm sản phẩm" className={`${icon} ${find ? 'bg-white/10 text-white' : ''}`}>{find ? <X size={20} /> : <Search size={20} />}</button>
           <ThemeToggle className="!h-10 !w-10 justify-center !rounded-full max-md:!hidden" />
           {(user?.role === 'admin' || user?.role === 'staff') && <Link to="/admin" className="ml-1 hidden whitespace-nowrap rounded-full bg-accent/15 px-3 py-1.5 text-sm font-medium text-accent hover:bg-accent/25 sm:block">Quản trị</Link>}
-          <Link to="/yeu-thich" aria-label={`Yêu thích (${wish.ids.length})`} title="Sản phẩm yêu thích" className={`${icon} hidden sm:grid`}>
+          <Link to="/yeu-thich" aria-label={`Yêu thích (${wish.count})`} title="Sản phẩm yêu thích" className={`${icon} hidden sm:grid`}>
             <Heart size={20} />
-            {wish.ids.length > 0 && <span className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white/15 px-1 text-[10px] font-bold text-white">{wish.ids.length}</span>}
+            {wish.count > 0 && <span className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white/15 px-1 text-[10px] font-bold text-white">{wish.count}</span>}
           </Link>
           <Link to={user ? '/account' : '/login'} aria-label={user ? 'Tài khoản' : 'Đăng nhập'} title={user ? user.name : 'Đăng nhập'} className={`${icon} max-md:hidden`}><User size={20} /></Link>
           <button onClick={() => setOpen(true)} aria-label={`Giỏ hàng (${count} món)`} className={`${icon} max-md:hidden`}>

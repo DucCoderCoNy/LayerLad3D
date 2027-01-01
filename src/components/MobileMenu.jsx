@@ -49,7 +49,7 @@ export default function MobileMenu({ open, onClose }) {
               <Link key={c.id} to={`/shop?cat=${c.id}`} onClick={onClose} className="flex items-center gap-2 rounded-xl border border-white/10 bg-ink-800 px-3 py-2.5 text-sm text-zinc-200 hover:border-accent/50"><I size={17} className="shrink-0 text-accent" /><span className="line-clamp-2">{c.label}</span></Link>) })}
             </div></>}
           <div className="mt-4 space-y-1 border-t border-white/10 pt-3">
-            <Link to="/yeu-thich" onClick={onClose} className={`${row} text-zinc-200 hover:bg-white/5`}><Heart size={19} />Sản phẩm yêu thích{wish.ids.length > 0 && <span className="ml-auto rounded-full bg-white/10 px-2 text-xs">{wish.ids.length}</span>}</Link>
+            <Link to="/yeu-thich" onClick={onClose} className={`${row} text-zinc-200 hover:bg-white/5`}><Heart size={19} />Sản phẩm yêu thích{wish.count > 0 && <span className="ml-auto rounded-full bg-white/10 px-2 text-xs">{wish.count}</span>}</Link>
             <Link to="/faq" onClick={onClose} className={`${row} text-zinc-200 hover:bg-white/5`}><ShieldCheck size={19} />Hỏi đáp & chính sách<ChevronRight size={16} className="ml-auto text-zinc-500" /></Link>
             {(user?.role === 'admin' || user?.role === 'staff') && <Link to="/admin" onClick={onClose} className={`${row} text-accent hover:bg-white/5`}><Store size={19} />Quản trị</Link>}
             <ThemeToggle label className={`${row} w-full !text-zinc-200`} />

@@ -1,5 +1,5 @@
 // GIAO DIỆN SÁNG / TỐI cho cả trang khách và Admin.
-// Lựa chọn lưu ở localStorage 'll3d:theme' ('light' | 'dark'); chưa chọn → theo cài đặt máy của người xem.
+// Lựa chọn lưu ở localStorage 'll3d:theme' ('light' | 'dark'); chưa chọn (chế độ Tự động) → theo cài đặt máy của người xem.
 // Thẻ <html> có class "light" (Tailwind dùng) và data-mode="light|dark" (chủ đề lễ hội dùng).
 // index.html có đoạn script nhỏ áp dụng trước khi trang hiện để không bị nháy màu.
 import { useSyncExternalStore } from 'react'
@@ -17,9 +17,14 @@ function apply(anim) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f4f5f7' : '#0a0c0f')
   subs.forEach((f) => f())
 }
-export function setTheme(t) { try { localStorage.setItem(KEY, t) } catch {} apply(true) }
-export const toggleTheme = () => setTheme(currentTheme() === 'light' ? 'dark' : 'light')
+// t = 'light' | 'dark' | 'auto' (auto: xoá lựa chọn → theo máy, máy đổi sáng/tối là web đổi theo)
+export function setTheme(t) { try { t === 'auto' ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, t) } catch {} apply(true) }
+export const themeChoice = () => saved() || 'auto'
+/** Nút bấm xoay vòng: Tự động → Sáng → Tối → Tự động */
+export const cycleTheme = () => setTheme({ auto: 'light', light: 'dark', dark: 'auto' }[themeChoice()])
 mq?.addEventListener?.('change', () => !saved() && apply(true))
 if (typeof document !== 'undefined') apply()
 
-export const useTheme = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, currentTheme)
+const sub = (f) => { subs.add(f); return () => subs.delete(f) }
+export const useTheme = () => useSyncExternalStore(sub, currentTheme)
+export const useThemeChoice = () => useSyncExternalStore(sub, themeChoice)

@@ -1,13 +1,15 @@
-import { Moon, Sun } from 'lucide-react'
-import { toggleTheme, useTheme } from '../lib/theme.js'
+import { Moon, Sun, SunMoon } from 'lucide-react'
+import { cycleTheme, useThemeChoice } from '../lib/theme.js'
 
-/** Nút đổi giao diện sáng / tối (dùng chung cho trang khách và Admin) */
+const MODES = { auto: ['Tự động (theo máy)', SunMoon, 'sáng'], light: ['Giao diện sáng', Sun, 'tối'], dark: ['Giao diện tối', Moon, 'tự động theo máy'] }
+
+/** Nút đổi giao diện: bấm xoay vòng Tự động (theo máy) → Sáng → Tối (dùng chung cho trang khách và Admin) */
 export default function ThemeToggle({ className = '', label }) {
-  const t = useTheme(), light = t === 'light'
+  const [text, Icon, next] = MODES[useThemeChoice()]
   return (
-    <button type="button" onClick={toggleTheme} aria-label={light ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'} title={light ? 'Giao diện tối' : 'Giao diện sáng'}
+    <button type="button" onClick={cycleTheme} aria-label={`${text}. Bấm để chuyển sang ${next}`} title={`${text} – bấm để chuyển sang ${next}`}
       className={`flex items-center gap-2 rounded-lg p-2 text-zinc-300 transition hover:bg-white/10 hover:text-white ${className}`}>
-      {light ? <Moon size={19} /> : <Sun size={19} />}{label && <span className="text-sm">{light ? 'Giao diện tối' : 'Giao diện sáng'}</span>}
+      <Icon size={19} />{label && <span className="text-sm">{text}</span>}
     </button>
   )
 }

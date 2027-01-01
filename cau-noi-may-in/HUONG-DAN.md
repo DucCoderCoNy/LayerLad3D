@@ -124,3 +124,4 @@ Giao thức của Anycubic LAN và Creality là do cộng đồng tự tìm hi�
 - Video được lưu vào thư mục `Videos\Video đóng hàng\<năm-tháng>\` của máy, tên file là `mã đơn_ngày_giờ.mp4`.
 - Muốn lưu chỗ khác, thêm vào `config.json` dòng `"videoDir": "D:\\Video dong hang"` (nhớ dấu phẩy ở dòng trước), rồi tắt và mở lại cầu nối.
 - Máy tính tắt thì video nằm chờ trên Cloudflare, bật cầu nối lên là tải bù. Video nằm trên Cloudflare quá 30 ngày sẽ tự xoá.
+- **Xoá video (bản 1.7.0)**: admin xoá trên web (Quay video đóng hàng → Tất cả video đã quay → tích chọn → Xoá) thì cầu nối chuyển file vào thư mục `Da_xoa` trong thư mục video, giữ 7 ngày rồi mới xoá hẳn. Lỡ xoá nhầm thì vào `Da_xoa` kéo file ra trong 7 ngày đó.

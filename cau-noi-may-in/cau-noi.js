@@ -17,7 +17,7 @@ import { Backup } from './lib/saoluu.js'
 import { PackVideo } from './lib/videodonghang.js'
 import { DIR, dumpRaw, log, sleep, viErr } from './lib/util.js'
 
-const VERSION = '1.6.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
+const VERSION = '1.7.0', PORT = 47913, BRIDGE_ID = '_bridge', SCAN_ID = '_scan'
 process.on('uncaughtException', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 process.on('unhandledRejection', (e) => log('Lỗi không mong muốn (vẫn chạy tiếp):', e))
 

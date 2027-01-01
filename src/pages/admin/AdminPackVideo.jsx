@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, CloudUpload, Download, RefreshCw, RotateCcw, Search, Square, Trash2, Video, Volume2, VolumeX } from 'lucide-react'
-import { MAX_SEC, MIN_SEC, PV_RATE, looseStop, PV_STATE, WARN_SEC, fileName, mmss, okCode, pushHit, stableCode, stamp, uploadVideo } from '../../lib/packvideo.js'
+import { MAX_SEC, MIN_SEC, PV_RATE, hasVid, looseStop, vidCodes, PV_STATE, WARN_SEC, fileName, mmss, okCode, pushHit, stableCode, stamp, uploadVideo } from '../../lib/packvideo.js'
 import { getStore, supa, useStore } from '../../lib/store.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn, btn2, inp } from '../../components/ui.jsx'
 import { Card } from './wui.jsx'
+import DateRange from '../../components/DateRange.jsx'
+import { dayKey, inRange, presetRange } from '../../lib/finance.js'
 
 const MIMES = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
 const mb = (b) => (b / 1048576).toFixed(1).replace('.', ',') + ' MB'
-const today = () => new Date().toDateString()
+const RANGES = [['today', 'Hôm nay'], ['week', 'Tuần này'], ['month', 'Tháng này'], ['lastmonth', 'Tháng trước'], ['all', 'Tất cả']]
 const VOICE = 'll3d:packvoice', AUTO = 'll3d:packauto', WAITS = [3000, 10000, 30000]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // Tiếng báo: bắt đầu 2 nốt đi lên, dừng 2 nốt đi xuống, sai mã / nhắc giờ tiếng trầm 3 lần
@@ -23,6 +25,8 @@ export default function AdminPackVideo() {
   const [mode, setMode] = useState('off'), [code, setCode] = useState(''), [sec, setSec] = useState(0)
   const [warn, setWarn] = useState(''), [err, setErr] = useState(''), [manual, setManual] = useState('')
   const [clips, setClips] = useState([]), [pvs, setPvs] = useStore('packvid'), [ptel] = useStore('ptel'), { user } = useAuth()
+  const [wo] = useStore('wo'), [orders] = useStore('orders'), isAdmin = user?.role === 'admin'
+  const [range, setRange] = useState(() => presetRange('week')), [stF, setStF] = useState(''), [byF, setByF] = useState(''), [more, setMore] = useState(50), [pick, setPick] = useState([])
   const [auto, setAuto] = useState(() => !!supa && localStorage.getItem(AUTO) !== '0'), [q, setQ] = useState('')
   const autoRef = useRef(auto); autoRef.current = auto
   const patchPv = (id, d) => setPvs((l) => l.map((x) => (x.id === id ? { ...x, ...d } : x)))
@@ -210,8 +214,17 @@ export default function AdminPackVideo() {
     return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('beforeunload', leave); stopCam(true); window.speechSynthesis?.cancel() }
   }, [])
 
-  const todays = pvs.filter((e) => new Date(e.at).toDateString() === today())
-  const qq = q.trim().toUpperCase(), found = qq.length >= 3 ? pvs.filter((e) => String(e.code).includes(qq)).slice(0, 30) : []
+  const qq = q.trim().toUpperCase()
+  const list = pvs.filter((e) => (qq ? String(e.code).includes(qq) : inRange(dayKey(e.at), range[0], range[1])) && (!stF || (stF === 'del' ? e.del : !e.del && (stF === 'phone' ? ['phone', 'saved'].includes(e.state) : e.state === stF))) && (!byF || e.by === byF))
+  const bys = [...new Set(pvs.map((e) => e.by).filter(Boolean))], size = list.reduce((a, e) => a + (e.size || 0), 0)
+  const custOf = (code) => { const s = vidCodes([{ code }]), o = wo.find((x) => hasVid(s, x)) || orders.find((x) => hasVid(s, x)); return o ? o.cust || o.customer?.name : '' }
+  // Xoá (chỉ admin): video chỉ có trên điện thoại → xoá dòng; đã lên Cloudflare / về máy tính → đánh dấu, cầu nối chuyển file vào thùng rác Da_xoa (giữ 7 ngày) rồi xoá dòng
+  const delPicked = () => {
+    const ids = new Set(pick), sel = pvs.filter((e) => ids.has(e.id)), far = sel.filter((e) => ['up', 'pc'].includes(e.state)).length
+    if (!sel.length || !confirm(`Xoá ${sel.length} video?${far ? `\n${far} video trên máy tính xưởng sẽ được chuyển vào thư mục Da_xoa (giữ 7 ngày rồi xoá hẳn).` : ''}`)) return
+    setPvs((l) => l.flatMap((e) => (!ids.has(e.id) ? [e] : ['up', 'pc'].includes(e.state) ? [{ ...e, del: Date.now() }] : [])))
+    setClips((l) => l.filter((c) => !ids.has(c.id))); setPick([])
+  }
   const br = ptel.find((x) => x.id === '_bridge'), brOn = br && Date.now() - br.at < 3 * 60000
 
   return (
@@ -263,16 +276,26 @@ export default function AdminPackVideo() {
         {clips.length >= 3 && <p className="mt-1 text-xs text-amber-300">Đang giữ {clips.length} video trong bộ nhớ – nên lưu bớt để máy không bị chậm.</p>}
       </Card>}
 
-      <Card title="Tra video theo mã đơn">
-        <label className="relative block"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Gõ mã vận đơn / mã đơn (ít nhất 3 ký tự)…" aria-label="Tra video theo mã đơn" className={`${inp} w-full pl-9`} /></label>
-        {qq.length >= 3 && (!found.length ? <p className="mt-2 text-sm text-zinc-500">Không có video nào của mã này.</p> :
-          <ul className="mt-2 space-y-1 text-sm">{found.map((e) => <li key={e.id} className="flex flex-wrap gap-x-3 text-zinc-300"><span className="text-zinc-500">{new Date(e.at).toLocaleString('vi-VN')}</span><b className="font-mono">{e.code}</b><span>{mmss(e.sec || 0)}</span>{e.by && <span className="text-zinc-500">{e.by}</span>}<span className={PV_STATE[e.state]?.[1]}>{PV_STATE[e.state]?.[0] || e.state}</span><span className="w-full break-all text-xs text-zinc-500">{e.file || e.name}</span></li>)}</ul>)}
-      </Card>
-
-      <Card title={`Hôm nay đã quay (${todays.length})`}>
-        {!todays.length ? <p className="text-sm text-zinc-500">Chưa có video nào hôm nay.</p> :
-          <ul className="space-y-1 text-sm">{todays.map((e) => <li key={e.id} className="flex flex-wrap gap-x-3 text-zinc-300"><span className="text-zinc-500">{new Date(e.at).toLocaleTimeString('vi-VN')}</span><b className="font-mono">{e.code}</b><span>{mmss(e.sec || 0)}</span>{e.by && <span className="text-zinc-500">{e.by}</span>}{e.cut && <span className="text-amber-300">bị ngắt</span>}<span className={PV_STATE[e.state]?.[1]}>{PV_STATE[e.state]?.[0] || e.state}</span></li>)}</ul>}
-        <p className="mt-2 text-xs text-zinc-500">Danh sách lưu trên web (xem được từ máy tính); video nằm trên điện thoại / máy tính xưởng, không nằm trên web.</p>
+      <Card title={`Tất cả video đã quay (${list.length} · ${mb(size)})`}>
+        <div className="space-y-2">
+          <label className="relative block"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" /><input value={q} onChange={(e) => { setQ(e.target.value); setMore(50) }} placeholder="Tìm theo mã vận đơn / mã đơn (tìm mọi ngày)…" aria-label="Tra video theo mã đơn" className={`${inp} w-full pl-9`} /></label>
+          {!qq && <DateRange value={range} onChange={(r) => { setRange(r); setMore(50) }} presets={RANGES} />}
+          <div className="flex flex-wrap gap-2">
+            <select value={stF} onChange={(e) => setStF(e.target.value)} aria-label="Lọc trạng thái" className={`${inp} w-auto`}><option value="">Mọi trạng thái</option><option value="pc">Đã về máy tính</option><option value="up">Chờ máy tính tải</option><option value="phone">Chỉ có trên điện thoại</option><option value="del">Đang chờ xoá</option></select>
+            {bys.length > 1 && <select value={byF} onChange={(e) => setByF(e.target.value)} aria-label="Lọc người quay" className={`${inp} w-auto`}><option value="">Mọi người quay</option>{bys.map((b) => <option key={b}>{b}</option>)}</select>}
+            {isAdmin && pick.length > 0 && <button onClick={delPicked} className={`${btn2} flex items-center gap-1 text-red-400`}><Trash2 size={14} />Xoá {pick.length} video</button>}
+          </div>
+        </div>
+        {!list.length ? <p className="mt-3 text-sm text-zinc-500">Không có video nào.</p> : <ul className="mt-3 divide-y divide-white/5 text-sm">
+          {isAdmin && <li className="pb-2"><label className="flex items-center gap-2 text-xs text-zinc-400"><input type="checkbox" checked={list.slice(0, more).every((e) => pick.includes(e.id))} onChange={(e) => setPick(e.target.checked ? list.slice(0, more).filter((x) => !x.del).map((x) => x.id) : [])} />Chọn tất cả đang hiện</label></li>}
+          {list.slice(0, more).map((e) => { const c = custOf(e.code); return <li key={e.id} className="flex gap-2 py-2 text-zinc-300">
+            {isAdmin && <input type="checkbox" aria-label={`Chọn video ${e.code}`} disabled={!!e.del} checked={pick.includes(e.id)} onChange={(x) => setPick((l) => (x.target.checked ? [...l, e.id] : l.filter((i) => i !== e.id)))} className="mt-1" />}
+            <div className="min-w-0 flex-1"><div className="flex flex-wrap gap-x-3"><span className="text-zinc-500">{new Date(e.at).toLocaleString('vi-VN')}</span><b className="font-mono">{e.code}</b>{c && <span>· {c}</span>}<span>{mmss(e.sec || 0)}</span>{e.size > 0 && <span className="text-zinc-500">{mb(e.size)}</span>}{e.by && <span className="text-zinc-500">{e.by}</span>}{e.cut && <span className="text-amber-300">bị ngắt</span>}
+              {e.del ? <span className="text-red-300">Đang chờ xoá (máy tính xưởng sẽ xoá)</span> : <span className={PV_STATE[e.state]?.[1]}>{PV_STATE[e.state]?.[0] || e.state}</span>}</div>
+              {(e.file || e.name) && <p className="break-all text-xs text-zinc-500">{e.file || e.name}</p>}</div></li> })}
+        </ul>}
+        {list.length > more && <button onClick={() => setMore((m) => m + 50)} className={`${btn2} mt-2`}>Xem thêm ({list.length - more})</button>}
+        <p className="mt-2 text-xs text-zinc-500">Danh sách lưu trên web (xem được từ máy tính); video nằm trên điện thoại / máy tính xưởng, không nằm trên web.{isAdmin ? ' Xoá: file trên máy tính chuyển vào thư mục Da_xoa, giữ 7 ngày rồi mới xoá hẳn.' : ' Chỉ admin được xoá video.'}</p>
       </Card>
     </div>
   )

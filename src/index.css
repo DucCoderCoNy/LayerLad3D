@@ -246,4 +246,6 @@ html[data-festival="noel"] .pcard:hover { border-color: rgb(34 197 94 / .55); bo
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
 /* Trang sản phẩm: thanh mua dính đáy trên máy tính → chừa chỗ để không che chân trang */
+/* Admin trên điện thoại: chừa chỗ cho thanh 5 nút dưới đáy (thanh Lưu cố định đẩy lên trên nó) */
+@media (max-width: 767px) { .adm-tabs { --tabbar: calc(3.6rem + env(safe-area-inset-bottom, 0px)); } }
 @media (min-width: 768px) { html.has-buybar body { padding-bottom: 4.75rem; } }

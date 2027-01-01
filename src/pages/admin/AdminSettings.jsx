@@ -281,7 +281,7 @@ export default function AdminSettings({ only }) {
           </Group>
         </div>)}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink-900/95 px-5 py-3 backdrop-blur md:left-60">
+      <div className="fixed inset-x-0 bottom-[var(--tabbar,0px)] z-30 border-t border-white/10 bg-ink-900/95 px-5 py-3 backdrop-blur md:left-60">
         <div className="flex max-w-7xl items-center gap-3">
           <span className={`text-sm ${dirty ? 'text-amber-300' : saved ? 'text-emerald-400' : 'text-zinc-500'}`}>{dirty ? '● Có thay đổi chưa lưu' : saved ? '✓ Đã lưu' : 'Chưa có thay đổi'}</span>
           <button type="button" disabled={!dirty} onClick={() => { setF(st); setErrs([]) }} className={`${btn2} ml-auto disabled:opacity-40`}>Hoàn tác</button>

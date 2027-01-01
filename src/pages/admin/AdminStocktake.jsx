@@ -102,7 +102,7 @@ export default function AdminStocktake() {
         </div>
       </div>}
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-ink-900/95 p-4 backdrop-blur">
+      <div className="sticky bottom-[var(--tabbar,0px)] flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-ink-900/95 p-4 backdrop-blur">
         <p className="text-sm text-zinc-300">Đã nhập {diffs.length} mục · <b className="text-white">{changed.length}</b> mục lệch{money !== 0 && <> · giá trị lệch <b className={money < 0 ? 'text-red-300' : 'text-emerald-400'}>{money > 0 ? '+' : ''}{$(money)}</b></>}</p>
         <button onClick={apply} disabled={!changed.length} className={`${btn} ml-auto disabled:opacity-40`}>Áp dụng {changed.length || ''} điều chỉnh</button>
       </div>

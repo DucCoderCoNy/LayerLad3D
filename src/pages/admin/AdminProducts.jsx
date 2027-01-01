@@ -197,7 +197,7 @@ export default function AdminProducts() {
 
       {/* Thanh làm hàng loạt */}
       {sel.size > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-ink-900/95 px-4 py-3 backdrop-blur md:left-60">
+        <div className="fixed inset-x-0 bottom-[var(--tabbar,0px)] z-30 border-t border-white/10 bg-ink-900/95 px-4 py-3 backdrop-blur md:left-60">
           <div className="flex flex-wrap items-center gap-2">
             <b className="mr-2 text-sm text-white">Đã chọn {sel.size}</b>
             <button onClick={() => bulk({ active: true })} className={btn2}>Hiện (đang bán)</button>

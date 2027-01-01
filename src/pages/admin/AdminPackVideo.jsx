@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, CloudUpload, Download, RefreshCw, RotateCcw, Search, Square, Trash2, Video, Volume2, VolumeX } from 'lucide-react'
-import { MAX_SEC, MIN_SEC, PV_RATE, PV_STATE, WARN_SEC, fileName, mmss, okCode, pushHit, stableCode, stamp, uploadVideo } from '../../lib/packvideo.js'
+import { MAX_SEC, MIN_SEC, PV_RATE, looseStop, PV_STATE, WARN_SEC, fileName, mmss, okCode, pushHit, stableCode, stamp, uploadVideo } from '../../lib/packvideo.js'
 import { getStore, supa, useStore } from '../../lib/store.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { btn, btn2, inp } from '../../components/ui.jsx'
@@ -19,7 +19,7 @@ const tail = (c) => String(c).slice(-5).split('').join(' ') // đọc 5 ký tự
 /** Quay video đóng hàng (mở bằng Safari trên iPhone): đưa mã QR phiếu giao hàng lại gần → tự quay → giơ lại đúng mã → dừng → lưu video tên <mã>_<ngày>_<giờ>. */
 export default function AdminPackVideo() {
   const cv = useRef(null), vid = useRef(null)
-  const R = useRef({ stream: null, hits: [], mode: 'off', code: '', start: 0, rec: null, chunks: [], mime: '', cool: { code: '', until: 0 }, otherAt: 0, warned: false, raf: 0, scan: 0, tick: 0, wake: null, ac: null, sc: null })
+  const R = useRef({ stream: null, hits: [], loose: [], mode: 'off', code: '', start: 0, rec: null, chunks: [], mime: '', cool: { code: '', until: 0 }, otherAt: 0, warned: false, raf: 0, scan: 0, tick: 0, wake: null, ac: null, sc: null })
   const [mode, setMode] = useState('off'), [code, setCode] = useState(''), [sec, setSec] = useState(0)
   const [warn, setWarn] = useState(''), [err, setErr] = useState(''), [manual, setManual] = useState('')
   const [clips, setClips] = useState([]), [pvs, setPvs] = useStore('packvid'), [ptel] = useStore('ptel'), { user } = useAuth()
@@ -71,14 +71,22 @@ export default function AdminPackVideo() {
     sc.width = w; sc.height = h; x.drawImage(v, 0, 0, w, h)
     const now = Date.now()
     r.hits = r.hits.filter((h) => now - h.t < 1500) // phiếu rời khỏi camera thì quên các lần đọc cũ
+    if (r.mode === 'rec' && r.bar) { // cách dừng mới: đọc mã vạch trên khung nét (vạch TikTok rất mảnh), chỉ khi đang quay
+      const bw = Math.min(1280, v.videoWidth), bh = Math.round((v.videoHeight / v.videoWidth) * bw), bc = (r.bc ||= document.createElement('canvas')), bx = bc.getContext('2d', { willReadFrequently: true })
+      const ang = [0, 15, -15][(r.ang = ((r.ang || 0) + 1) % 3)] * Math.PI / 180 // mỗi lần xoay 1 góc: đọc được phiếu nghiêng tới ~20°
+      bc.width = bw; bc.height = bh; bx.translate(bw / 2, bh / 2); bx.rotate(ang); bx.drawImage(v, -bw / 2, -bh / 2, bw, bh)
+      if (r.bar(bx.getImageData(0, 0, bw, bh)).toUpperCase() === r.code) r.loose.push(now)
+    }
     for (let i = 0; i < 3; i++) {
       const q = jsQR(x.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })
       if (!q) break
       const L = q.location, xs = [L.topLeftCorner.x, L.topRightCorner.x, L.bottomLeftCorner.x, L.bottomRightCorner.x], ys = [L.topLeftCorner.y, L.topRightCorner.y, L.bottomLeftCorner.y, L.bottomRightCorner.y]
       const t = q.data.trim()
-      if (okCode(t)) { r.hits = pushHit(r.hits, t.toUpperCase(), (Math.max(...xs) - Math.min(...xs)) / w, now); break }
+      if (okCode(t)) { r.hits = pushHit(r.hits, t.toUpperCase(), (Math.max(...xs) - Math.min(...xs)) / w, now); if (r.mode === 'rec' && t.toUpperCase() === r.code) r.loose.push(now); break }
       x.fillStyle = '#fff'; x.fillRect(Math.min(...xs) - 4, Math.min(...ys) - 4, Math.max(...xs) - Math.min(...xs) + 8, Math.max(...ys) - Math.min(...ys) + 8)
     }
+    r.loose = r.loose.filter((t) => now - t < 2000)
+    if (r.mode === 'rec' && looseStop(r.loose, now) && now - r.start >= MIN_SEC * 1000) { r.loose = []; r.hits = []; return stopRec() }
     const st = stableCode(r.hits)
     if (!st) return
     if (r.mode === 'wait' && !(st === r.cool.code && now < r.cool.until)) { r.hits = []; startRec(st) }
@@ -100,6 +108,7 @@ export default function AdminPackVideo() {
     r.stream = stream; v.srcObject = stream; v.setAttribute('playsinline', ''); v.muted = true; await v.play().catch(() => {})
     const k = Math.min(1, 1280 / Math.max(v.videoWidth || 1280, v.videoHeight || 720)); cv.current.width = Math.round((v.videoWidth || 1280) * k); cv.current.height = Math.round((v.videoHeight || 720) * k)
     const jsQR = (await import('jsqr')).default
+    import('../../lib/barcode.js').then((m) => { R.current.bar = m.readBarcode }).catch(() => { /* không tải được thì vẫn dừng bằng QR */ })
     cancelAnimationFrame(r.raf); r.raf = requestAnimationFrame(draw)
     clearInterval(r.scan); r.scan = setInterval(() => scan(jsQR), 200)
     clearInterval(r.tick); r.tick = setInterval(tick, 500)
@@ -123,7 +132,7 @@ export default function AdminPackVideo() {
       try { rec = new MediaRecorder(r.stream, mime ? { mimeType: mime } : undefined) } catch (e) { return setErr('Máy này không quay video được trên trình duyệt: ' + e.message) } // không quay được canvas → quay thẳng camera (không có chữ trên hình)
     }
     const chunks = [], type = rec.mimeType || mime || 'video/mp4', start = Date.now()
-    r.rec = rec; r.code = c; r.start = start; r.warned = false; r.cut = false
+    r.rec = rec; r.code = c; r.start = start; r.warned = false; r.cut = false; r.loose = []
     rec.ondataavailable = (e) => e.data?.size && chunks.push(e.data)
     rec.onstop = () => finish(c, start, rec.cut, chunks, type, rec.end || Date.now())
     rec.start(1000)

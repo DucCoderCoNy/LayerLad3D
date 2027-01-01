@@ -19,6 +19,9 @@ export const stableCode = (hits) => {
   return Object.keys(by).find((c) => by[c].length >= 3 && by[c][by[c].length - 1] - by[c][0] >= HOLD_MS) || ''
 }
 
+/** Cách dừng mới (thêm, không thay cách cũ): đang quay mà đọc được ĐÚNG mã đơn đó ≥ 2 lần trong 2 giây (QR xa / cong, hoặc mã vạch) → dừng */
+export const looseStop = (times, now) => times.filter((t) => now - t < 2000).length >= 2
+
 const two = (n) => String(n).padStart(2, '0')
 export const stamp = (d = new Date()) => `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
 export const mmss = (s) => `${two(Math.floor(s / 60))}:${two(Math.floor(s % 60))}`
@@ -47,5 +50,6 @@ if (import.meta.env?.DEV) { // tự kiểm tra nhỏ
   let h = []; h = pushHit(h, 'A12345', 0.2, 0); h = pushHit(h, 'A12345', 0.2, 300); console.assert(!stableCode(h), 'chưa đủ lâu')
   h = pushHit(h, 'A12345', 0.2, 800); console.assert(stableCode(h) === 'A12345', 'giơ gần đủ lâu')
   console.assert(!stableCode([0, 400, 900].map((t) => ({ code: 'B12345', size: 0.05, t }))), 'mã xa (nằm trên bàn) không nhận')
+  console.assert(!looseStop([0], 100) && looseStop([0, 900], 1000) && !looseStop([0, 900], 2500), 'looseStop')
   console.assert(fileName('SPXVN067', new Date(2026, 11, 29, 14, 5), 'mp4') === 'SPXVN067_2026-12-29_14-05.mp4', 'fileName')
 }
